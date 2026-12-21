@@ -24,7 +24,12 @@ import {
 } from "drizzle-orm";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { HOLD_REFUSALS } from "@sellbridge/shared/receiving-rules";
-import { REFORWARD_BLOCK_MESSAGES, reforwardBlockFor } from "@sellbridge/shared/shipment-payments";
+import {
+  outOfStockCancelAt,
+  REFORWARD_BLOCK_MESSAGES,
+  reforwardBlockFor,
+} from "@sellbridge/shared/shipment-payments";
+import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import {
   DISPATCHED_FULFILLMENT_STATUSES,
   DELIVERY_CONFIRMED_BY,
@@ -250,6 +255,9 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       trackedAt: orderShipments.trackedAt,
       ...timing.shipmentTimingColumns,
       preparationHold: timing.preparationHold,
+      paidAt: timing.approvedPaymentAt,
+      /** The marketplace's own date, the one the out-of-stock cancellation reads. */
+      marketplaceDispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
       updatedAt: orderShipments.updatedAt,
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
     })
@@ -257,6 +265,38 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(and(eq(orderShipments.orderId, orderId), eq(orderShipments.tenantId, tenantId)))
     .orderBy(asc(orderShipments.createdAt));
+}
+
+/**
+ * When SellBridge cancels the parcel if it stays out of stock, read as the cancellation sweep
+ * reads it; null while unpaid, since only a paid parcel is cancelled.
+ */
+function outOfStockCancelMoment(
+  shipment: ShipmentTiming & { paidAt: Date | null; marketplaceDispatchDeadlineAt: Date | null },
+): Date | null {
+  if (shipment.paidAt === null) {
+    return null;
+  }
+  return outOfStockCancelAt(
+    { ...shipment, dispatchDeadlineAt: shipment.marketplaceDispatchDeadlineAt },
+    shipment.paidAt,
+  );
+}
+
+/** The store the order came from, still the tenant's. */
+async function orderStore(database: Database, tenantId: string, storeConnectionId: string) {
+  const [store] = await database
+    .select({ marketplace: storeConnections.marketplace })
+    .from(storeConnections)
+    .where(
+      and(eq(storeConnections.id, storeConnectionId), eq(storeConnections.tenantId, tenantId)),
+    );
+  if (store === undefined) {
+    throw notFoundError(
+      "Loja do pedido não encontrada. Confira em Lojas se ela continua conectada.",
+    );
+  }
+  return store;
 }
 
 export async function getFulfillmentDetail(database: Database, tenantId: string, orderId: string) {
@@ -268,24 +308,11 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
     throw notFoundError(
       "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
     );
-  const [items, shipments, stores] = await Promise.all([
+  const [items, shipments, store] = await Promise.all([
     fulfillmentItems(database, tenantId, orderId),
     detailShipments(database, tenantId, orderId),
-    database
-      .select({ marketplace: storeConnections.marketplace })
-      .from(storeConnections)
-      .where(
-        and(
-          eq(storeConnections.id, order.storeConnectionId),
-          eq(storeConnections.tenantId, tenantId),
-        ),
-      ),
+    orderStore(database, tenantId, order.storeConnectionId),
   ]);
-  const [store] = stores;
-  if (!store)
-    throw notFoundError(
-      "Loja do pedido não encontrada. Confira em Lojas se ela continua conectada.",
-    );
   const shipmentIds = shipments.map((row) => row.id);
   const [events, invoices, purchaseInvoices, resellerNotes] = await Promise.all([
     eventsForShipments(database, shipmentIds),
@@ -299,13 +326,22 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       externalOrderId: order.externalOrderId,
       status: order.status,
       buyerName: order.buyerName,
+      // The money of the sale, for the loss the forward form warns about.
+      totalCents: order.totalCents,
+      marketplaceFeeCents: order.marketplaceFeeCents,
+      sellerShippingCents: order.sellerShippingCents,
       marketplace: store.marketplace,
       /** Encrypted; the web app opens it for the forward form only (never sent as is). */
       shippingAddressEnc: order.shippingAddressEnc,
     },
     items,
-    shipments: shipments.map((shipment) => ({
+    shipments: shipments.map(({ paidAt, marketplaceDispatchDeadlineAt, ...shipment }) => ({
       ...timing.withShipmentDelay(shipment, new Date()),
+      outOfStockCancelAt: outOfStockCancelMoment({
+        ...shipment,
+        paidAt,
+        marketplaceDispatchDeadlineAt,
+      }),
       events: events.filter((event) => event.shipmentId === shipment.id),
       /** The NF-e in the box (direct, or the remessa), from its first step. */
       invoice: invoices.get(shipment.id) ?? null,

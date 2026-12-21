@@ -1,3 +1,4 @@
+import { formatCentsForInput } from "@sellbridge/shared/money";
 import { withFiscalFallback, type FiscalFallback } from "@sellbridge/shared/product-fiscal";
 import type { SupplierTaxSetup } from "@sellbridge/shared/supplier-fiscal";
 import {
@@ -19,6 +20,7 @@ import {
   categoryIdOfNiche,
   initialFormValues,
   type PanelFormValues,
+  withSuggestedPriceFollowingCost,
 } from "./draft-form";
 import { useDraftAutosave, type SavedProduct } from "./use-draft-autosave";
 import { withMercadoLivreRequired } from "./mercado-livre-ficha";
@@ -105,6 +107,22 @@ function formDataOf(options: ProductFormOptions, stored: SavedProduct) {
   };
 }
 
+/** Puts the cost (and the suggested price that followed it) back; nothing else changes. */
+function withCostPutBack(current: PanelFormValues, previousCostCents: number): PanelFormValues {
+  return {
+    ...current,
+    ...withSuggestedPriceFollowingCost(current, { cost: formatCentsForInput(previousCostCents) }),
+  };
+}
+
+/** The supplier kept the old cost: the save stops waiting and the field goes back to it. */
+function keepCostWith(keepCost: () => void, setValues: Dispatch<SetStateAction<PanelFormValues>>) {
+  return (previousCostCents: number) => {
+    keepCost();
+    setValues((current) => withCostPutBack(current, previousCostCents));
+  };
+}
+
 /**
  * Everything the step form holds: the values being typed, the live completeness, the server
  * autosave and the submission for review.
@@ -159,6 +177,7 @@ export function useProductForm(options: ProductFormOptions) {
     values,
     change: (change: Partial<PanelFormValues>) =>
       setValues((current) => ({ ...current, ...change })),
+    keepCost: keepCostWith(autosave.keepCost, setValues),
     saved,
     status,
     category,

@@ -1,10 +1,13 @@
 import { loadProductCategories } from "@/lib/server/reference-data";
+import { pauseListingsLosingMoneyAfterCostChange } from "@/features/listings/listing-loss-pause.server";
 import { createHash } from "node:crypto";
 import {
   countSuppliersWithoutPanel,
   listSupplierFilterOptions,
   getAdminSupplier,
+  findSupplierProductCosts,
   importSupplierProducts,
+  productsWithRaisedCost,
   listAdminSupplierProducts,
   listAdminSuppliers,
   listSupplierSellers,
@@ -125,8 +128,17 @@ export async function writeSupplierActive(input: { supplierId: string; active: b
   return { ...supplier, pausedTargets, synchronizationQueued: await requestSynchronization() };
 }
 
+/** A cost the save raised pauses the resellers' listings it put at a loss, before the sync. */
 export async function writeAdminProduct(input: z.infer<typeof adminSaveProductSchema>) {
+  const before =
+    input.productId === undefined
+      ? new Map<string, number>()
+      : await findSupplierProductCosts(database, {
+          supplierId: input.supplierId,
+          productIds: [input.productId],
+        });
   const product = await catalogWrite(async () => await saveAdminSupplierProduct(database, input));
+  await pauseListingsLosingMoneyAfterCostChange(productsWithRaisedCost(before, [product]));
   await reserveRestockedShortages([product.id]);
   return { product, synchronizationQueued: await requestSynchronization() };
 }
@@ -177,6 +189,7 @@ export async function confirmAdminProductCsv(input: z.infer<typeof adminConfirmP
   if (parsed.errors.length > 0) {
     throw validationError("Corrija os erros do CSV antes de importar");
   }
+  const before = await findSupplierProductCosts(database, { supplierId: input.supplierId });
   const result = await catalogWrite(
     async () =>
       await importSupplierProducts(database, {
@@ -193,6 +206,16 @@ export async function confirmAdminProductCsv(input: z.infer<typeof adminConfirmP
       }),
   );
   const { productIds, ...counts } = result;
+  const after = await findSupplierProductCosts(database, {
+    supplierId: input.supplierId,
+    productIds,
+  });
+  await pauseListingsLosingMoneyAfterCostChange(
+    productsWithRaisedCost(
+      before,
+      [...after].map(([id, costCents]) => ({ id, costCents })),
+    ),
+  );
   await reserveRestockedShortages(productIds);
   return { ...counts, synchronizationQueued: await requestSynchronization() };
 }

@@ -140,15 +140,17 @@ describe("listingHealth", () => {
     expect(listingHealth(row).label).toBe("Publicando na A");
   });
 
-  it("says why it is paused, a price that no longer pays first", () => {
+  it("stops a listing whose price no longer pays, ahead of any other pause", () => {
     const disconnected = { ...store("A", "paused"), pauseReason: "store_disconnected" as const };
     const belowFloor = { ...store("B", "paused"), pauseReason: "price_below_floor" as const };
 
     const health = listingHealth(listing([disconnected, belowFloor]));
 
     expect(health).toMatchObject({
-      tone: "paused",
-      reason: "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço para reativar.",
+      tone: "attention",
+      label: "Dando prejuízo",
+      reason:
+        "Pausado porque o preço não cobre o custo e as taxas. Ajuste o preço e ele volta a vender sozinho.",
     });
   });
 

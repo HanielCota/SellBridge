@@ -67,6 +67,11 @@ const parcelPaidAt = sql`(
     and ${shipmentPayments.refundRequestedAt} is null
 )`;
 
+/** The parcel's approved payment time, as a date. Needs `order_shipments` in the FROM clause. */
+export const approvedPaymentAt = sql<Date | null>`${parcelPaidAt}`.mapWith(
+  (value: string | null) => (value === null ? null : new Date(value)),
+);
+
 const STILL_WITH_SUPPLIER = sql.raw("'forwarded', 'accepted', 'picking', 'ready'");
 
 /**

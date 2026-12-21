@@ -26,6 +26,7 @@ export const NOTIFICATION_EVENTS = [
   "receiving_account_waiting",
   "store_order_message",
   "store_pickup_address",
+  "listing_loss_paused",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -159,6 +160,14 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     label: "Endereço novo do fornecedor",
     description: "O fornecedor mudou de endereço e a loja precisa cadastrar o endereço novo.",
     defaults: { in_app: true, email: false, push: true },
+  },
+  // The only notice e-mailed without asking: a listing that loses money must not wait for the
+  // reseller to open the site (Guilherme, 19/12/2026).
+  listing_loss_paused: {
+    audience: "reseller",
+    label: "Anúncio pausado por prejuízo",
+    description: "O fornecedor subiu o custo e o preço de um anúncio passou a dar prejuízo.",
+    defaults: { in_app: true, email: true, push: true },
   },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
@@ -567,6 +576,30 @@ export function listingFailedContent(listing: ListingFailedNotice): Notification
   };
 }
 
+export interface ListingLossPausedNotice {
+  listingTitle: string;
+  /** What the floor check said, such as the lowest price that pays; null when it said nothing. */
+  priceAdvice: string | null;
+}
+
+/** A cost rise left the listing selling at a loss, so SellBridge paused it until the new price. */
+export function listingLossPausedContent(notice: ListingLossPausedNotice): NotificationContent {
+  const advice = notice.priceAdvice?.trim();
+  return {
+    subject: `Anúncio pausado: ${notice.listingTitle}`,
+    preview: "O custo subiu e o preço de hoje dá prejuízo. Ajuste o preço.",
+    heading: "Um anúncio seu foi pausado para não dar prejuízo",
+    paragraphs: [
+      `O fornecedor subiu o custo de ${notice.listingTitle}. Com o preço de hoje, cada venda daria prejuízo, então pausamos o anúncio.`,
+      advice ? `${advice.replace(/\.$/, "")}.` : "Aumente o preço para voltar a ter lucro.",
+      "Ajuste o preço e o anúncio volta a vender sozinho.",
+    ],
+    actionLabel: "Ajustar preço",
+    actionPath: `/publicacoes?query=${encodeURIComponent(notice.listingTitle)}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface SupportReplyNotice {
   ticketId: string;
   subject: string;
@@ -614,10 +647,29 @@ export function newTicketContent(ticket: NewTicketNotice): NotificationContent {
 export interface OrderMessageNotice {
   orderId: string;
   externalOrderId: string;
+  /** The supplier's latest word is its "Sem estoque" mark: the notice names it. */
+  outOfStock: boolean;
 }
 
-/** The supplier wrote about an order. The text stays in the app, like support replies. */
+/**
+ * The supplier wrote about an order. The text stays in the app, like support replies; only the
+ * "Sem estoque" mark is named, so the reseller knows from the bell that the order is stuck.
+ */
 export function orderMessageContent(notice: OrderMessageNotice): NotificationContent {
+  if (notice.outOfStock) {
+    return {
+      subject: `Sem estoque no pedido #${notice.externalOrderId}`,
+      preview: "O fornecedor avisou que não tem o item agora.",
+      heading: "O fornecedor está sem o item",
+      paragraphs: [
+        `O fornecedor avisou que não tem o item do pedido #${notice.externalOrderId} para enviar agora.`,
+        "Abra o pedido para ver o que acontece e até quando o item pode chegar.",
+      ],
+      actionLabel: "Abrir o pedido",
+      actionPath: `/pedidos/${notice.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
   return {
     subject: `Nova mensagem no pedido #${notice.externalOrderId}`,
     preview: "O fornecedor escreveu nas mensagens do pedido.",
