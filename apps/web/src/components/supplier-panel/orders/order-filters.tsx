@@ -246,7 +246,7 @@ function SortChoice({
       />
     );
   }
-  return <p className="text-footnote text-muted-foreground">Mais recentes primeiro.</p>;
+  return <p className="text-sm text-muted-foreground">Ordem: mais recentes primeiro</p>;
 }
 
 /** The period and the menus that filter, as chips that each undo their own filter. */
@@ -321,20 +321,20 @@ function SpecMenu({
 
 /**
  * The period and the channel always on screen, the other menus behind "Mais filtros" (open on
- * its own when one of them filters), and the page's actions at the end of the row.
+ * its own when one of them filters), and the list's order at the end of the row.
  */
 function FilterRows({
   specs,
   search,
   stores,
   onChange,
-  action,
+  end,
 }: {
   specs: readonly MenuSpec[];
   search: SupplierOrdersUrlSearch;
   stores: StoreList;
   onChange: ChangeSearch;
-  action?: ReactNode;
+  end: ReactNode;
 }) {
   const shown = specs.filter((spec) => SHOWN_MENUS.has(spec.key));
   const more = specs.filter((spec) => !SHOWN_MENUS.has(spec.key));
@@ -363,9 +363,7 @@ function FilterRows({
           <Icon icon={FilterIcon} aria-hidden="true" />
           {open ? "Menos filtros" : moreLabel}
         </Button>
-        {action === undefined ? null : (
-          <div className="flex items-center gap-2 md:ms-auto">{action}</div>
-        )}
+        <div className="flex items-center gap-2 md:ms-auto">{end}</div>
       </div>
       {open ? (
         <div className={FILTER_ROW_CLASSES}>
@@ -385,9 +383,9 @@ function FilterRows({
 }
 
 /**
- * The top of the orders: the stages as blocks, the next step, then the search and the page's
- * actions, each filter as its own button that filters on the pick with the order last, and the
- * filters on, each with its ✕.
+ * The top of the orders: the stages as blocks, the next step, then the search with the page's
+ * actions, the filters (each its own button that filters on the pick) with the order last, and
+ * the filters on, each with its ✕.
  */
 export function OrderFilters({
   supplierId,
@@ -414,6 +412,7 @@ export function OrderFilters({
       <Stages supplierId={supplierId} search={search} onChange={onChange} />
       {nextStep}
       <ListToolbar
+        action={action}
         search={
           <SearchInput
             label="Buscar por pedido, rastreio, comprador, loja ou código"
@@ -423,15 +422,13 @@ export function OrderFilters({
             className="w-full"
           />
         }
-      >
-        <SortChoice search={search} onChange={onChange} />
-      </ListToolbar>
+      />
       <FilterRows
         specs={specs}
         search={search}
         stores={allStores}
         onChange={onChange}
-        action={action}
+        end={<SortChoice search={search} onChange={onChange} />}
       />
       <ActiveFilterChips
         chips={activeChips({ search, specs, stores: allStores, onChange })}
