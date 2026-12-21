@@ -256,7 +256,7 @@ test.describe("fornecedores e catálogo", () => {
       page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
     ).toBeVisible();
     await expect(page.getByRole("link", { name: "Publicar" })).toHaveCount(0);
-    await expect(page.getByRole("button", { name: "Publicar" }).first()).toBeDisabled();
+    await expect(page.getByRole("button", { name: "Publicar", exact: true })).toHaveCount(0);
     await expect(page.getByRole("link", { name: "Vender os produtos dele" })).toBeVisible();
   });
 

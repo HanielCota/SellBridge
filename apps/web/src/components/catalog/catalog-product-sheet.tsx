@@ -1,10 +1,7 @@
-import type {
-  SellableCatalogProduct,
-  StoreCatalogProduct,
-} from "@sellbridge/database/repositories";
+import type { SellableCatalogProduct } from "@sellbridge/database/repositories";
 import { useQuery } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
-import { useState } from "react";
+import { type ReactNode, useState } from "react";
 import { Icon } from "@/components/icons/icon";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -70,7 +67,7 @@ function PhotoGallery({ product, title }: { product: SellableCatalogProduct; tit
 }
 
 /** Each colour and size with the supplier's stock, so she knows what sells before publishing. */
-function OptionStock({ product }: { product: StoreCatalogProduct }) {
+function OptionStock({ product }: { product: SellableCatalogProduct }) {
   const members = useQuery(cardMembersQueryOptions(product));
   if (members.isError) {
     return <p className="text-sm text-destructive">{errorMessage(members.error)}</p>;
@@ -122,26 +119,21 @@ function RefusedPublication() {
   );
 }
 
-function SheetAction({
+/** Nothing left to sell: said in the place of the button. */
+export function SheetSoldOut() {
+  return <p className="text-sm font-medium text-destructive">Sem estoque no fornecedor.</p>;
+}
+
+/** Colours and sizes joined in one card open the publish window; a single product, its form. */
+export function SheetPublishButton({
   product,
-  soldOut,
   opening,
   onPublishModel,
 }: {
-  product: StoreCatalogProduct;
-  soldOut: boolean;
+  product: SellableCatalogProduct;
   opening: boolean;
   onPublishModel: () => void;
 }) {
-  if (product.published && product.publishRefused === true) {
-    return <RefusedPublication />;
-  }
-  if (product.published) {
-    return <p className="text-sm text-muted-foreground">Você já publicou este produto.</p>;
-  }
-  if (soldOut) {
-    return <p className="text-sm font-medium text-destructive">Sem estoque no fornecedor.</p>;
-  }
   if (product.model !== null || product.looseGroup != null) {
     return (
       <Button className="w-full sm:w-auto" disabled={opening} onClick={onPublishModel}>
@@ -160,55 +152,75 @@ function SheetAction({
   );
 }
 
+/** The Catálogo's own action: publish, or why it cannot be published (again). */
+export function CatalogSheetAction({
+  product,
+  opening,
+  onPublishModel,
+}: {
+  product: SellableCatalogProduct;
+  opening: boolean;
+  onPublishModel: () => void;
+}) {
+  if (product.published && product.publishRefused === true) {
+    return <RefusedPublication />;
+  }
+  if (product.published) {
+    return <p className="text-sm text-muted-foreground">Você já publicou este produto.</p>;
+  }
+  if (cardView(product).stock <= 0) {
+    return <SheetSoldOut />;
+  }
+  return <SheetPublishButton product={product} opening={opening} onPublishModel={onPublishModel} />;
+}
+
 /**
  * The product sheet a catalog card opens: photos, each colour and size with its stock, price,
  * cost and margin, and the supplier's description, with "Publicar" at the bottom. She sees the
- * whole product before deciding (decision of 12/12/2026).
+ * whole product before deciding (decision of 12/12/2026). The supplier's page opens the same one
+ * with its own `action`.
  */
 export function CatalogProductSheet({
   product,
   channels,
-  opening,
   onOpenChange,
-  onPublishModel,
+  action,
+  step = null,
 }: {
   /** The card whose sheet is open; null keeps it closed. */
-  product: StoreCatalogProduct | null;
+  product: SellableCatalogProduct | null;
   channels: SaleChannels;
-  opening: boolean;
   onOpenChange: (open: boolean) => void;
-  onPublishModel: (product: StoreCatalogProduct) => void;
+  /** What she can do with the product, at the bottom. */
+  action: ReactNode;
+  /** A next question asked in the same window, in the place of the product. */
+  step?: ReactNode;
 }) {
   return (
     <Dialog open={product !== null} onOpenChange={onOpenChange}>
       {product === null ? null : (
-        <SheetContent
-          product={product}
-          channels={channels}
-          opening={opening}
-          onPublishModel={onPublishModel}
-        />
+        <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-3xl">
+          {step ?? <ProductDetails product={product} channels={channels} action={action} />}
+        </DialogContent>
       )}
     </Dialog>
   );
 }
 
-function SheetContent({
+function ProductDetails({
   product,
   channels,
-  opening,
-  onPublishModel,
+  action,
 }: {
-  product: StoreCatalogProduct;
+  product: SellableCatalogProduct;
   channels: SaleChannels;
-  opening: boolean;
-  onPublishModel: (product: StoreCatalogProduct) => void;
+  action: ReactNode;
 }) {
   const view = cardView(product);
   const soldOut = view.stock <= 0;
   const description = product.description.trim();
   return (
-    <DialogContent className="max-h-[90svh] grid-cols-[minmax(0,1fr)] gap-5 overflow-y-auto rounded-[1.75rem] p-5 sm:max-w-3xl">
+    <>
       <DialogHeader className="gap-1 pr-8">
         <DialogTitle className="text-xl font-semibold tracking-tight break-words">
           {view.title}
@@ -242,13 +254,8 @@ function SheetContent({
         </div>
       </div>
       <DialogFooter className="sticky -bottom-5 -mx-5 -mb-5 bg-background/90 px-5 pt-3 pb-5 backdrop-blur">
-        <SheetAction
-          product={product}
-          soldOut={soldOut}
-          opening={opening}
-          onPublishModel={() => onPublishModel(product)}
-        />
+        {action}
       </DialogFooter>
-    </DialogContent>
+    </>
   );
 }

@@ -22,7 +22,11 @@ import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
 import { BackLink, PageHeader } from "@/components/layout/page-header";
 import { ReputationPanel } from "@/components/suppliers/reputation-panel";
-import { SupplierProductCard } from "@/components/suppliers/supplier-product-card";
+import {
+  SupplierProductCard,
+  type SupplierCatalogProduct,
+} from "@/components/suppliers/supplier-product-card";
+import { SupplierProductSheet } from "@/components/suppliers/supplier-product-sheet";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
@@ -38,6 +42,7 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { normalizeCostRange } from "@/features/catalog/cost-range";
+import { saleChannelsOf } from "@/features/listings/profit";
 import { useCardPublishDialog } from "@/features/catalog/use-card-publish-dialog";
 
 const ALL_CATEGORIES = "__all__";
@@ -266,10 +271,27 @@ function CostRangeInputs({ minCost, maxCost, onChange }: CostRangeInputsProps) {
   );
 }
 
+function NoProducts({ isFiltered }: { isFiltered: boolean }) {
+  return isFiltered ? (
+    <EmptyState
+      icon={LayersIcon}
+      title="Nenhum produto com essa busca ou filtro"
+      description="Mude a busca ou os filtros."
+    />
+  ) : (
+    <EmptyState
+      icon={LayersIcon}
+      title="Este fornecedor ainda não tem produtos à venda"
+      description="Volte mais tarde ou fale com ele em Suporte."
+    />
+  );
+}
+
 function CatalogResults() {
   const query = useCatalogQuery();
   const { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing } =
     useCardPublishDialog();
+  const [sheetProduct, setSheetProduct] = useState<SupplierCatalogProduct | null>(null);
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
@@ -279,23 +301,13 @@ function CatalogResults() {
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
-  const { products, canPublish, stores } = query.data;
+  const { supplier, products, canPublish, stores, accountStores } = query.data;
   if (products.items.length === 0) {
-    return hasCatalogFilters(search) ? (
-      <EmptyState
-        icon={LayersIcon}
-        title="Nenhum produto com essa busca ou filtro"
-        description="Mude a busca ou os filtros."
-      />
-    ) : (
-      <EmptyState
-        icon={LayersIcon}
-        title="Este fornecedor ainda não tem produtos à venda"
-        description="Volte mais tarde ou fale com ele em Suporte."
-      />
-    );
+    return <NoProducts isFiltered={hasCatalogFilters(search)} />;
   }
 
+  // The margin in the product window is the one her stores with this supplier leave.
+  const sellingStores = stores.filter((store) => store.supplierIds.includes(supplier.id));
   return (
     <div className="space-y-4" aria-busy={query.isFetching}>
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
@@ -305,6 +317,7 @@ function CatalogResults() {
               product={product}
               canPublish={canPublish}
               opening={openingId === product.id}
+              onOpen={() => setSheetProduct(product)}
               onPublishModel={() => void startPublishing(product)}
             />
           </li>
@@ -315,6 +328,15 @@ function CatalogResults() {
         totalPages={products.totalPages}
         total={products.total}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
+      />
+      <SupplierProductSheet
+        product={sheetProduct}
+        canPublish={canPublish}
+        stores={accountStores}
+        channels={saleChannelsOf(canPublish ? sellingStores : accountStores)}
+        opening={sheetProduct !== null && openingId === sheetProduct.id}
+        onClose={() => setSheetProduct(null)}
+        onPublishModel={(product) => void startPublishing(product, () => setSheetProduct(null))}
       />
       <BulkPublishDialog
         open={isPublishing}

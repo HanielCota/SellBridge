@@ -9,7 +9,14 @@ import {
   type SellableCatalogSearch,
 } from "@sellbridge/shared/schemas";
 import { useQuery } from "@tanstack/react-query";
-import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
+import {
+  createFileRoute,
+  Link,
+  Navigate,
+  useHydrated,
+  useLocation,
+  useNavigate,
+} from "@tanstack/react-router";
 import { useState } from "react";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
 import { useCardPublishDialog } from "@/features/catalog/use-card-publish-dialog";
@@ -21,7 +28,11 @@ import {
   PausedSuppliersNotice,
 } from "@/components/catalog/catalog-store-scope";
 import { CatalogProductCard } from "@/components/catalog/catalog-product-card";
-import { CatalogProductSheet } from "@/components/catalog/catalog-product-sheet";
+import {
+  CatalogProductSheet,
+  CatalogSheetAction,
+} from "@/components/catalog/catalog-product-sheet";
+import { SupplierAddedNotice } from "@/components/catalog/supplier-added-notice";
 import { PaginationBar } from "@/components/data/pagination-bar";
 import {
   FilterPanel,
@@ -315,9 +326,16 @@ function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext:
       <CatalogProductSheet
         product={sheetProduct}
         channels={catalogChannels(data)}
-        opening={sheetProduct !== null && openingId === sheetProduct.id}
         onOpenChange={(open) => setSheetProduct((current) => (open ? current : null))}
-        onPublishModel={(product) => void startPublishing(product, () => setSheetProduct(null))}
+        action={
+          sheetProduct === null ? null : (
+            <CatalogSheetAction
+              product={sheetProduct}
+              opening={openingId === sheetProduct.id}
+              onPublishModel={() => void startPublishing(sheetProduct, () => setSheetProduct(null))}
+            />
+          )
+        }
       />
       <BulkPublishDialog
         open={isPublishing}
@@ -393,6 +411,26 @@ function headerDescription(data: CatalogData | undefined): string {
   return catalogDescription(data.scope, names, store?.shopName ?? null);
 }
 
+/** Right after a supplier's product brought her here: its supplier is now in the store. */
+function AddedSupplier({ data }: { data: CatalogData }) {
+  const updateSearch = useUpdateSearch();
+  // Any later search or filter navigates without the mark, and the notice goes.
+  const wasAdded = useLocation({ select: (location) => location.state.supplierAdded === true });
+  // The server never sees the history: after a reload the notice waits for the browser.
+  const isHydrated = useHydrated();
+  const store = data.scopeStores.find((option) => option.id === data.scope.storeId);
+  if (!isHydrated || !wasAdded || store === undefined) {
+    return null;
+  }
+  return (
+    <SupplierAddedNotice
+      storeName={store.shopName}
+      canPublish={data.stores.some((option) => option.id === store.id)}
+      onShowAll={() => updateSearch({ query: undefined })}
+    />
+  );
+}
+
 function CatalogPage() {
   const query = useCatalogQuery();
   return (
@@ -413,6 +451,7 @@ function CatalogPage() {
       {query.isSuccess ? (
         <>
           <CatalogFilters data={query.data} />
+          <AddedSupplier data={query.data} />
           <CatalogResults
             key={query.data.scope.storeId ?? "starter"}
             data={query.data}
