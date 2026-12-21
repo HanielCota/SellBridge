@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { MAX_PAGE, searchQuery } from "../schemas/common.ts";
 import { optionalParameter, withFallback } from "../schemas/fallback.ts";
-import { MAX_PRODUCT_STOCK } from "../schemas/admin-suppliers.ts";
+import { MAX_PRODUCT_STOCK, openedShelfCountSchema } from "../schemas/admin-suppliers.ts";
 import {
   FULFILLMENT_STATUSES,
   labelFormatSchema,
@@ -109,7 +109,8 @@ export const undoOutOfStockSchema = z.object({
     .array(
       z.object({
         productId: z.uuid({ error: "Produto inválido" }),
-        previousStock: z.number().int().min(0).max(MAX_PRODUCT_STOCK),
+        /** The count before the mark, which may sit below zero after a sale shipped short. */
+        previousStock: openedShelfCountSchema,
         newStock: z.number().int().min(0).max(MAX_PRODUCT_STOCK),
       }),
     )
