@@ -9,6 +9,10 @@ const mocks = vi.hoisted(() => ({
 }));
 vi.mock("@sellbridge/database/repositories", () => ({ removeSupplierTarget: mocks.remove }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
+vi.mock("@/features/listings/listing-loss-pause.server", () => ({
+  costRiseLoss: vi.fn<() => Promise<null>>(),
+  pauseListingsLosingMoneyAfterCostChange: vi.fn<() => Promise<number>>(),
+}));
 vi.mock("@/lib/server/environment", () => ({ environment: { PRODUCT_GRID_ENABLED: false } }));
 vi.mock("@/lib/server/queues", () => ({ enqueueStockPriceSync: mocks.enqueue }));
 vi.mock("@sellbridge/shared/logger", () => ({
