@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { crc32 } from "node:zlib";
 import { schema } from "@sellbridge/database";
 import { completeListingAiDraft, reserveListingAiDraft } from "@sellbridge/database/repositories";
 import type { downloadPublicImage } from "@sellbridge/marketplaces";
@@ -104,7 +105,27 @@ function deepSeekAnswer(content: string) {
   });
 }
 
-const generatedPhoto = Buffer.concat([PNG, Buffer.from([7])]);
+const AI_TEXT_CHUNK = "Software\0image-ai";
+
+/** A real photo the way the image AI sends it: with a text chunk written into the file. */
+function withTextChunk(png: Buffer): Buffer {
+  const chunkData = Buffer.from(AI_TEXT_CHUNK, "latin1");
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(chunkData.length);
+  const typeAndData = Buffer.concat([Buffer.from("tEXt", "latin1"), chunkData]);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(typeAndData));
+  const afterHeader = 33;
+  return Buffer.concat([
+    png.subarray(0, afterHeader),
+    length,
+    typeAndData,
+    checksum,
+    png.subarray(afterHeader),
+  ]);
+}
+
+const generatedPhoto = withTextChunk(WHITE_PHOTO);
 const openAiPhoto = (photo: Buffer = generatedPhoto) =>
   Response.json({
     data: [{ b64_json: photo.toString("base64") }],
@@ -162,9 +183,35 @@ describe("createListingAiDraftProcessor", () => {
 
     expect(outcome).toBe("ready");
     expect(downloadImage).toHaveBeenCalledWith(new URL(COVER));
+    const row = await draftRow(id);
+    expect(row).toMatchObject({ status: "ready", costUsdNanos: 26_820_000 });
+    expect(row?.image?.subarray(0, 8)).toEqual(PNG.subarray(0, 8));
+    expect(row?.image?.includes(Buffer.from(AI_TEXT_CHUNK, "latin1"))).toBe(false);
+  });
+
+  it("keeps what the AI photo cost when its metadata cannot be removed", async () => {
+    const id = await reserve("photo", 6);
+    const headerWithoutPixels = WHITE_PHOTO.subarray(0, 33);
+    const fetchImplementation = vi.fn<typeof fetch>(async () => openAiPhoto(headerWithoutPixels));
+    const downloadImage = vi.fn<PhotoDownload>(async () => ({
+      status: 200,
+      contentType: "image/png",
+      bytes: new Uint8Array(PNG),
+    }));
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage,
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("failed");
     expect(await draftRow(id)).toMatchObject({
-      status: "ready",
-      image: generatedPhoto,
+      status: "failed",
+      failureReason: "generation_failed",
+      image: null,
       costUsdNanos: 26_820_000,
     });
   });
