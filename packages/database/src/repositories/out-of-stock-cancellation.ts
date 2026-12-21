@@ -3,7 +3,6 @@ import { outOfStockCancelledContent } from "@sellbridge/shared/notification-even
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
 import {
   outOfStockCancelDue,
-  REFUND_GRACE_AFTER_DEADLINE_IN_HOURS,
   REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS,
 } from "@sellbridge/shared/shipment-payments";
 import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
@@ -80,7 +79,7 @@ const lateSince = sql<Date | null>`case
 end`;
 const cancelDueAt = sql<Date>`greatest(
   ${originalPaidAt} + ${REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS} * interval '1 hour',
-  ${lateSince} + ${REFUND_GRACE_AFTER_DEADLINE_IN_HOURS} * interval '1 hour'
+  ${lateSince}
 )`;
 
 /** A late refund can already be underway or complete when the cancellation worker runs. */

@@ -8,6 +8,10 @@ import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import type { ShipmentDelay } from "@sellbridge/shared/shipment-delay";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
+import {
+  canMarkOutOfStock,
+  isMarkedOutOfStock,
+} from "@/features/supplier-panel/orders/out-of-stock";
 import { formatDeadline, formatPostingDeadline, formatSmartDate } from "@/lib/relative-time";
 
 /**
@@ -47,6 +51,10 @@ export interface NextStepShipment {
   forwardedAt: Date | null;
   acceptBy: Date | null;
   dispatchBy: Date | null;
+  /** The parcel's history: the supplier's "Sem estoque" mark lives there. */
+  events: readonly { note: string; createdAt: Date }[];
+  /** When SellBridge cancels the parcel if it stays out of stock; null while unpaid. */
+  outOfStockCancelAt: Date | null;
   /** What is late about the parcel, as every screen counts it (`shipmentDelay`). */
   delay: ShipmentDelay | null;
 }
@@ -256,6 +264,56 @@ function parcelStep(
   };
 }
 
+/** "no Mercado Livre", "na Shopee": where the reseller cancels the sale, as the sentence reads it. */
+const SALE_PLACES: ReadonlyMap<string, string> = new Map([
+  ["mercado_livre", "no Mercado Livre"],
+  ["shopee", "na Shopee"],
+  ["tiktok_shop", "no TikTok Shop"],
+]);
+
+function salePlace(marketplace: string | null): string {
+  const place = marketplace === null ? undefined : SALE_PLACES.get(marketplace);
+  return place === undefined ? "" : ` ${place}`;
+}
+
+/**
+ * The supplier said it has no item for a parcel still in its hands: the reseller reads why and
+ * what happens next at the top, before a payment or a wait (Guilherme, 08/12/2026).
+ */
+function outOfStock(input: NextStepInput): OrderNextStep | null {
+  const marked = input.shipments.find(
+    (shipment) => canMarkOutOfStock(shipment.status) && isMarkedOutOfStock(shipment.events),
+  );
+  if (marked === undefined) {
+    return null;
+  }
+  const reason = `${marked.supplierName} avisou que não tem o item agora.`;
+  if (marked.preparationHold === "payment") {
+    return {
+      tone: "problem",
+      title: "Sem estoque no fornecedor",
+      detail: `${reason} Espere o item chegar antes de pagar: avisamos você quando ele chegar.`,
+      action: null,
+    };
+  }
+  const wait = `${reason} Espere: quando o item chegar, o pedido segue sozinho.`;
+  if (marked.outOfStockCancelAt === null) {
+    return {
+      tone: "problem",
+      title: "Sem estoque no fornecedor",
+      detail: `${wait} Se demorar, fale com o fornecedor pelo botão "Falar com o fornecedor".`,
+      action: null,
+    };
+  }
+  const cancelAt = formatDeadline(marked.outOfStockCancelAt, input.now);
+  return {
+    tone: "problem",
+    title: "Sem estoque no fornecedor",
+    detail: `${wait} Se não chegar até ${cancelAt}, cancelamos o envio, o valor pago ao fornecedor volta para você e você só precisa cancelar a venda${salePlace(input.marketplace)}.`,
+    action: null,
+  };
+}
+
 const SUPPLIER_LATE_TITLES: Partial<Record<ShipmentDelay, string>> = {
   accept_overdue: "Aceite atrasado",
   dispatch_overdue: "Despacho atrasado",
@@ -326,6 +384,30 @@ function saleUndoneStep(input: NextStepInput): OrderNextStep | null {
   return null;
 }
 
+/** An order never sent to a supplier here: still to forward, closed, or shipped elsewhere. */
+function withoutShipments(input: NextStepInput): OrderNextStep {
+  if (input.orderStatus === "cancelled") {
+    return {
+      tone: "done",
+      title: "Venda cancelada",
+      detail: "Não há nada a enviar.",
+      action: null,
+    };
+  }
+  if (input.orderStatus === "returned") {
+    return { tone: "done", title: "Pedido devolvido", detail: null, action: null };
+  }
+  if (input.orderStatus === "paid") {
+    return beforeForwarding(input);
+  }
+  return {
+    tone: "done",
+    title: "Enviado fora do SellBridge",
+    detail: "Este pedido não passou pelo fornecedor aqui.",
+    action: null,
+  };
+}
+
 /**
  * Where the order stands and what comes next, for the card at the top of the order page: the
  * reseller sees without scrolling whether the order waits for them.
@@ -340,26 +422,7 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
     };
   }
   if (input.shipments.length === 0) {
-    if (input.orderStatus === "cancelled") {
-      return {
-        tone: "done",
-        title: "Venda cancelada",
-        detail: "Não há nada a enviar.",
-        action: null,
-      };
-    }
-    if (input.orderStatus === "returned") {
-      return { tone: "done", title: "Pedido devolvido", detail: null, action: null };
-    }
-    if (input.orderStatus === "paid") {
-      return beforeForwarding(input);
-    }
-    return {
-      tone: "done",
-      title: "Enviado fora do SellBridge",
-      detail: "Este pedido não passou pelo fornecedor aqui.",
-      action: null,
-    };
+    return withoutShipments(input);
   }
   const undone = saleUndoneStep(input);
   if (undone !== null) {
@@ -372,6 +435,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
       detail: "Veja no bloco Envio o que acontece com cada pacote.",
       action: null,
     };
+  }
+  const missingItem = outOfStock(input);
+  if (missingItem !== null) {
+    return missingItem;
   }
   const payment = paymentDue(input);
   if (payment !== null) {
