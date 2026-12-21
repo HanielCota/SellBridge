@@ -93,6 +93,7 @@ describe("title", () => {
       grouped: false,
       avoidTitles,
       requiredWords: ["Tênis"],
+      sourceDescription: "Tênis leve de corrida.",
       approach: "Start with the product type.",
     });
 
@@ -113,6 +114,7 @@ describe("title", () => {
       grouped: false,
       avoidTitles: [],
       requiredWords: ["Tênis"],
+      sourceDescription: "Tênis leve de corrida.",
       approach: "Start with the product type.",
     });
 

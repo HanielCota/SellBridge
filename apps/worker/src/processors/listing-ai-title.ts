@@ -130,6 +130,7 @@ export async function writeListingTitle(
     grouped: draft.photoPosition === GROUP_TITLE_POSITION,
     avoidTitles: pool.takenTitles,
     requiredWords: requiredTitleWords(sourceTitle, brand),
+    sourceDescription: draft.productDescription,
     approach: titleApproachFor(textAttempt),
   };
   const first = await provider.titles(request);

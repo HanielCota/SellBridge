@@ -159,7 +159,7 @@ describe("writeListingTitle", () => {
     });
   });
 
-  it("tells the AI the words every title must keep", async () => {
+  it("tells the AI the words every title must keep and the supplier's description", async () => {
     const fetchImplementation = aiAnswering("Jogo de 10 Panos de Prato Feminino 40x60cm Bordado");
     const provider = createListingAiProvider(KEYS, fetchImplementation);
     const draft = await titleDraft(PRODUCT_TITLE_POSITION);
@@ -168,12 +168,9 @@ describe("writeListingTitle", () => {
 
     const body = fetchImplementation.mock.calls[0]?.[1]?.body;
     const request = typeof body === "string" ? JSON.parse(body) : null;
-    expect(JSON.parse(request.messages[1].content).requiredWords).toEqual([
-      "10",
-      "Panos",
-      "Feminino",
-      "40x60cm",
-    ]);
+    const sent = JSON.parse(request.messages[1].content);
+    expect(sent.requiredWords).toEqual(["10", "Panos", "Feminino", "40x60cm"]);
+    expect(sent.supplierDescription).toBe("Panos de prato de algodão.");
   });
 
   it("picks the title that changes the most words against other resellers' titles", async () => {
