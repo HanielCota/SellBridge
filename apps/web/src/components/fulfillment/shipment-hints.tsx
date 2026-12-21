@@ -39,6 +39,10 @@ const STEP_HINTS: Record<ShipmentOperator, Partial<Record<FulfillmentStatus, str
   },
 };
 
+/** Shipping on the marketplace label: there is no code to type. */
+export const LABEL_DISPATCH_HINT =
+  "Marca que você despachou o pedido; o rastreio vem da etiqueta do marketplace";
+
 /** The supplier's own words where the reseller's legend talks about the supplier. */
 const SUPPLIER_HINTS: Partial<Record<ShipmentAction, string>> = {
   printOrder: "Imprime a lista do que você deve separar e enviar",
@@ -86,6 +90,7 @@ export function StepButton({
   disabled,
   onAdvance,
   quiet = false,
+  hint,
 }: {
   next: FulfillmentStatus;
   operator: ShipmentOperator;
@@ -93,9 +98,15 @@ export function StepButton({
   onAdvance: () => void;
   /** Outlined when another action (paying the supplier) is the panel's main one. */
   quiet?: boolean;
+  /** Replaces the step's usual explanation. */
+  hint?: string | undefined;
 }) {
   return (
-    <ShipmentActionHint action="advanceStep" operator={operator} label={stepHint(next, operator)}>
+    <ShipmentActionHint
+      action="advanceStep"
+      operator={operator}
+      label={hint ?? stepHint(next, operator)}
+    >
       <Button disabled={disabled} onClick={onAdvance} variant={quiet ? "outline" : "default"}>
         <ShipmentActionIcon action="advanceStep" />
         {stepButtonLabel(next)}

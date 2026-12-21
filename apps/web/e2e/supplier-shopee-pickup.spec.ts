@@ -19,10 +19,12 @@ import { tokenCipher } from "./marketplaces.server";
 import {
   E2E_SHOPEE_DROPOFF_PREFIX,
   E2E_SHOPEE_NO_PICKUP_PREFIX,
+  E2E_SHOPEE_NO_TRACKING_PREFIX,
   E2E_SHOPEE_ORDER_PREFIX,
   E2E_SHOPEE_SHOP_ID,
   E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
   E2E_SHOPEE_SUPPLIER_ADDRESS,
+  E2E_SHOPEE_TRACKING_CODE,
 } from "./shopee.fixture";
 import { STAND_IN_NOTE_KEY } from "./label-pdf.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
@@ -291,4 +293,66 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   expect(nextPages).toEqual(
     expect.arrayContaining([`Etiqueta Shopee ${nextDropOff}`, `Etiqueta Shopee ${lastDropOff}`]),
   );
+});
+
+/** What the database keeps of the parcel of one order. */
+async function savedParcel(orderNumber: string) {
+  const [parcel] = await database
+    .select({
+      status: orderShipments.status,
+      carrier: orderShipments.carrier,
+      trackingCode: orderShipments.trackingCode,
+    })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(eq(orders.externalOrderId, orderNumber));
+  return parcel;
+}
+
+async function markAsShipped(page: Page, orderNumber: string) {
+  await page
+    .getByRole("button", { name: `Pedido ${orderNumber}` })
+    .filter({ visible: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByText("vêm da etiqueta da Shopee")).toBeVisible();
+  await expect(dialog.getByLabel("Transportadora")).toHaveCount(0);
+  await expect(dialog.getByLabel("Código de rastreio")).toHaveCount(0);
+  await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
+  return dialog;
+}
+
+test("o fornecedor marca o pacote da Shopee como enviado sem digitar transportadora nem código", async ({
+  page,
+}) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+
+  await markAsShipped(page, orderNumber);
+
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({
+      status: "shipped",
+      carrier: "Envio da Shopee",
+      trackingCode: E2E_SHOPEE_TRACKING_CODE,
+    });
+});
+
+test("sem código na Shopee, o pacote não sai, o aviso diz o que fazer e dá para digitar o código", async ({
+  page,
+}) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+
+  const dialog = await markAsShipped(page, orderNumber);
+
+  await expect(
+    dialog.getByText("A Shopee ainda não liberou o código de rastreio deste pacote."),
+  ).toBeVisible();
+  expect((await savedParcel(orderNumber))?.status).toBe("ready");
+  await dialog.getByRole("button", { name: "Digitar o código à mão" }).click();
+  await dialog.getByLabel("Código de rastreio").fill("BR123456789XX");
+  await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });
 });

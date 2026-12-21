@@ -9,7 +9,7 @@ import {
   supplierProducts,
 } from "@sellbridge/database/schema";
 import { and, eq } from "drizzle-orm";
-import { gotoHydrated } from "./helpers";
+import { DEMO_USER, gotoHydrated, openSubpage, signIn } from "./helpers";
 import { e2eDatabase } from "./database";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
 
@@ -92,7 +92,10 @@ async function readySale(supplierId: string, productId: string) {
 
 test("o fornecedor vê o canal e a forma de envio, e despacha sem digitar o rastreio do canal", async ({
   page,
+  browser,
 }) => {
+  // Two accounts sign in, each on a page the site may still be building.
+  test.slow();
   const email = await accounts.signUp(page, "Ateliê Coleta E2E");
   const supplierId = await giveTestBrand(database, email, "Ateliê Coleta E2E");
   const [product] = await database
@@ -122,11 +125,35 @@ test("o fornecedor vê o canal e a forma de envio, e despacha sem digitar o rast
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Forma de envio")).toBeVisible();
   await expect(dialog.getByText("Coleta: o Mercado Livre busca")).toBeVisible();
-  await expect(dialog.getByLabel("Código de rastreio")).toHaveValue(TRACKING);
-  const hint = dialog.getByText("Veio do Mercado Livre: confira e marque como enviado.");
-  await expect(hint).toBeVisible();
+  await expect(dialog.getByText("vêm da etiqueta do Mercado Livre")).toBeVisible();
+  await expect(dialog.getByText(TRACKING, { exact: true })).toBeVisible();
+  await expect(dialog.getByLabel("Código de rastreio")).toHaveCount(0);
 
-  // A code the supplier types is theirs: the hint no longer says it came from the channel.
-  await dialog.getByLabel("Código de rastreio").fill("BR123456789XX");
-  await expect(hint).toBeHidden();
+  await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
+
+  await expect
+    .poll(async () => {
+      const [parcel] = await database
+        .select({
+          status: orderShipments.status,
+          carrier: orderShipments.carrier,
+          trackingCode: orderShipments.trackingCode,
+        })
+        .from(orderShipments)
+        .where(eq(orderShipments.orderId, order.id));
+      return parcel;
+    })
+    .toEqual({ status: "shipped", carrier: "Mercado Envios", trackingCode: TRACKING });
+
+  // The reseller finds the parcel by the code nobody typed.
+  const resellerPage = await (await browser.newContext()).newPage();
+  await signIn(resellerPage, DEMO_USER);
+  await gotoHydrated(resellerPage, "/pedidos");
+  await openSubpage(resellerPage, "Rastreio");
+  await resellerPage.getByLabel("Código de rastreio ou número do pedido").fill(TRACKING);
+  await resellerPage.getByRole("button", { name: "Rastrear" }).click();
+  await expect(
+    resellerPage.getByRole("region", { name: `Rastreio do pedido ${order.externalOrderId}` }),
+  ).toBeVisible();
+  await resellerPage.context().close();
 });
