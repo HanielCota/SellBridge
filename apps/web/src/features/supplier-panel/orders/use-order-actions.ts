@@ -13,6 +13,7 @@ import {
   acceptSupplierShipmentsFn,
   printSupplierLabelsFn,
   retrySupplierInvoiceFn,
+  dispatchSupplierShipmentFromMarketplaceFn,
   updateSupplierPanelShipmentFn,
 } from "./orders.functions";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
@@ -48,6 +49,15 @@ export function useSupplierShipmentUpdate(supplierId: string) {
   const refresh = useRefreshOrders(supplierId);
   return async (update: ShipmentUpdateInput) => {
     await updateSupplierPanelShipmentFn({ data: { supplierId, update } });
+    await refresh();
+  };
+}
+
+/** Ships a parcel on the marketplace label: the server reads its carrier and tracking code. */
+export function useMarketplaceDispatch(supplierId: string, shipmentId: string) {
+  const refresh = useRefreshOrders(supplierId);
+  return async (note: string) => {
+    await dispatchSupplierShipmentFromMarketplaceFn({ data: { supplierId, shipmentId, note } });
     await refresh();
   };
 }

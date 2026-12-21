@@ -6,7 +6,11 @@ import {
   LABEL_WAIT_STEP_CAUSES,
   marketplaceIssues,
 } from "../errors.ts";
-import { getShopeeShippingLabel, readShopeePickupOptions } from "./shopee-connector.ts";
+import {
+  getShopeeShippingLabel,
+  readShopeePickupOptions,
+  readShopeeTrackingNumber,
+} from "./shopee-connector.ts";
 import {
   fakeShopee,
   jsonResponse,
@@ -345,5 +349,27 @@ describe("Shopee label tracking number", () => {
 
     expect(Buffer.from(label.bytes).toString()).toBe("%PDF-1.7\n");
     expect(label.trackingNumber).toBeNull();
+  });
+});
+
+describe("Shopee tracking number when the parcel ships", () => {
+  it("reads the code Shopee gave the order's package", async () => {
+    const { config, calls } = setup({});
+
+    const code = await readShopeeTrackingNumber(config, STORE, SERIAL);
+
+    expect(code).toBe("BR001");
+    const asked = calls.find((call) => call.path.endsWith("/get_tracking_number"));
+    expect(asked?.query.get("package_number")).toBe(PACKAGE);
+  });
+
+  it("has no code while Shopee has none for the order", async () => {
+    const { config } = setup({
+      "GET /api/v2/logistics/get_tracking_number": () => success({ tracking_number: "" }),
+    });
+
+    const code = await readShopeeTrackingNumber(config, STORE, SERIAL);
+
+    expect(code).toBeNull();
   });
 });

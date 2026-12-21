@@ -621,6 +621,27 @@ async function labelTrackingNumber(request: LabelRequest): Promise<string | null
   }
 }
 
+/**
+ * The tracking number Shopee gave the order, read when the supplier marks it as shipped and the
+ * label left no code on the order. Null when Shopee has none yet (no label emitted).
+ */
+export async function readShopeeTrackingNumber(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  orderId: string,
+): Promise<string | null> {
+  const order = await readOrderPackages(context, store, orderId);
+  const item = order.package_list?.[0];
+  return await labelTrackingNumber({
+    context,
+    store,
+    parcel: {
+      order_sn: order.order_sn,
+      ...(item ? { package_number: item.package_number } : {}),
+    },
+  });
+}
+
 /** One PDF with the READY documents of these parcels: Shopee takes up to 50, of one carrier. */
 export async function downloadDocuments(
   context: ShopeeContext,

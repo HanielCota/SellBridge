@@ -100,8 +100,11 @@ export function ShipmentPanel({
   payment = null,
   invoice = null,
   cancelNote = null,
+  marketplaceDispatch = null,
 }: {
   shipment: ShipmentView;
+  /** The parcel ships on the marketplace label: "Marcar como enviado" asks for nothing. */
+  marketplaceDispatch?: MarketplaceDispatch | null;
   /** The parcel's NF-e, once issued. */
   invoice?: React.ReactNode;
   /** Whether the supplier was paid for the parcel, under its name. */
@@ -117,7 +120,7 @@ export function ShipmentPanel({
   onUpdate: (input: ReturnType<typeof shipmentUpdateSchema.parse>) => Promise<unknown>;
   children?: React.ReactNode;
 }) {
-  const update = useShipmentUpdate(shipment, onUpdate);
+  const update = useShipmentUpdate(shipment, onUpdate, marketplaceDispatch);
   const next = shipmentNextStep(shipment.status, actsAs, shipment.catalogKind);
   const closed = SETTLED_FULFILLMENT_STATUSES.includes(shipment.status);
   return (
@@ -198,6 +201,29 @@ function ShipmentToolbar({
 }
 
 export type ShipmentUpdate = ReturnType<typeof useShipmentUpdate>;
+
+/** Ships the parcel on the marketplace label; the server reads its carrier and code. */
+export interface MarketplaceDispatch {
+  /** "da Shopee", "do Mercado Livre". */
+  source: string;
+  dispatch: (note: string) => Promise<unknown>;
+}
+
+/** In place of carrier and code: the label brings both, so nothing is typed. */
+function MarketplaceDispatchNote({ source, shipment }: { source: string; shipment: ShipmentView }) {
+  const code = shipment.trackingCode?.trim() ?? "";
+  return (
+    <p className="rounded-xl bg-muted p-3 text-sm">
+      A transportadora e o código de rastreio vêm da etiqueta {source}. É só marcar como enviado.
+      {code === "" ? null : (
+        <>
+          {" "}
+          Código: <span className="font-medium">{code}</span>
+        </>
+      )}
+    </p>
+  );
+}
 
 const NO_DISPATCH_FIELD_ERRORS: DispatchFieldErrors = { carrier: null, trackingCode: null };
 
@@ -285,7 +311,7 @@ function useDispatchCheck(
   const [errors, setErrors] = useState(NO_DISPATCH_FIELD_ERRORS);
   const advance = (step: FulfillmentStatus) => {
     if (step === "shipped") {
-      const missing = dispatchFieldErrors(update);
+      const missing = dispatchFieldErrors(update, update.marketplaceDispatch !== null);
       setErrors(missing);
       if (missing.carrier !== null || missing.trackingCode !== null) {
         return;
@@ -308,6 +334,11 @@ function DispatchStep({
   shipment: ShipmentView;
   check: ReturnType<typeof useDispatchCheck>;
 }) {
+  if (update.marketplaceDispatch !== null) {
+    return (
+      <MarketplaceDispatchNote source={update.marketplaceDispatch.source} shipment={shipment} />
+    );
+  }
   // Only while the fields still hold what the channel sent: an edited code is the supplier's.
   const untouchedFromChannel =
     shipment.trackingFromChannel != null &&
@@ -523,6 +554,7 @@ function CancelShipment({
 function useShipmentUpdate(
   shipment: ShipmentView,
   onUpdate: (input: ReturnType<typeof shipmentUpdateSchema.parse>) => Promise<unknown>,
+  marketplaceDispatch: MarketplaceDispatch | null,
 ) {
   const [carrier, setCarrier] = useState(shipment.carrier ?? "");
   const [trackingCode, setTrackingCode] = useState(shipment.trackingCode ?? "");
@@ -530,6 +562,14 @@ function useShipmentUpdate(
   const [note, setNote] = useState("");
   const mutation = useMutation({
     mutationFn: async (change: { status: FulfillmentStatus; note: string }) => {
+      if (
+        marketplaceDispatch !== null &&
+        change.status === "shipped" &&
+        shipment.status !== "shipped"
+      ) {
+        await marketplaceDispatch.dispatch(change.note);
+        return;
+      }
       const parsed = shipmentUpdateSchema.safeParse({
         shipmentId: shipment.id,
         status: change.status,
@@ -559,6 +599,7 @@ function useShipmentUpdate(
     note,
     setNote,
     mutation,
+    marketplaceDispatch,
   };
 }
 

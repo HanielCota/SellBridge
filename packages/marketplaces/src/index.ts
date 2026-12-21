@@ -58,6 +58,7 @@ export {
   readShopeeSaleInvoice,
   readShopeeSalePayments,
   readShopeeShopAddresses,
+  readShopeeTrackingNumber,
   searchShopeeCategories,
   setShopeePickupAndReturnAddress,
   type ShopeeAttributeQuestion,

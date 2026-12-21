@@ -13,6 +13,7 @@ import { z } from "zod";
 import { blockedContactLogging } from "@/lib/server/blocked-contact-logging";
 import { supplierPanelMiddleware } from "@/lib/server/middleware";
 import { printSupplierLabels } from "./batch-labels.server";
+import { dispatchFromMarketplace } from "./marketplace-dispatch.server";
 import { scanSupplierShipment } from "./scan.server";
 import {
   acceptSupplierShipments,
@@ -50,6 +51,18 @@ export const updateSupplierPanelShipmentFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware, blockedContactLogging("supplier_panel")])
   .validator(z.object({ supplierId: supplierIdSchema, update: shipmentUpdateSchema }))
   .handler(async ({ data }) => await writeSupplierShipmentUpdate(data));
+
+/** "Marcar como enviado" on the marketplace label: carrier and code come from the label. */
+export const dispatchSupplierShipmentFromMarketplaceFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware, blockedContactLogging("supplier_panel")])
+  .validator(
+    z.object({
+      supplierId: supplierIdSchema,
+      shipmentId: z.uuid(),
+      note: z.string().max(1000).default(""),
+    }),
+  )
+  .handler(async ({ data }) => await dispatchFromMarketplace(data));
 
 export const retrySupplierInvoiceFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware])

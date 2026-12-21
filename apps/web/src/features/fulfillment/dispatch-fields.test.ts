@@ -51,4 +51,12 @@ describe("dispatchFieldErrors", () => {
   it("finds nothing missing when both are typed", () => {
     expect(dispatchFieldErrors(typed)).toEqual({ carrier: null, trackingCode: null });
   });
+
+  it("asks for neither carrier nor code when the parcel ships on the marketplace label", () => {
+    const blank = { carrier: "", trackingCode: "", trackingUrl: "" };
+
+    const errors = dispatchFieldErrors(blank, true);
+
+    expect(errors).toEqual({ carrier: null, trackingCode: null });
+  });
 });

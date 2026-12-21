@@ -148,3 +148,31 @@ export async function getSupplierPanelShipment(
     resellerNote,
   };
 }
+
+/**
+ * What marking a parcel as shipped from its marketplace label needs: the order and its account
+ * to read the marketplace, and what the parcel already holds. Null when the supplier has no such
+ * parcel.
+ */
+export async function findSupplierDispatchParcel(
+  database: Database,
+  input: { supplierId: string; shipmentId: string },
+) {
+  const [row] = await database
+    .select({
+      tenantId: orderShipments.tenantId,
+      orderId: orderShipments.orderId,
+      status: orderShipments.status,
+      carrier: orderShipments.carrier,
+      trackingCode: orderShipments.trackingCode,
+      marketplace: storeConnections.marketplace,
+      splitOrder: splitOrderSql,
+    })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
+    .where(
+      and(eq(orderShipments.id, input.shipmentId), eq(orderShipments.supplierId, input.supplierId)),
+    );
+  return row ?? null;
+}
