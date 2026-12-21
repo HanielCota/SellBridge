@@ -77,7 +77,7 @@ export function PriceLines({
 }
 
 /** "3 cores · 4 tamanhos": the model card is one product with options, not one colour. */
-function OptionsBadge({ options }: { options: string | null }) {
+export function OptionsBadge({ options }: { options: string | null }) {
   if (options === null) {
     return null;
   }
