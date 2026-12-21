@@ -138,7 +138,10 @@ test("um custo que deixa o anúncio no prejuízo é confirmado pelo fornecedor e
     .getByRole("button", { name: /^Salvar R\$\s200,00$/ })
     .click();
   await expect.poll(storedCost, { timeout: SAVE_TIMEOUT }).toBe(20000);
-  expect(await targetState()).toEqual({ status: "paused", pauseReason: "price_below_floor" });
+  // The pause runs right after the cost commits, in the same save: wait for it, not the commit.
+  await expect
+    .poll(targetState, { timeout: SAVE_TIMEOUT })
+    .toEqual({ status: "paused", pauseReason: "price_below_floor" });
 });
 
 test("a revendedora vê o anúncio dando prejuízo e o aviso no sino", async ({ page }) => {
