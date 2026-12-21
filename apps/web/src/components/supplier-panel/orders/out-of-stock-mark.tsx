@@ -4,6 +4,7 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { ProductPhoto } from "@/components/fulfillment/link-products/product-photo";
 import { outOfStockMarkedMessage } from "@/features/supplier-panel/orders/out-of-stock";
 import {
   useOutOfStockMark,
@@ -18,6 +19,8 @@ export interface ParcelItem {
   title: string;
   sku: string;
   quantity: number;
+  /** The product's first photo; null when it has none. */
+  imageUrl: string | null;
 }
 
 interface ParcelRef {
@@ -146,7 +149,11 @@ function OutOfStockConfirm({
       <h3 id={headingId} className="text-body font-semibold">
         {several ? "Quais produtos acabaram?" : "Marcar sem estoque?"}
       </h3>
-      {several ? <ProductChoices items={items} chosen={chosen} onChange={setChosen} /> : null}
+      {several ? (
+        <ProductChoices items={items} chosen={chosen} onChange={setChosen} />
+      ) : (
+        <ProductLines items={items} />
+      )}
       <p className="text-footnote text-muted-foreground">
         {several ? "O estoque dos produtos marcados" : "O estoque deste produto"} vai para zero e as
         vendas param em todas as lojas. O revendedor vê o aviso no pedido. Quando chegar, atualize o
@@ -197,8 +204,22 @@ function ProductChoices({
               checked={chosen.has(item.orderItemId)}
               onCheckedChange={(checked) => toggle(item.orderItemId, checked === true)}
             />
+            <ProductPhoto imageUrl={item.imageUrl} size="small" />
             <span>{item.title}</span>
           </label>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function ProductLines({ items }: { items: readonly ParcelItem[] }) {
+  return (
+    <ul className="space-y-2">
+      {items.map((item) => (
+        <li key={item.orderItemId} className="flex items-center gap-3">
+          <ProductPhoto imageUrl={item.imageUrl} size="small" />
+          <span>{item.title}</span>
         </li>
       ))}
     </ul>

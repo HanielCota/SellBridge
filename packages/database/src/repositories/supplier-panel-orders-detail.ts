@@ -10,6 +10,7 @@ import {
   orderShipments,
   shipmentEvents,
   storeConnections,
+  supplierProducts,
   suppliers,
 } from "../schema/index.ts";
 import { findSupplierShipmentInvoice } from "./shipment-invoices.ts";
@@ -21,6 +22,31 @@ import {
   supplierTimingColumns,
 } from "./shipment-timing.ts";
 import { splitOrderSql } from "./supplier-panel-orders-sql.ts";
+
+/** Each parcel item's first product photo, by order item id; null when it has none. */
+async function itemPhotos(
+  database: Database,
+  orderId: string,
+  items: readonly { orderItemId: string }[],
+): Promise<Record<string, string | null>> {
+  if (items.length === 0) {
+    return {};
+  }
+  const rows = await database
+    .select({ orderItemId: orderItems.id, imageUrls: supplierProducts.imageUrls })
+    .from(orderItems)
+    .innerJoin(supplierProducts, eq(supplierProducts.id, orderItems.supplierProductId))
+    .where(
+      and(
+        eq(orderItems.orderId, orderId),
+        inArray(
+          orderItems.id,
+          items.map((item) => item.orderItemId),
+        ),
+      ),
+    );
+  return Object.fromEntries(rows.map((row) => [row.orderItemId, row.imageUrls[0] ?? null]));
+}
 
 /** What the supplier receives for the parcel: each item's cost times its quantity, in cents. */
 async function receivableCents(
@@ -104,7 +130,7 @@ export async function getSupplierPanelShipment(
     ...storedShipment
   } = row.shipment;
   const shipment = { ...storedShipment, dispatchDeadlineAt: row.dispatchDeadlineAt };
-  const [events, receivable, invoice, saleInvoice, resellerNote] = await Promise.all([
+  const [events, receivable, invoice, saleInvoice, resellerNote, photos] = await Promise.all([
     database
       .select()
       .from(shipmentEvents)
@@ -114,6 +140,7 @@ export async function getSupplierPanelShipment(
     findSupplierShipmentInvoice(database, input),
     findSupplierShipmentInvoice(database, input, "sale"),
     findResellerNoteState(database, input.shipmentId),
+    itemPhotos(database, shipment.orderId, shipment.items),
   ]);
   const entry = describeQueueEntry({ ...shipment, ...row }, now, row);
   const over =
@@ -146,5 +173,7 @@ export async function getSupplierPanelShipment(
     saleInvoice,
     /** Null for a parcel of the direct note; else whether the reseller's sale note was found. */
     resellerNote,
+    /** Each item's product photo by order item id, for the "Sem estoque" choice. */
+    itemPhotos: photos,
   };
 }
