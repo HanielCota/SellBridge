@@ -143,7 +143,66 @@ describe("writeListingTitle", () => {
       result: { title: "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm" },
     });
     expect(request.messages[1].content).toContain(OTHER_RESELLER_TITLE);
-    expect(request.messages[0].content).toContain("the same words in another order count");
+    expect(request.messages[0].content).toContain("another order of the same words does not count");
+  });
+
+  it("cuts a title longer than 60 characters at a whole word instead of holding the publication", async () => {
+    const tooLong = "Panos de Prato Floral Feminino Algodão 40x60cm Kit com 10 Unidades Lindas";
+    const provider = createListingAiProvider(KEYS, aiAnswering(tooLong));
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: "Panos de Prato Floral Feminino Algodão 40x60cm Kit com 10" },
+    });
+  });
+
+  it("tells the AI the words every title must keep", async () => {
+    const fetchImplementation = aiAnswering("Jogo de 10 Panos de Prato Feminino 40x60cm Bordado");
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[0]?.[1]?.body;
+    const request = typeof body === "string" ? JSON.parse(body) : null;
+    expect(JSON.parse(request.messages[1].content).requiredWords).toEqual([
+      "10",
+      "Panos",
+      "Feminino",
+      "40x60cm",
+    ]);
+  });
+
+  it("picks the title that changes the most words against other resellers' titles", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const moreDifferent = "Panos de Copa Estampa Floral 10 Feminino Algodão 40x60cm";
+    const provider = createListingAiProvider(
+      KEYS,
+      aiAnswering(`${oneWordChanged}\n${moreDifferent}`),
+    );
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: moreDifferent } });
+  });
+
+  it("asks once more and then uses a title changing one word rather than holding the publication", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const fetchImplementation = aiAnswering(oneWordChanged);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[1]?.[1]?.body;
+    const retry = typeof body === "string" ? JSON.parse(body) : null;
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(retry.messages[0].content).toContain("change at least two words");
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: oneWordChanged } });
   });
 
   it("refuses a title another reseller already uses for the product", async () => {

@@ -1,4 +1,8 @@
-import { LISTING_TITLE_MAX_LENGTH, LISTING_TITLE_MIN_LENGTH } from "../schemas/stores.ts";
+import {
+  fitListingTitle,
+  LISTING_TITLE_MAX_LENGTH,
+  LISTING_TITLE_MIN_LENGTH,
+} from "../schemas/stores.ts";
 import { findContactDetails } from "./contact-detection.ts";
 import { hasEmoji, removeEmojis } from "./emoji.ts";
 import { isNoBrand } from "./product-brand.ts";
@@ -217,6 +221,56 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
   }
 
   return refusalOfMeaning(candidate);
+}
+
+/**
+ * Words a title must keep for the facts check: the product type, the brand and every word with a
+ * number or a gender, as the supplier wrote them. The AI gets them named, since a title that
+ * drops one is refused.
+ */
+export function requiredTitleWords(sourceTitle: string, brand: string | null): string[] {
+  const main = mainWord(sourceTitle);
+  const factWords = sourceTitle
+    .trim()
+    .split(/\s+/u)
+    .filter((word) => /\d/u.test(word) || gendersIn(word) !== "" || foldedText(word) === main);
+  const brandInTitle =
+    brand !== null &&
+    !isNoBrand(brand) &&
+    foldedText(brand) !== "" &&
+    foldedText(sourceTitle).includes(foldedText(brand));
+  return [...new Set(brandInTitle ? [...factWords, brand.trim()] : factWords)];
+}
+
+/**
+ * Fits an AI title into the marketplace limit at a whole word and drops the connectors a cut
+ * leaves at the end ("... Calça Pantalona e"), which read as a broken title.
+ */
+export function fitAiTitle(title: string): string {
+  const words = fitListingTitle(title).split(" ");
+  const lastContentIndex = words.findLastIndex((word) => !CONNECTOR_WORDS.has(foldedText(word)));
+  return words.slice(0, lastContentIndex + 1).join(" ");
+}
+
+function contentWords(title: string): Set<string> {
+  return new Set(foldedWords(title).filter((word) => !CONNECTOR_WORDS.has(word)));
+}
+
+/**
+ * How many words one title has that the other lacks, counted on the side with more and ignoring
+ * connectors such as "de" and "com": replacing one word gives 1, replacing two gives 2.
+ */
+export function changedWordCount(first: string, second: string): number {
+  const firstWords = contentWords(first);
+  const secondWords = contentWords(second);
+  const onlyInFirst = [...firstWords].filter((word) => !secondWords.has(word)).length;
+  const onlyInSecond = [...secondWords].filter((word) => !firstWords.has(word)).length;
+  return Math.max(onlyInFirst, onlyInSecond);
+}
+
+/** The fewest words a title changed against any of the others; Infinity when there are none. */
+export function fewestChangedWords(title: string, others: readonly string[]): number {
+  return Math.min(...others.map((other) => changedWordCount(title, other)));
 }
 
 /** Emoji-free, single-spaced text, so a listing reads the same as its source after the publish forms. */

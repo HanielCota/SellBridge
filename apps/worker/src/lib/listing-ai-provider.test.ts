@@ -87,11 +87,12 @@ describe("title", () => {
     const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
     const { provider, fetchImplementation } = providerAnswering("Tênis para Corrida Leve", "");
 
-    await provider.title({
+    await provider.titles({
       sourceTitle: "Tênis de Corrida",
       brand: null,
       grouped: false,
       avoidTitles,
+      requiredWords: ["Tênis"],
       approach: "Start with the product type.",
     });
 
@@ -99,6 +100,23 @@ describe("title", () => {
     const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
     const userMessage = JSON.parse(body.messages[1].content);
     expect(userMessage.avoidTitles).toEqual(avoidTitles);
+  });
+
+  it("returns each title of the answer without numbering, quotes or repeats", async () => {
+    const answer =
+      '1. "Tênis para Corrida Leve"\n2) Tênis Leve de Corrida\n\nTênis Leve de Corrida';
+    const { provider } = providerAnswering(answer, "");
+
+    const result = await provider.titles({
+      sourceTitle: "Tênis de Corrida",
+      brand: null,
+      grouped: false,
+      avoidTitles: [],
+      requiredWords: ["Tênis"],
+      approach: "Start with the product type.",
+    });
+
+    expect(result.value).toEqual(["Tênis para Corrida Leve", "Tênis Leve de Corrida"]);
   });
 });
 
