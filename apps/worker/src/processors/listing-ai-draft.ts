@@ -7,7 +7,12 @@ import {
   type ListingAiDraftFailure,
   type ListingAiDraftUsage,
 } from "@sellbridge/database/repositories";
-import { downloadPublicImage, photoDifference, resolveHostWithDns } from "@sellbridge/marketplaces";
+import {
+  downloadPublicImage,
+  photoDifference,
+  resolveHostWithDns,
+  withoutMetadata,
+} from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
@@ -178,7 +183,9 @@ async function photograph(
     return { kind: "failed", reason: "generation_failed", usage };
   }
 
-  return { kind: "ready", result: { ...usage, ...value } };
+  // The accepted photo goes to the marketplaces without what the image AI wrote into the file.
+  const image = await withoutMetadata(value.image);
+  return { kind: "ready", result: { ...usage, ...value, image } };
 }
 
 async function generate(
