@@ -219,6 +219,10 @@ test.describe("fornecedores e catálogo", () => {
     await expect(
       page.getByRole("heading", { name: "Ateliê Divinópolis Confecções" }),
     ).toBeVisible();
+    // Colours of one model share a card, so the demo supplier fits one page of 12: ask for 6.
+    const smallPages = new URL(page.url());
+    smallPages.searchParams.set("pageSize", "6");
+    await gotoHydrated(page, `${smallPages.pathname}${smallPages.search}`);
     await expect(page.getByRole("textbox", { name: /^Página, de 1 a/ })).toHaveValue("1");
 
     await setListFilters(page, { toggle: ["Só com estoque"] });
