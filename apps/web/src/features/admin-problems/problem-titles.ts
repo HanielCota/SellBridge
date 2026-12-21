@@ -53,7 +53,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "claim.sweep_claim_failed": "Uma reclamação do Mercado Livre não foi lida",
   "claim.sweep_store_failed": "As reclamações de uma loja do Mercado Livre não foram lidas",
   "claim.sweep_store_skipped": "Uma loja do Mercado Livre ficou de fora da leitura de reclamações",
-  "web.label_refused": "Uma etiqueta não foi gerada por um erro do SellBridge",
+  "web.label_refused": "Uma etiqueta do marketplace não foi gerada",
+  "supplier_panel.label_refused": "Uma etiqueta da impressão em lote não foi gerada",
   "web.label_slow": "Uma etiqueta não saiu depois de 10 minutos esperando o marketplace",
   "partner_accounts.cpf_notice_failed":
     "Conta ligada pelo CPF, mas o e-mail de aviso ao dono antigo não saiu",

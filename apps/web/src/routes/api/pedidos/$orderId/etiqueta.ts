@@ -364,10 +364,22 @@ async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Pro
   }
 }
 
+/** The order a refusal belongs to, one Problemas row per order; nothing when the id is not one. */
+function labelRefusalSubject(orderId: string): { orderId?: string; problemKey?: string } {
+  const parsed = z.uuid().safeParse(orderId);
+  if (!parsed.success) {
+    return {};
+  }
+  return { orderId: parsed.data, problemKey: parsed.data };
+}
+
 async function handleLabel(request: Request, orderId: string) {
+  // Known once the request is authorized: the Problemas row then names the account.
+  let tenantId: string | undefined;
   try {
     const validOrderId = z.uuid().parse(orderId);
     const input = await labelRequest(request, validOrderId);
+    tenantId = input.tenantId;
     return await labelOrWaitingPage(request, { ...input, orderId: validOrderId });
   } catch (error) {
     const statuses: Partial<Record<string, number>> = {
@@ -377,14 +389,16 @@ async function handleLabel(request: Request, orderId: string) {
       CONFLICT: 409,
     };
     const status = isAppError(error) ? (statuses[error.code] ?? 400) : 400;
+    const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     // The reason only: never the token or the request URL. An error of ours keeps its message,
     // which support needs; it is scrubbed again before the Problemas page stores it.
     logger.warn("web.label_refused", {
       status,
       code: isAppError(error) ? error.code : "UNEXPECTED",
-      ...(isAppError(error) ? {} : { error }),
+      ...labelRefusalSubject(orderId),
+      ...(tenantId === undefined ? {} : { tenantId }),
+      ...(isAppError(error) ? { reason: message } : { error }),
     });
-    const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     if (isLabelReaderRequest(request)) {
       return labelReaderResponse({ kind: "refused", message }, status);
     }

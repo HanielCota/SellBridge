@@ -42,6 +42,25 @@ function refusalReason(supplierId: string, error: unknown): string {
   return UNEXPECTED_FAILURE;
 }
 
+/**
+ * Each refused label with the reason the supplier saw, one Problemas row per parcel: the batch
+ * line only counts them, and support could not tell why a parcel never got its label. A label
+ * Shopee is still preparing is left out: it comes out on its own.
+ */
+function reportRefusedLabels(supplierId: string, results: readonly LabelItemResult[]) {
+  for (const result of results) {
+    if (result.printed || result.stillPreparing === true) {
+      continue;
+    }
+    logger.warn("supplier_panel.label_refused", {
+      supplierId,
+      shipmentId: result.shipmentId,
+      problemKey: result.shipmentId,
+      reason: result.reason,
+    });
+  }
+}
+
 /** Keeps what the marketplace said of each order: label emitted, or not released yet. */
 async function recordBatch(
   batch: StoreLabelBatch,
@@ -134,6 +153,7 @@ export async function printSupplierLabels(input: BatchLabelsInput): Promise<Batc
     results.push(...store.results);
     files.push(...store.files);
   }
+  reportRefusedLabels(input.supplierId, results);
   const printedCount = results.filter((result) => result.printed).length;
   logger.info("supplier_panel.batch_labels", {
     supplierId: input.supplierId,

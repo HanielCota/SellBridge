@@ -360,6 +360,52 @@ describe("captureProblem", () => {
     expect(refused).toBeNull();
   });
 
+  it("records a label refused by one of our rules with the reason shown, one row per order", () => {
+    const reason = "Token da loja expirado. Aguarde a renovação ou reconecte a loja.";
+    const first = captureProblem(
+      entry("warn", "web.label_refused", {
+        status: 409,
+        code: "CONFLICT",
+        orderId: "order-a",
+        problemKey: "order-a",
+        reason,
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const second = captureProblem(
+      entry("warn", "web.label_refused", {
+        status: 409,
+        code: "CONFLICT",
+        orderId: "order-b",
+        problemKey: "order-b",
+        reason,
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(first).toMatchObject({ area: "orders", message: reason });
+    expect(second?.fingerprint).not.toBe(first?.fingerprint);
+  });
+
+  it("records each label the batch print refused, with the reason the supplier saw", () => {
+    const captured = captureProblem(
+      entry("warn", "supplier_panel.label_refused", {
+        shipmentId: "shipment-a",
+        problemKey: "shipment-a",
+        reason: "Reconecte a loja para consultar o envio",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured).toMatchObject({
+      area: "orders",
+      message: "Reconecte a loja para consultar o envio",
+    });
+  });
+
   it("records a label still not released after the last automatic check, one row per order", () => {
     const first = captureProblem(
       entry("warn", "web.label_slow", {
