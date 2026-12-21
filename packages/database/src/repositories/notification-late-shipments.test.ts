@@ -1,7 +1,7 @@
 import { randomUUID } from "node:crypto";
 import { and, eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { member, notificationDeliveries, orderShipments } from "../schema/index.ts";
+import { member, notificationDeliveries, orderShipments, suppliers } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -11,6 +11,7 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { queueLateShipmentNotices } from "./notification-late-shipments.ts";
+import { shipmentLateEvents } from "./shipment-timing.ts";
 import { upsertMarketplaceOrder } from "./orders.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
@@ -111,6 +112,27 @@ describe("queueLateShipmentNotices", () => {
     expect(await lateNotices(ownerB, shipmentId, "push")).toEqual([]);
   });
 
+  it("also tells the supplier's people that its parcel missed the posting time", async () => {
+    await database
+      .update(suppliers)
+      .set({ organizationId: tenants.tenantB, catalogKind: "supplier" })
+      .where(eq(suppliers.id, supplier.supplierId));
+    const shipmentId = await lateParcel(new Date(Date.now() - 2 * DAY));
+
+    await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
+    const supplierPushes = await lateNotices(ownerB, shipmentId, "push");
+    await database
+      .update(suppliers)
+      .set({ organizationId: null })
+      .where(eq(suppliers.id, supplier.supplierId));
+
+    expect(supplierPushes).toHaveLength(1);
+    expect(supplierPushes[0]?.content).toMatchObject({
+      paragraphs: expect.arrayContaining([expect.stringContaining("passou do prazo para postar")]),
+      actionPath: expect.stringContaining("/fornecedor/painel/pedidos?tab=problem"),
+    });
+  });
+
   it("leaves alone parcels that were already late long ago", async () => {
     const shipmentId = await lateParcel(new Date(Date.now() - 20 * DAY));
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
@@ -121,5 +143,30 @@ describe("queueLateShipmentNotices", () => {
     const shipmentId = await lateParcel(new Date(Date.now() + 2 * DAY));
     await queueLateShipmentNotices(database, { now: new Date(), tenantId: tenants.tenantA });
     expect(await lateNotices(ownerA, shipmentId, "push")).toEqual([]);
+  });
+});
+
+describe("shipmentLateEvents", () => {
+  it("puts a parcel past its posting time in the supplier's bell, leading to its orders", async () => {
+    await database
+      .update(suppliers)
+      .set({ organizationId: tenants.tenantB, catalogKind: "supplier" })
+      .where(eq(suppliers.id, supplier.supplierId));
+    const shipmentId = await lateParcel(new Date(Date.now() - 60 * 60 * 1000));
+
+    const events = await shipmentLateEvents(database, {
+      tenantId: tenants.tenantB,
+      limit: 50,
+      now: new Date(),
+    });
+    await database
+      .update(suppliers)
+      .set({ organizationId: null })
+      .where(eq(suppliers.id, supplier.supplierId));
+
+    expect(events.find((event) => event.shipmentId === shipmentId)).toMatchObject({
+      delay: "dispatch_overdue",
+      reader: "supplier",
+    });
   });
 });

@@ -231,6 +231,14 @@ function timing(overrides: Partial<ShipmentTiming> = {}): ShipmentTiming {
 }
 
 describe("supplierPaymentRefundDueAt", () => {
+  test("still counts a posting time from the end of its day", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
+
+    const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
+
+    expect(due.toISOString()).toBe("2026-11-15T03:00:00.000Z");
+  });
+
   test("gives a day after the end of Mercado Livre's posting date", () => {
     // Mercado Livre dates the deadline at midnight in Brazil: the whole 13th is still on time.
     const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });

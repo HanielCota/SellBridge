@@ -7,15 +7,11 @@ import type { BatchLabelsReport, LabelFile, LabelItemResult } from "./batch-labe
  */
 export const LABEL_CHUNK_SIZE = 10;
 
-/** How the PDFs come out: everything in one file, grouped by carrier, or one file per carrier. */
-export type LabelLayout = "together" | "per_carrier";
-
 /** Mercado Livre's file names no carrier: its labels group under the channel's name. */
 const MERCADO_LIVRE_GROUP = "Mercado Livre";
 
-/** One PDF to open: the files merged into it, in carrier order. `carrier` is null for all of them. */
+/** The one PDF of a round: the files merged into it, carrier after carrier. */
 export interface PdfGroup {
-  carrier: string | null;
   labelCount: number;
   files: readonly LabelFile[];
 }
@@ -92,10 +88,10 @@ function labelTotal(files: readonly LabelFile[]): number {
 }
 
 /**
- * The PDFs to open, as the supplier chose: one with every label, carrier after carrier, or one
- * per carrier, joining the stores that use it. Carriers come in alphabetical order.
+ * The round's PDF files in print order: carrier after carrier in alphabetical order, so each pile
+ * goes to whoever collects it; inside a carrier, in the order they came. Null without any PDF.
  */
-export function pdfGroups(files: readonly LabelFile[], layout: LabelLayout): PdfGroup[] {
+export function pdfGroup(files: readonly LabelFile[]): PdfGroup | null {
   const pdfs = files.filter((file) => file.format === "pdf");
   const byCarrier = new Map<string, LabelFile[]>();
   for (const file of pdfs) {
@@ -110,18 +106,11 @@ export function pdfGroups(files: readonly LabelFile[], layout: LabelLayout): Pdf
   const carriers = [...byCarrier.entries()].toSorted(([first], [second]) =>
     first.localeCompare(second, "pt-BR"),
   );
-  if (layout === "per_carrier") {
-    return carriers.map(([carrier, group]) => ({
-      carrier,
-      labelCount: labelTotal(group),
-      files: group,
-    }));
-  }
   const ordered = carriers.flatMap(([, group]) => group);
   if (ordered.length === 0) {
-    return [];
+    return null;
   }
-  return [{ carrier: null, labelCount: labelTotal(ordered), files: ordered }];
+  return { labelCount: labelTotal(ordered), files: ordered };
 }
 
 /** The orders whose label Shopee was still making: asking again may bring them. */

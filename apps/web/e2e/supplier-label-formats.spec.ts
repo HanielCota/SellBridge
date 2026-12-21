@@ -11,7 +11,7 @@ import {
 } from "@sellbridge/database/schema";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { eq } from "drizzle-orm";
-import { formatDeadlineDay } from "../src/lib/relative-time";
+import { formatPostingDeadline } from "../src/lib/relative-time";
 import { e2eDatabase } from "./database";
 import { gotoHydrated } from "./helpers";
 import { tokenCipher } from "./marketplaces.server";
@@ -171,8 +171,8 @@ test("o fornecedor vê o prazo de postagem do Mercado Livre, no prazo e atrasado
     { status: "accepted", dispatchDeadlineAt: missed },
   ]);
   if (onTime === undefined || late === undefined) throw new Error("Sales missing");
-  const onTimeLabel = `Postar no Mercado Livre até ${formatDeadlineDay(ahead, now)}`;
-  const lateLabel = `Postagem atrasada (prazo: ${formatDeadlineDay(missed, now)})`;
+  const onTimeLabel = `Postar no Mercado Livre até ${formatPostingDeadline(ahead, now)}`;
+  const lateLabel = `Prazo para postar era ${formatPostingDeadline(missed, now)}`;
 
   await expect(orderButton(page, onTime)).toBeVisible();
   await expect(page.getByText(onTimeLabel).filter({ visible: true })).toBeVisible();

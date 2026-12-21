@@ -3,7 +3,7 @@ import type { BatchLabelsReport, LabelFile } from "./batch-labels";
 import {
   chunked,
   mergedReport,
-  pdfGroups,
+  pdfGroup,
   printLabelsInChunks,
   stillPreparingShipments,
 } from "./label-print-files";
@@ -65,37 +65,28 @@ describe("mergedReport", () => {
   });
 });
 
-describe("pdfGroups", () => {
+describe("pdfGroup", () => {
   const xpressA = file({ storeName: "Loja A", carrier: "Shopee Xpress", labelCount: 50 });
   const correios = file({ storeName: "Loja A", carrier: "Correios", labelCount: 26 });
   const xpressB = file({ storeName: "Loja B", carrier: "Shopee Xpress", labelCount: 50 });
   const zpl = file({ format: "zpl" });
 
   it("puts every label in one PDF, carrier after carrier", () => {
-    const groups = pdfGroups([xpressA, correios, xpressB, zpl], "together");
+    const group = pdfGroup([xpressA, correios, xpressB, zpl]);
 
-    expect(groups).toEqual([
-      { carrier: null, labelCount: 126, files: [correios, xpressA, xpressB] },
-    ]);
+    expect(group).toEqual({ labelCount: 126, files: [correios, xpressA, xpressB] });
   });
 
-  it("makes one PDF per carrier, joining the stores that use it", () => {
-    const groups = pdfGroups([xpressA, correios, xpressB], "per_carrier");
+  it("sorts Mercado Livre files, which have no carrier, under the channel's name", () => {
+    const mercadoLivre = file({ carrier: null, labelCount: 3 });
 
-    expect(groups.map((group) => [group.carrier, group.labelCount])).toEqual([
-      ["Correios", 26],
-      ["Shopee Xpress", 100],
-    ]);
-  });
+    const group = pdfGroup([xpressA, mercadoLivre, correios]);
 
-  it("names Mercado Livre files, which have no carrier, after the channel", () => {
-    const groups = pdfGroups([file({ labelCount: 3 })], "per_carrier");
-
-    expect(groups.map((group) => group.carrier)).toEqual(["Mercado Livre"]);
+    expect(group?.files).toEqual([correios, mercadoLivre, xpressA]);
   });
 
   it("gives no PDF when every label came as ZPL", () => {
-    expect(pdfGroups([zpl], "together")).toEqual([]);
+    expect(pdfGroup([zpl])).toBeNull();
   });
 });
 

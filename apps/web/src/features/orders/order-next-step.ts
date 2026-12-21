@@ -6,18 +6,23 @@ import {
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
+import type { ShipmentDelay } from "@sellbridge/shared/shipment-delay";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
 import {
   canMarkOutOfStock,
   isMarkedOutOfStock,
 } from "@/features/supplier-panel/orders/out-of-stock";
-import { formatDeadline, formatSmartDate } from "@/lib/relative-time";
+import { formatDeadline, formatPostingDeadline, formatSmartDate } from "@/lib/relative-time";
 
-/** What the reseller can do from the next-step card: jump to the forward form or to a payment. */
+/**
+ * What the reseller can do from the next-step card: jump to the forward form or to a payment,
+ * or open a conversation with a late supplier.
+ */
 export type NextStepAction =
   | { kind: "forward"; label: string }
   | { kind: "pay"; shipmentId: string }
-  | { kind: "reforward"; shipmentId: string };
+  | { kind: "reforward"; shipmentId: string }
+  | { kind: "talk_to_supplier" };
 
 /** How the card reads: something to do now, something to wait for, or nothing left. */
 export type NextStepTone = "action" | "waiting" | "done" | "problem";
@@ -50,6 +55,8 @@ export interface NextStepShipment {
   events: readonly { note: string; createdAt: Date }[];
   /** When SellBridge cancels the parcel if it stays out of stock; null while unpaid. */
   outOfStockCancelAt: Date | null;
+  /** What is late about the parcel, as every screen counts it (`shipmentDelay`). */
+  delay: ShipmentDelay | null;
 }
 
 export interface NextStepInput {
@@ -248,7 +255,7 @@ function parcelStep(
   const until =
     shipment.dispatchBy === null
       ? ""
-      : ` Postagem até ${formatDeadline(shipment.dispatchBy, now)}.`;
+      : ` Postagem até ${formatPostingDeadline(shipment.dispatchBy, now)}.`;
   return {
     tone: "waiting",
     title: `${shipment.supplierName} está preparando`,
@@ -307,6 +314,40 @@ function outOfStock(input: NextStepInput): OrderNextStep | null {
   };
 }
 
+const SUPPLIER_LATE_TITLES: Partial<Record<ShipmentDelay, string>> = {
+  accept_overdue: "Aceite atrasado",
+  dispatch_overdue: "Despacho atrasado",
+};
+
+function missedDeadline(shipment: NextStepShipment, now: Date): string {
+  if (shipment.delay === "accept_overdue") {
+    return shipment.acceptBy === null
+      ? ""
+      : ` O prazo para aceitar era ${formatDeadline(shipment.acceptBy, now)}.`;
+  }
+  return shipment.dispatchBy === null
+    ? ""
+    : ` O prazo para postar era ${formatPostingDeadline(shipment.dispatchBy, now)}.`;
+}
+
+/** A supplier past its accept or dispatch time: the reseller asks it, instead of waiting. */
+function supplierLate(shipments: readonly NextStepShipment[], now: Date): OrderNextStep | null {
+  for (const shipment of shipments) {
+    const title = shipment.delay === null ? undefined : SUPPLIER_LATE_TITLES[shipment.delay];
+    if (title === undefined || shipment.catalogKind !== "supplier") {
+      continue;
+    }
+    const missed = missedDeadline(shipment, now);
+    return {
+      tone: "problem",
+      title,
+      detail: `${shipment.supplierName} passou do prazo.${missed} Fale com o fornecedor para saber quando o pacote sai.`,
+      action: { kind: "talk_to_supplier" },
+    };
+  }
+  return null;
+}
+
 /** A parcel only moves after the reseller pays it: that comes before any waiting. */
 function paymentDue(input: NextStepInput): OrderNextStep | null {
   const unpaid = input.shipments.find((shipment) => shipment.preparationHold === "payment");
@@ -343,6 +384,30 @@ function saleUndoneStep(input: NextStepInput): OrderNextStep | null {
   return null;
 }
 
+/** An order never sent to a supplier here: still to forward, closed, or shipped elsewhere. */
+function withoutShipments(input: NextStepInput): OrderNextStep {
+  if (input.orderStatus === "cancelled") {
+    return {
+      tone: "done",
+      title: "Venda cancelada",
+      detail: "Não há nada a enviar.",
+      action: null,
+    };
+  }
+  if (input.orderStatus === "returned") {
+    return { tone: "done", title: "Pedido devolvido", detail: null, action: null };
+  }
+  if (input.orderStatus === "paid") {
+    return beforeForwarding(input);
+  }
+  return {
+    tone: "done",
+    title: "Enviado fora do SellBridge",
+    detail: "Este pedido não passou pelo fornecedor aqui.",
+    action: null,
+  };
+}
+
 /**
  * Where the order stands and what comes next, for the card at the top of the order page: the
  * reseller sees without scrolling whether the order waits for them.
@@ -357,26 +422,7 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
     };
   }
   if (input.shipments.length === 0) {
-    if (input.orderStatus === "cancelled") {
-      return {
-        tone: "done",
-        title: "Venda cancelada",
-        detail: "Não há nada a enviar.",
-        action: null,
-      };
-    }
-    if (input.orderStatus === "returned") {
-      return { tone: "done", title: "Pedido devolvido", detail: null, action: null };
-    }
-    if (input.orderStatus === "paid") {
-      return beforeForwarding(input);
-    }
-    return {
-      tone: "done",
-      title: "Enviado fora do SellBridge",
-      detail: "Este pedido não passou pelo fornecedor aqui.",
-      action: null,
-    };
+    return withoutShipments(input);
   }
   const undone = saleUndoneStep(input);
   if (undone !== null) {
@@ -397,6 +443,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
   const payment = paymentDue(input);
   if (payment !== null) {
     return payment;
+  }
+  const late = supplierLate(input.shipments, input.now);
+  if (late !== null) {
+    return late;
   }
   const slowest = slowestShipment(input.shipments);
   if (slowest === undefined) {
