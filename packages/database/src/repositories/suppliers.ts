@@ -450,6 +450,9 @@ export interface SellableCatalogFilters {
   supplierId?: string | undefined;
   /** Only these suppliers' products; an empty list matches nothing. */
   supplierIds?: readonly string[] | undefined;
+  /** The card product's own cost bounds, as the supplier page filters them. */
+  minCostCents?: number | undefined;
+  maxCostCents?: number | undefined;
   inStockOnly?: boolean | undefined;
   unpublishedOnly?: boolean | undefined;
   /**
@@ -590,6 +593,12 @@ function sellableCatalogConditions(
         ? sql`false`
         : inArray(suppliers.id, [...filters.supplierIds]),
     );
+  }
+  if (filters.minCostCents !== undefined) {
+    conditions.push(gte(supplierProducts.costCents, filters.minCostCents));
+  }
+  if (filters.maxCostCents !== undefined) {
+    conditions.push(lte(supplierProducts.costCents, filters.maxCostCents));
   }
   if (filters.inStockOnly) {
     conditions.push(gte(cardStock, 1));

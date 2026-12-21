@@ -1,7 +1,12 @@
 import { z } from "zod";
 import { MAX_PAGE, searchQuery } from "../schemas/common.ts";
 import { optionalParameter, withFallback } from "../schemas/fallback.ts";
-import { labelFormatSchema, OPERATION_PERIODS } from "../schemas/fulfillment.ts";
+import { MAX_PRODUCT_STOCK, openedShelfCountSchema } from "../schemas/admin-suppliers.ts";
+import {
+  FULFILLMENT_STATUSES,
+  labelFormatSchema,
+  OPERATION_PERIODS,
+} from "../schemas/fulfillment.ts";
 import { isoDateSchema } from "../schemas/period.ts";
 import { marketplaceSchema } from "../schemas/stores.ts";
 import { SUPPLIER_LABEL_STATES } from "./supplier-order-labels.ts";
@@ -71,6 +76,47 @@ export const supplierShipmentDetailSchema = z.object({
   supplierId: supplierIdSchema,
   shipmentId: z.uuid({ error: "Pedido inválido" }),
 });
+
+/** A parcel never comes near it; the cap only bounds what one request may carry. */
+const MAX_PARCEL_ITEMS = 100;
+
+/** The supplier's "Sem estoque": the parcel's step, and each item that ran out with the units left. */
+export const markOutOfStockSchema = z.object({
+  supplierId: supplierIdSchema,
+  shipmentId: z.uuid({ error: "Pedido inválido" }),
+  status: z.enum(FULFILLMENT_STATUSES),
+  items: z
+    .array(
+      z.object({
+        orderItemId: z.uuid({ error: "Produto inválido" }),
+        unitsLeft: z
+          .number({ error: "Digite quantas unidades você tem agora, por exemplo 0." })
+          .int("Digite um número inteiro, por exemplo 0 ou 3.")
+          .min(0, "Digite 0 ou mais unidades.")
+          .max(MAX_PRODUCT_STOCK, "Digite no máximo 10 milhões de unidades."),
+      }),
+    )
+    .max(MAX_PARCEL_ITEMS, `Escolha até ${MAX_PARCEL_ITEMS} produtos`),
+});
+export type MarkOutOfStockInput = z.infer<typeof markOutOfStockSchema>;
+
+/** Undoing it at once: the mark is cleared and each product gets its count back. */
+export const undoOutOfStockSchema = z.object({
+  supplierId: supplierIdSchema,
+  shipmentId: z.uuid({ error: "Pedido inválido" }),
+  status: z.enum(FULFILLMENT_STATUSES),
+  products: z
+    .array(
+      z.object({
+        productId: z.uuid({ error: "Produto inválido" }),
+        /** The count before the mark, which may sit below zero after a sale shipped short. */
+        previousStock: openedShelfCountSchema,
+        newStock: z.number().int().min(0).max(MAX_PRODUCT_STOCK),
+      }),
+    )
+    .max(MAX_PARCEL_ITEMS, `Escolha até ${MAX_PARCEL_ITEMS} produtos`),
+});
+export type UndoOutOfStockInput = z.infer<typeof undoOutOfStockSchema>;
 
 export const batchAcceptSchema = z.object({
   supplierId: supplierIdSchema,

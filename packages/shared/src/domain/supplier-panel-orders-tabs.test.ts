@@ -5,6 +5,7 @@ import {
   MAX_BATCH_SHIPMENTS,
   supplierOrdersUrlSearchSchema,
   supplierShipmentsSearchSchema,
+  undoOutOfStockSchema,
 } from "./supplier-panel-orders-schema.ts";
 import {
   isQueueTab,
@@ -240,5 +241,20 @@ describe("supplierOrdersUrlSearchSchema", () => {
 
     expect(search.reseller).toBeUndefined();
     expect(search.payment).toBeUndefined();
+  });
+});
+
+describe("undoOutOfStockSchema", () => {
+  it("accepts a product that was below zero before the mark, so its undo can restore it", () => {
+    const input = {
+      supplierId: randomUUID(),
+      shipmentId: randomUUID(),
+      status: "accepted",
+      products: [{ productId: randomUUID(), previousStock: -2, newStock: 0 }],
+    };
+
+    const parsed = undoOutOfStockSchema.safeParse(input);
+
+    expect(parsed.success).toBe(true);
   });
 });

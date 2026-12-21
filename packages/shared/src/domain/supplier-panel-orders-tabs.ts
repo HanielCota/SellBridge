@@ -151,6 +151,9 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
 export const SUPPLIER_OUT_OF_STOCK_NOTE =
   "Sem estoque: o fornecedor avisou que não tem o item para enviar agora.";
 
+/** The occurrence that clears the mark: any later history entry does, this one says why. */
+export const SUPPLIER_BACK_IN_STOCK_NOTE = "O item chegou: o fornecedor tem o item para enviar.";
+
 /**
  * The note of the cancellation SellBridge makes when a parcel is still out of stock after its
  * deadline (Guilherme, 17/12/2026). It counts as the supplier's cancellation.
