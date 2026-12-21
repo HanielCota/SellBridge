@@ -283,6 +283,22 @@ function outOfStockCancelMoment(
   );
 }
 
+/** The store the order came from, still the tenant's. */
+async function orderStore(database: Database, tenantId: string, storeConnectionId: string) {
+  const [store] = await database
+    .select({ marketplace: storeConnections.marketplace })
+    .from(storeConnections)
+    .where(
+      and(eq(storeConnections.id, storeConnectionId), eq(storeConnections.tenantId, tenantId)),
+    );
+  if (store === undefined) {
+    throw notFoundError(
+      "Loja do pedido não encontrada. Confira em Lojas se ela continua conectada.",
+    );
+  }
+  return store;
+}
+
 export async function getFulfillmentDetail(database: Database, tenantId: string, orderId: string) {
   const [order] = await database
     .select()
@@ -292,24 +308,11 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
     throw notFoundError(
       "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
     );
-  const [items, shipments, stores] = await Promise.all([
+  const [items, shipments, store] = await Promise.all([
     fulfillmentItems(database, tenantId, orderId),
     detailShipments(database, tenantId, orderId),
-    database
-      .select({ marketplace: storeConnections.marketplace })
-      .from(storeConnections)
-      .where(
-        and(
-          eq(storeConnections.id, order.storeConnectionId),
-          eq(storeConnections.tenantId, tenantId),
-        ),
-      ),
+    orderStore(database, tenantId, order.storeConnectionId),
   ]);
-  const [store] = stores;
-  if (!store)
-    throw notFoundError(
-      "Loja do pedido não encontrada. Confira em Lojas se ela continua conectada.",
-    );
   const shipmentIds = shipments.map((row) => row.id);
   const [events, invoices, purchaseInvoices, resellerNotes] = await Promise.all([
     eventsForShipments(database, shipmentIds),
