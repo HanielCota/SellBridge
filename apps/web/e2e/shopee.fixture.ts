@@ -1,4 +1,5 @@
 import type { FetchLike, ShopeeConfig } from "@sellbridge/marketplaces";
+import { STAND_IN_PAGE, standInLabelPdf } from "./label-pdf.fixture";
 
 /**
  * A stand-in for the Shopee Open Platform calls the web server makes for a label (order detail,
@@ -211,8 +212,9 @@ function ordersOfDocumentCall(body: unknown): string[] {
 
 /** One stand-in PDF with every label asked for, as Shopee answers a batch download. */
 function downloadedLabels(orderNumbers: readonly string[]): Response {
-  const labels = orderNumbers.map((orderNumber) => `% Etiqueta Shopee ${orderNumber}`).join("\n");
-  return new Response(`%PDF-1.4\n${labels}\n%%EOF`, {
+  const notes = orderNumbers.map((orderNumber) => `Etiqueta Shopee ${orderNumber}`);
+  const pdf = standInLabelPdf(notes, orderNumbers.length, STAND_IN_PAGE.shopeeA4);
+  return new Response(pdf, {
     headers: { "content-type": "application/pdf" },
   });
 }

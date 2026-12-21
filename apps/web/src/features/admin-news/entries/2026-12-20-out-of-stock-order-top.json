@@ -1,0 +1,4 @@
+{
+  "date": "2026-12-20",
+  "text": "Quando o fornecedor marca \"Sem estoque\", o pedido do revendedor mostra isso no topo, com o motivo, o que fazer e o dia em que o envio será cancelado se o item não chegar. O cancelamento agora acontece no fim do prazo de postagem, sem o dia a mais."
+}

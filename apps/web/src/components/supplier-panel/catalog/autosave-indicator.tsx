@@ -5,6 +5,13 @@ import type { AutosaveState } from "@/features/supplier-panel/catalog/use-draft-
 import { TERM_HINTS } from "@/components/icons/action-icons";
 import { HintedText } from "@/components/ui/hint";
 
+/** What the save waits for before it goes. */
+const WAITING_FOR = {
+  "needs-sku": "falta o código do produto",
+  "needs-title": "falta o nome do produto",
+  "confirm-cost": "confirme o custo novo",
+} as const;
+
 const TIME_FORMAT = new Intl.DateTimeFormat("pt-BR", { hour: "2-digit", minute: "2-digit" });
 
 function StatusLine({ state }: { state: AutosaveState }) {
@@ -16,17 +23,12 @@ function StatusLine({ state }: { state: AutosaveState }) {
         </HintedText>
       );
     }
-    case "needs-sku": {
+    case "needs-sku":
+    case "needs-title":
+    case "confirm-cost": {
       return (
         <span className="text-amber-700 dark:text-amber-400">
-          Ainda não salvo: falta o código do produto
-        </span>
-      );
-    }
-    case "needs-title": {
-      return (
-        <span className="text-amber-700 dark:text-amber-400">
-          Ainda não salvo: falta o nome do produto
+          Ainda não salvo: {WAITING_FOR[state.kind]}
         </span>
       );
     }

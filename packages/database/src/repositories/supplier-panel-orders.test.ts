@@ -345,13 +345,14 @@ describe("supplier deadlines", () => {
 });
 
 describe("queueDueAt", () => {
-  it("matches the shared domain's deadline, marketplace dates at the end of their Brazil day", async () => {
+  it("matches the shared domain's deadline, a posting time to the minute", async () => {
     const { shipmentId } = await forwardedShipment({ hoursAgo: 5 });
     await setStatus(shipmentId, "ready");
     await database
       .update(orderShipments)
       .set({ dispatchDeadlineAt: new Date("2026-10-20T15:30:00.000Z") })
       .where(eq(orderShipments.id, shipmentId));
+
     const [row] = await database
       .select({ dueAt: queueDueAt })
       .from(orderShipments)
@@ -364,6 +365,33 @@ describe("queueDueAt", () => {
       query: "",
       page: 1,
     });
+
+    const item = listed.items.find((candidate) => candidate.id === shipmentId);
+    expect(item?.deadline?.at.toISOString()).toBe("2026-10-20T15:30:00.000Z");
+    expect(new Date(String(row?.dueAt)).toISOString()).toBe(item?.deadline?.at.toISOString());
+  });
+
+  it("matches the shared domain's deadline, a bare posting date at the end of its Brazil day", async () => {
+    const { shipmentId } = await forwardedShipment({ hoursAgo: 5 });
+    await setStatus(shipmentId, "ready");
+    await database
+      .update(orderShipments)
+      .set({ dispatchDeadlineAt: new Date("2026-10-20T03:00:00.000Z") })
+      .where(eq(orderShipments.id, shipmentId));
+
+    const [row] = await database
+      .select({ dueAt: queueDueAt })
+      .from(orderShipments)
+      .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+      .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+      .where(eq(orderShipments.id, shipmentId));
+    const listed = await listSupplierShipments(database, {
+      supplierId: supplier.supplierId,
+      tab: "ready",
+      query: "",
+      page: 1,
+    });
+
     const item = listed.items.find((candidate) => candidate.id === shipmentId);
     expect(item?.deadline?.at.toISOString()).toBe("2026-10-21T03:00:00.000Z");
     expect(new Date(String(row?.dueAt)).toISOString()).toBe(item?.deadline?.at.toISOString());

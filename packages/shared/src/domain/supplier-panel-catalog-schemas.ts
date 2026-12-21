@@ -80,6 +80,11 @@ export const catalogSaveDraftSchema = supplierScopeSchema
     expectedUpdatedAt: z.iso.datetime({ offset: true }).optional(),
     /** Shelf count the form was opened with; sales may have moved it since (admin form rule). */
     expectedStock: openedShelfCountSchema.optional(),
+    /**
+     * The cost the supplier confirmed after reading how many listings it puts at a loss; a raise
+     * that does is not saved without it.
+     */
+    confirmedCostCents: z.number().int().nonnegative().optional(),
   })
   .refine((input) => keepsNegativeShelfOnly(input.values.stock, input.expectedStock), {
     path: ["values", "stock"],
