@@ -23,6 +23,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { BackLink, PageHeader } from "@/components/layout/page-header";
 import { ReputationPanel } from "@/components/suppliers/reputation-panel";
 import { SupplierProductCard } from "@/components/suppliers/supplier-product-card";
+import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
 import { ACTION_ICONS, CONTROL_HINTS } from "@/components/icons/action-icons";
 import { Button } from "@/components/ui/button";
 import { Hint } from "@/components/ui/hint";
@@ -37,6 +38,7 @@ import { useUrlSearchQuery } from "@/hooks/use-url-search-query";
 import { errorMessage } from "@/lib/errors";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { normalizeCostRange } from "@/features/catalog/cost-range";
+import { useCardPublishDialog } from "@/features/catalog/use-card-publish-dialog";
 
 const ALL_CATEGORIES = "__all__";
 
@@ -266,6 +268,8 @@ function CostRangeInputs({ minCost, maxCost, onChange }: CostRangeInputsProps) {
 
 function CatalogResults() {
   const query = useCatalogQuery();
+  const { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing } =
+    useCardPublishDialog();
   const search = Route.useSearch();
   const navigate = useNavigate({ from: Route.fullPath });
 
@@ -275,7 +279,7 @@ function CatalogResults() {
   if (query.isError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
-  const { products, canPublish } = query.data;
+  const { products, canPublish, stores } = query.data;
   if (products.items.length === 0) {
     return hasCatalogFilters(search) ? (
       <EmptyState
@@ -297,7 +301,12 @@ function CatalogResults() {
       <ul className="grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-3 xl:grid-cols-4">
         {products.items.map((product) => (
           <li key={product.id}>
-            <SupplierProductCard product={product} canPublish={canPublish} />
+            <SupplierProductCard
+              product={product}
+              canPublish={canPublish}
+              opening={openingId === product.id}
+              onPublishModel={() => void startPublishing(product)}
+            />
           </li>
         ))}
       </ul>
@@ -306,6 +315,12 @@ function CatalogResults() {
         totalPages={products.totalPages}
         total={products.total}
         onPageChange={(page) => void navigate({ search: { ...search, page } })}
+      />
+      <BulkPublishDialog
+        open={isPublishing}
+        onOpenChange={setIsPublishing}
+        products={dialogProducts}
+        stores={stores}
       />
     </div>
   );

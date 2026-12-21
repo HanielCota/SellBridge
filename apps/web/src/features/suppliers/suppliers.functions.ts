@@ -1,10 +1,6 @@
 import {
-  getDirectorySupplier,
   listActiveNiches,
-  listCatalogProducts,
-  listSupplierCategories,
   listSupplierDirectory,
-  listStoreConnections,
   listSupplierLocations,
 } from "@sellbridge/database/repositories";
 import { compareReputation } from "@sellbridge/shared/supplier-score";
@@ -14,8 +10,7 @@ import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import { loadReputations, loadSupplierReputation } from "./reputation.server";
-import { canPublishSupplier } from "./supplier-publish-access";
-import { resellerPricing } from "@/features/supplier-payments/reseller-price.server";
+import { loadSupplierCatalog } from "./supplier-catalog.server";
 
 export const listSuppliers = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
@@ -60,38 +55,4 @@ const supplierCatalogInputSchema = catalogSearchSchema.extend({ supplierId: z.uu
 export const getSupplierCatalog = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(supplierCatalogInputSchema)
-  .handler(async ({ context, data }) => {
-    const supplier = await getDirectorySupplier(database, data.supplierId);
-    const [products, categories, stores] = await Promise.all([
-      listCatalogProducts(
-        database,
-        supplier.id,
-        {
-          search: data.query,
-          categorySlug: data.category,
-          minCostCents: data.minCost,
-          maxCostCents: data.maxCost,
-          inStockOnly: data.inStock,
-          sort: data.sort,
-        },
-        { page: data.page, pageSize: data.pageSize },
-      ),
-      listSupplierCategories(database, supplier.id),
-      listStoreConnections(database, context.tenantId),
-    ]);
-    // The directory stays open (coordinator decision, function 1); publishing needs a store of it.
-    const priceOf = await resellerPricing([supplier.id]);
-    const pricedProducts = {
-      ...products,
-      items: products.items.map((product) => ({
-        ...product,
-        costCents: priceOf(supplier.id, product.costCents),
-      })),
-    };
-    return {
-      supplier,
-      products: pricedProducts,
-      categories,
-      canPublish: canPublishSupplier(stores, supplier.id),
-    };
-  });
+  .handler(async ({ context, data }) => await loadSupplierCatalog(context.tenantId, data));
