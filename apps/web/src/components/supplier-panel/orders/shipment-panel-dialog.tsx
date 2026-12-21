@@ -322,7 +322,8 @@ function StockMark({
         marked={isMarkedOutOfStock(shipment.events)}
         items={shipment.items.map((item) => ({
           ...item,
-          imageUrl: shipment.itemPhotos[item.orderItemId] ?? null,
+          imageUrl: shipment.itemProducts[item.orderItemId]?.imageUrl ?? null,
+          followsErp: shipment.itemProducts[item.orderItemId]?.followsErp ?? false,
         }))}
       />
     );

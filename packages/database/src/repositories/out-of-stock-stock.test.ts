@@ -10,7 +10,7 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { forwardOrder } from "./fulfillment.ts";
-import { restoreZeroedStock, zeroParcelProductsStock } from "./out-of-stock-stock.ts";
+import { restoreMarkedStock, setParcelProductsStock } from "./out-of-stock-stock.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
@@ -44,7 +44,11 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function productWithStock(supplierId: string, stock: number): Promise<string> {
+async function productWithStock(
+  supplierId: string,
+  stock: number,
+  erpProductId: number | null = null,
+): Promise<string> {
   const [product] = await database
     .insert(supplierProducts)
     .values({
@@ -54,6 +58,7 @@ async function productWithStock(supplierId: string, stock: number): Promise<stri
       costCents: 1000,
       suggestedPriceCents: 5000,
       stock,
+      erpProductId,
     })
     .returning({ id: supplierProducts.id });
   if (product === undefined) throw new Error("No product");
@@ -105,19 +110,51 @@ async function parcelOf(productIds: string[]): Promise<{ shipmentId: string; ite
   return { shipmentId: link.shipmentId, itemIds: items.map((item) => item.id) };
 }
 
-describe("zeroParcelProductsStock", () => {
+const zeroLeft = (itemIds: readonly string[]) =>
+  itemIds.map((orderItemId) => ({ orderItemId, unitsLeft: 0 }));
+
+describe("setParcelProductsStock", () => {
   it("drops the parcel's product to zero and keeps its count for the undo", async () => {
     const productId = await productWithStock(supplier.supplierId, 5);
     const parcel = await parcelOf([productId]);
 
-    const zeroed = await zeroParcelProductsStock(database, {
+    const changes = await setParcelProductsStock(database, {
       supplierId: supplier.supplierId,
       shipmentId: parcel.shipmentId,
-      orderItemIds: parcel.itemIds,
+      items: zeroLeft(parcel.itemIds),
     });
 
     expect(await stockOf(productId)).toBe(0);
-    expect(zeroed).toEqual([{ productId, title: "Produto", previousStock: 5, followsErp: false }]);
+    expect(changes).toEqual([
+      { productId, title: "Produto", previousStock: 5, newStock: 0, followsErp: false },
+    ]);
+  });
+
+  it("takes the units the supplier says are still on the shelf", async () => {
+    const productId = await productWithStock(supplier.supplierId, 5);
+    const parcel = await parcelOf([productId]);
+
+    await setParcelProductsStock(database, {
+      supplierId: supplier.supplierId,
+      shipmentId: parcel.shipmentId,
+      items: parcel.itemIds.map((orderItemId) => ({ orderItemId, unitsLeft: 2 })),
+    });
+
+    expect(await stockOf(productId)).toBe(2);
+  });
+
+  it("stops a product that follows Bling at zero whatever count is typed", async () => {
+    const productId = await productWithStock(supplier.supplierId, 5, 123);
+    const parcel = await parcelOf([productId]);
+
+    const changes = await setParcelProductsStock(database, {
+      supplierId: supplier.supplierId,
+      shipmentId: parcel.shipmentId,
+      items: parcel.itemIds.map((orderItemId) => ({ orderItemId, unitsLeft: 4 })),
+    });
+
+    expect(await stockOf(productId)).toBe(0);
+    expect(changes[0]?.followsErp).toBe(true);
   });
 
   it("leaves the products the supplier did not pick on sale", async () => {
@@ -125,10 +162,10 @@ describe("zeroParcelProductsStock", () => {
     const kept = await productWithStock(supplier.supplierId, 4);
     const parcel = await parcelOf([gone, kept]);
 
-    await zeroParcelProductsStock(database, {
+    await setParcelProductsStock(database, {
       supplierId: supplier.supplierId,
       shipmentId: parcel.shipmentId,
-      orderItemIds: parcel.itemIds.slice(0, 1),
+      items: zeroLeft(parcel.itemIds.slice(0, 1)),
     });
 
     expect(await stockOf(gone)).toBe(0);
@@ -141,25 +178,25 @@ describe("zeroParcelProductsStock", () => {
     const myParcel = await parcelOf([mine]);
     const theirParcel = await parcelOf([theirs]);
 
-    const zeroed = await zeroParcelProductsStock(database, {
+    const changes = await setParcelProductsStock(database, {
       supplierId: supplier.supplierId,
       shipmentId: myParcel.shipmentId,
-      orderItemIds: theirParcel.itemIds,
+      items: zeroLeft(theirParcel.itemIds),
     });
 
-    expect(zeroed).toEqual([]);
+    expect(changes).toEqual([]);
     expect(await stockOf(theirs)).toBe(6);
     expect(await stockOf(mine)).toBe(2);
   });
 });
 
-describe("restoreZeroedStock", () => {
-  it("gives the count back while the product is still at zero", async () => {
-    const productId = await productWithStock(supplier.supplierId, 0);
+describe("restoreMarkedStock", () => {
+  it("gives the count back while the product still holds the count the mark wrote", async () => {
+    const productId = await productWithStock(supplier.supplierId, 2);
 
-    const restored = await restoreZeroedStock(database, {
+    const restored = await restoreMarkedStock(database, {
       supplierId: supplier.supplierId,
-      products: [{ productId, previousStock: 7 }],
+      products: [{ productId, previousStock: 7, newStock: 2 }],
     });
 
     expect(restored).toEqual([productId]);
@@ -170,11 +207,11 @@ describe("restoreZeroedStock", () => {
     const recounted = await productWithStock(supplier.supplierId, 9);
     const theirs = await productWithStock(otherSupplier.supplierId, 0);
 
-    const restored = await restoreZeroedStock(database, {
+    const restored = await restoreMarkedStock(database, {
       supplierId: supplier.supplierId,
       products: [
-        { productId: recounted, previousStock: 7 },
-        { productId: theirs, previousStock: 7 },
+        { productId: recounted, previousStock: 7, newStock: 0 },
+        { productId: theirs, previousStock: 7, newStock: 0 },
       ],
     });
 

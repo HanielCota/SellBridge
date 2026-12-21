@@ -1,7 +1,12 @@
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { SUPPLIER_OUT_OF_STOCK_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { describe, expect, it } from "vitest";
-import { canMarkOutOfStock, isMarkedOutOfStock, outOfStockMarkedMessage } from "./out-of-stock";
+import {
+  canMarkOutOfStock,
+  isMarkedOutOfStock,
+  outOfStockMarkedMessage,
+  parseUnitsLeft,
+} from "./out-of-stock";
 
 const at = (iso: string) => new Date(iso);
 
@@ -41,7 +46,7 @@ describe("canMarkOutOfStock", () => {
 });
 
 describe("outOfStockMarkedMessage", () => {
-  it("says only the reseller was told when no product had units left to zero", () => {
+  it("says only the reseller was told when no product count changed", () => {
     const message = outOfStockMarkedMessage([]);
 
     expect(message.title).toBe("Avisamos o revendedor que o item está sem estoque.");
@@ -49,21 +54,41 @@ describe("outOfStockMarkedMessage", () => {
   });
 
   it("counts the products whose sales stopped", () => {
-    const zeroed = [
-      { title: "Camiseta", followsErp: false },
-      { title: "Boné", followsErp: false },
+    const changes = [
+      { newStock: 0, followsErp: false },
+      { newStock: 0, followsErp: false },
     ];
 
-    const message = outOfStockMarkedMessage(zeroed);
+    const message = outOfStockMarkedMessage(changes);
 
     expect(message.title).toBe("Paramos as vendas de 2 produtos e avisamos o revendedor.");
     expect(message.description).toBeUndefined();
   });
 
-  it("asks to zero Bling too when a product's stock comes from Bling", () => {
-    const message = outOfStockMarkedMessage([{ title: "Camiseta", followsErp: true }]);
+  it("reminds to update Bling too when a product's stock comes from Bling", () => {
+    const message = outOfStockMarkedMessage([{ newStock: 0, followsErp: true }]);
 
     expect(message.title).toBe("Paramos as vendas do produto e avisamos o revendedor.");
-    expect(message.description).toContain("Bling");
+    expect(message.description).toBe("Lembre de atualizar o estoque no Bling também.");
+  });
+
+  it("says the stock was updated when the supplier still has some units", () => {
+    const message = outOfStockMarkedMessage([{ newStock: 2, followsErp: false }]);
+
+    expect(message.title).toBe("Atualizamos o estoque e avisamos o revendedor.");
+  });
+});
+
+describe("parseUnitsLeft", () => {
+  it.each([
+    ["0", 0],
+    [" 3 ", 3],
+    ["10000000", 10_000_000],
+  ])("reads %j as %s units", (text, units) => {
+    expect(parseUnitsLeft(text)).toBe(units);
+  });
+
+  it.each(["", "  ", "-1", "2,5", "abc", "10000001"])("refuses %j", (text) => {
+    expect(parseUnitsLeft(text)).toBeNull();
   });
 });

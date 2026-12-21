@@ -54,8 +54,8 @@ export function useSupplierShipmentUpdate(supplierId: string) {
   };
 }
 
-/** The products the "Sem estoque" mark zeroed, as the undo sends them back. */
-export type ZeroedProducts = Awaited<ReturnType<typeof markSupplierParcelOutOfStockFn>>;
+/** The products the "Sem estoque" mark changed, as the undo sends them back. */
+export type StockMarkChanges = Awaited<ReturnType<typeof markSupplierParcelOutOfStockFn>>;
 
 /** The supplier's "Sem estoque" and its undo: the parcel's mark and the products' counts. */
 export function useOutOfStockMark(supplierId: string) {
@@ -64,20 +64,21 @@ export function useOutOfStockMark(supplierId: string) {
     mark: async (input: {
       shipmentId: string;
       status: FulfillmentStatus;
-      orderItemIds: string[];
+      items: { orderItemId: string; unitsLeft: number }[];
     }) => {
-      const zeroed = await markSupplierParcelOutOfStockFn({ data: { supplierId, ...input } });
+      const changes = await markSupplierParcelOutOfStockFn({ data: { supplierId, ...input } });
       await refresh();
-      return zeroed;
+      return changes;
     },
     undo: async (input: {
       shipmentId: string;
       status: FulfillmentStatus;
-      zeroed: ZeroedProducts;
+      changes: StockMarkChanges;
     }) => {
-      const products = input.zeroed.map((product) => ({
-        productId: product.productId,
-        previousStock: product.previousStock,
+      const products = input.changes.map((change) => ({
+        productId: change.productId,
+        previousStock: change.previousStock,
+        newStock: change.newStock,
       }));
       await undoSupplierParcelOutOfStockFn({
         data: { supplierId, shipmentId: input.shipmentId, status: input.status, products },

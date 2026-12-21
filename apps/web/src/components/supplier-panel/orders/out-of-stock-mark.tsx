@@ -4,12 +4,17 @@ import { useId, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
 import { ProductPhoto } from "@/components/fulfillment/link-products/product-photo";
-import { outOfStockMarkedMessage } from "@/features/supplier-panel/orders/out-of-stock";
+import {
+  outOfStockMarkedMessage,
+  parseUnitsLeft,
+} from "@/features/supplier-panel/orders/out-of-stock";
 import {
   useOutOfStockMark,
   useSupplierShipmentUpdate,
-  type ZeroedProducts,
+  type StockMarkChanges,
 } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
 
@@ -21,6 +26,17 @@ export interface ParcelItem {
   quantity: number;
   /** The product's first photo; null when it has none. */
   imageUrl: string | null;
+  /** Its stock follows the supplier's Bling, so the count is Bling's, not typed here. */
+  followsErp: boolean;
+}
+
+/** Long enough to notice a slip and take it back (Guilherme, 21/12/2026). */
+const UNDO_WINDOW_IN_MS = 30_000;
+
+/** One chosen item and the units left on the shelf, as the mark sends it. */
+interface ItemUnitsLeft {
+  orderItemId: string;
+  unitsLeft: number;
 }
 
 interface ParcelRef {
@@ -45,20 +61,21 @@ function useStockMarkActions({ supplierId, shipmentId, status }: ParcelRef) {
       setPending(false);
     }
   };
-  const undo = async (zeroed: ZeroedProducts) => {
+  const undo = async (changes: StockMarkChanges) => {
     const done = await run(async () => {
-      await outOfStock.undo({ shipmentId, status, zeroed });
+      await outOfStock.undo({ shipmentId, status, changes });
       return true;
     });
     if (done === true) toast.success("Desfeito: o estoque e o pedido voltaram como estavam.");
   };
-  const markOut = async (orderItemIds: string[]): Promise<boolean> => {
-    const zeroed = await run(() => outOfStock.mark({ shipmentId, status, orderItemIds }));
-    if (zeroed === null) return false;
-    const message = outOfStockMarkedMessage(zeroed);
+  const markOut = async (items: ItemUnitsLeft[]): Promise<boolean> => {
+    const changes = await run(() => outOfStock.mark({ shipmentId, status, items }));
+    if (changes === null) return false;
+    const message = outOfStockMarkedMessage(changes);
     toast.success(message.title, {
       description: message.description,
-      action: { label: "Desfazer", onClick: () => void undo(zeroed) },
+      duration: UNDO_WINDOW_IN_MS,
+      action: { label: "Desfazer", onClick: () => void undo(changes) },
     });
     return true;
   };
@@ -76,8 +93,9 @@ function useStockMarkActions({ supplierId, shipmentId, status }: ParcelRef) {
 
 /**
  * The supplier's "Sem estoque" mark on a parcel still in its hands. Confirmed, the parcel carries
- * the mark (the reseller reads it, SellBridge holds the accept) and the chosen products drop to
- * zero, so the listings stop selling them; the toast's undo brings both back. Marked, it turns
+ * the mark (the reseller reads it, SellBridge holds the accept) and each chosen product takes the
+ * count left on the shelf, so at zero the listings stop selling it; the toast's undo, open for
+ * 30 seconds, brings both back. Marked, it turns
  * into "O item chegou", which clears the mark.
  */
 export function OutOfStockMark({
@@ -106,8 +124,8 @@ export function OutOfStockMark({
       <OutOfStockConfirm
         items={items}
         pending={actions.pending}
-        onConfirm={async (orderItemIds) => {
-          if (await actions.markOut(orderItemIds)) setConfirming(false);
+        onConfirm={async (chosenItems) => {
+          if (await actions.markOut(chosenItems)) setConfirming(false);
         }}
         onCancel={() => setConfirming(false)}
       />
@@ -123,9 +141,40 @@ export function OutOfStockMark({
   );
 }
 
+/** Which items ran out (all start chosen) and the units the supplier typed for each. */
+function useConfirmChoices(items: readonly ParcelItem[]) {
+  const [chosen, setChosen] = useState<ReadonlySet<string>>(
+    () => new Set(items.map((item) => item.orderItemId)),
+  );
+  const [counts, setCounts] = useState<Readonly<Record<string, string>>>({});
+  const countOf = (orderItemId: string) => counts[orderItemId] ?? "0";
+  const typed = items.filter((item) => chosen.has(item.orderItemId) && !item.followsErp);
+  const invalid = new Set(
+    typed
+      .filter((item) => parseUnitsLeft(countOf(item.orderItemId)) === null)
+      .map((item) => item.orderItemId),
+  );
+  const toggle = (orderItemId: string, checked: boolean) => {
+    const next = new Set(chosen);
+    if (checked) next.add(orderItemId);
+    if (!checked) next.delete(orderItemId);
+    setChosen(next);
+  };
+  const setCount = (orderItemId: string, text: string) =>
+    setCounts({ ...counts, [orderItemId]: text });
+  const payload = (): ItemUnitsLeft[] =>
+    items
+      .filter((item) => chosen.has(item.orderItemId))
+      .map((item) => ({
+        orderItemId: item.orderItemId,
+        unitsLeft: item.followsErp ? 0 : (parseUnitsLeft(countOf(item.orderItemId)) ?? 0),
+      }));
+  return { chosen, invalid, countOf, toggle, setCount, payload };
+}
+
 /**
- * Says what the mark does before it happens. A parcel with several products asks which ran out;
- * all start ticked, so a supplier who just confirms stops every one.
+ * Says what the mark does before it happens and asks how many units are still on the shelf
+ * (0 to start); a product that follows Bling is not asked, since Bling owns its count.
  */
 function OutOfStockConfirm({
   items,
@@ -135,29 +184,25 @@ function OutOfStockConfirm({
 }: {
   items: readonly ParcelItem[];
   pending: boolean;
-  onConfirm: (orderItemIds: string[]) => Promise<void>;
+  onConfirm: (chosenItems: ItemUnitsLeft[]) => Promise<void>;
   onCancel: () => void;
 }) {
   const headingId = useId();
-  const [chosen, setChosen] = useState<ReadonlySet<string>>(
-    () => new Set(items.map((item) => item.orderItemId)),
-  );
+  const choices = useConfirmChoices(items);
   const several = items.length > 1;
-  const nothingChosen = several && chosen.size === 0;
+  const nothingChosen = choices.chosen.size === 0;
   return (
     <section aria-labelledby={headingId} className="space-y-3 rounded-2xl border p-4">
       <h3 id={headingId} className="text-body font-semibold">
         {several ? "Quais produtos acabaram?" : "Marcar sem estoque?"}
       </h3>
-      {several ? (
-        <ProductChoices items={items} chosen={chosen} onChange={setChosen} />
-      ) : (
-        <ProductLines items={items} />
-      )}
+      <ul className="space-y-3">
+        {items.map((item) => (
+          <ProductRow key={item.orderItemId} item={item} several={several} choices={choices} />
+        ))}
+      </ul>
       <p className="text-footnote text-muted-foreground">
-        {several ? "O estoque dos produtos marcados" : "O estoque deste produto"} vai para zero e as
-        vendas param em todas as lojas. O revendedor vê o aviso no pedido. Quando chegar, atualize o
-        estoque em Produtos.
+        Com 0, as vendas param em todas as lojas. O revendedor vê o aviso no pedido.
       </p>
       {nothingChosen ? (
         <p className="text-footnote text-destructive" aria-live="polite">
@@ -167,8 +212,8 @@ function OutOfStockConfirm({
       <div className="flex flex-wrap gap-2">
         <Button
           type="button"
-          disabled={pending || nothingChosen}
-          onClick={() => void onConfirm([...chosen])}
+          disabled={pending || nothingChosen || choices.invalid.size > 0}
+          onClick={() => void onConfirm(choices.payload())}
         >
           {pending ? "Salvando…" : "Marcar sem estoque"}
         </Button>
@@ -180,49 +225,63 @@ function OutOfStockConfirm({
   );
 }
 
-function ProductChoices({
-  items,
-  chosen,
-  onChange,
+function ProductRow({
+  item,
+  several,
+  choices,
 }: {
-  items: readonly ParcelItem[];
-  chosen: ReadonlySet<string>;
-  onChange: (next: ReadonlySet<string>) => void;
+  item: ParcelItem;
+  several: boolean;
+  choices: ReturnType<typeof useConfirmChoices>;
 }) {
-  const toggle = (orderItemId: string, checked: boolean) => {
-    const next = new Set(chosen);
-    if (checked) next.add(orderItemId);
-    if (!checked) next.delete(orderItemId);
-    onChange(next);
-  };
-  return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item.orderItemId}>
-          <label className="flex min-h-11 items-center gap-3">
-            <Checkbox
-              checked={chosen.has(item.orderItemId)}
-              onCheckedChange={(checked) => toggle(item.orderItemId, checked === true)}
-            />
-            <ProductPhoto imageUrl={item.imageUrl} size="small" />
-            <span>{item.title}</span>
-          </label>
-        </li>
-      ))}
-    </ul>
+  const fieldId = useId();
+  const errorId = useId();
+  const chosen = choices.chosen.has(item.orderItemId);
+  const wrong = choices.invalid.has(item.orderItemId);
+  const product = (
+    <>
+      <ProductPhoto imageUrl={item.imageUrl} size="small" />
+      <span>{item.title}</span>
+    </>
   );
-}
-
-function ProductLines({ items }: { items: readonly ParcelItem[] }) {
   return (
-    <ul className="space-y-2">
-      {items.map((item) => (
-        <li key={item.orderItemId} className="flex items-center gap-3">
-          <ProductPhoto imageUrl={item.imageUrl} size="small" />
-          <span>{item.title}</span>
-        </li>
-      ))}
-    </ul>
+    <li className="space-y-2">
+      {several ? (
+        <label className="flex min-h-11 items-center gap-3">
+          <Checkbox
+            checked={chosen}
+            onCheckedChange={(checked) => choices.toggle(item.orderItemId, checked === true)}
+          />
+          {product}
+        </label>
+      ) : (
+        <div className="flex items-center gap-3">{product}</div>
+      )}
+      {chosen && item.followsErp ? (
+        <p className="text-footnote text-muted-foreground">
+          O estoque deste produto vem do Bling: as vendas param agora.
+        </p>
+      ) : null}
+      {chosen && !item.followsErp ? (
+        <div className="space-y-1">
+          <Label htmlFor={fieldId}>Quantas unidades você tem agora?</Label>
+          <Input
+            id={fieldId}
+            inputMode="numeric"
+            className="w-32"
+            value={choices.countOf(item.orderItemId)}
+            aria-invalid={wrong}
+            aria-describedby={wrong ? errorId : undefined}
+            onChange={(event) => choices.setCount(item.orderItemId, event.target.value)}
+          />
+          {wrong ? (
+            <p id={errorId} className="text-footnote text-destructive" aria-live="polite">
+              Digite só números, por exemplo 0 ou 3.
+            </p>
+          ) : null}
+        </div>
+      ) : null}
+    </li>
   );
 }
 

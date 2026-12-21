@@ -80,13 +80,22 @@ export const supplierShipmentDetailSchema = z.object({
 /** A parcel never comes near it; the cap only bounds what one request may carry. */
 const MAX_PARCEL_ITEMS = 100;
 
-/** The supplier's "Sem estoque": the parcel's step, and the items whose products ran out. */
+/** The supplier's "Sem estoque": the parcel's step, and each item that ran out with the units left. */
 export const markOutOfStockSchema = z.object({
   supplierId: supplierIdSchema,
   shipmentId: z.uuid({ error: "Pedido inválido" }),
   status: z.enum(FULFILLMENT_STATUSES),
-  orderItemIds: z
-    .array(z.uuid({ error: "Produto inválido" }))
+  items: z
+    .array(
+      z.object({
+        orderItemId: z.uuid({ error: "Produto inválido" }),
+        unitsLeft: z
+          .number({ error: "Digite quantas unidades você tem agora, por exemplo 0." })
+          .int("Digite um número inteiro, por exemplo 0 ou 3.")
+          .min(0, "Digite 0 ou mais unidades.")
+          .max(MAX_PRODUCT_STOCK, "Digite no máximo 10 milhões de unidades."),
+      }),
+    )
     .max(MAX_PARCEL_ITEMS, `Escolha até ${MAX_PARCEL_ITEMS} produtos`),
 });
 export type MarkOutOfStockInput = z.infer<typeof markOutOfStockSchema>;
@@ -101,6 +110,7 @@ export const undoOutOfStockSchema = z.object({
       z.object({
         productId: z.uuid({ error: "Produto inválido" }),
         previousStock: z.number().int().min(0).max(MAX_PRODUCT_STOCK),
+        newStock: z.number().int().min(0).max(MAX_PRODUCT_STOCK),
       }),
     )
     .max(MAX_PARCEL_ITEMS, `Escolha até ${MAX_PARCEL_ITEMS} produtos`),

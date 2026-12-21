@@ -1,7 +1,7 @@
 import {
-  restoreZeroedStock,
-  type ZeroedProduct,
-  zeroParcelProductsStock,
+  restoreMarkedStock,
+  setParcelProductsStock,
+  type StockMarkChange,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type {
@@ -23,24 +23,24 @@ function noteUpdate(shipmentId: string, status: FulfillmentStatus, note: string)
 
 /**
  * The supplier's "Sem estoque": the mark goes on the parcel first (it fails when the parcel moved
- * on), then the chosen products drop to zero and the listings are told at once. Returns the
- * products zeroed, which the undo sends back.
+ * on), then each chosen product takes the count left (zero stops it) and the listings are told
+ * at once. Returns the products changed, which the undo sends back.
  */
-export async function markParcelOutOfStock(input: MarkOutOfStockInput): Promise<ZeroedProduct[]> {
+export async function markParcelOutOfStock(input: MarkOutOfStockInput): Promise<StockMarkChange[]> {
   await writeShipmentUpdate(
     noteUpdate(input.shipmentId, input.status, SUPPLIER_OUT_OF_STOCK_NOTE),
     { supplierId: input.supplierId },
   );
-  const zeroed = await zeroParcelProductsStock(database, input);
-  if (zeroed.length > 0) {
-    logger.info("supplier_panel.out_of_stock_zeroed", {
+  const changes = await setParcelProductsStock(database, input);
+  if (changes.length > 0) {
+    logger.info("supplier_panel.out_of_stock_stock_set", {
       supplierId: input.supplierId,
       shipmentId: input.shipmentId,
-      products: zeroed.length,
+      products: changes.length,
     });
-    await propagateApprovedChange(zeroed.map((product) => product.productId));
+    await propagateApprovedChange(changes.map((product) => product.productId));
   }
-  return zeroed;
+  return changes;
 }
 
 /** Undoes the mark right after it: the parcel's mark clears and each count comes back. */
@@ -49,7 +49,7 @@ export async function undoParcelOutOfStock(input: UndoOutOfStockInput): Promise<
     noteUpdate(input.shipmentId, input.status, SUPPLIER_BACK_IN_STOCK_NOTE),
     { supplierId: input.supplierId },
   );
-  const restored = await restoreZeroedStock(database, input);
+  const restored = await restoreMarkedStock(database, input);
   if (restored.length > 0) {
     await propagateApprovedChange(restored);
   }
