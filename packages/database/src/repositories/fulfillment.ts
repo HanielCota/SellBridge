@@ -24,7 +24,12 @@ import {
 } from "drizzle-orm";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { HOLD_REFUSALS } from "@sellbridge/shared/receiving-rules";
-import { REFORWARD_BLOCK_MESSAGES, reforwardBlockFor } from "@sellbridge/shared/shipment-payments";
+import {
+  outOfStockCancelAt,
+  REFORWARD_BLOCK_MESSAGES,
+  reforwardBlockFor,
+} from "@sellbridge/shared/shipment-payments";
+import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import {
   DISPATCHED_FULFILLMENT_STATUSES,
   DELIVERY_CONFIRMED_BY,
@@ -250,6 +255,9 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       trackedAt: orderShipments.trackedAt,
       ...timing.shipmentTimingColumns,
       preparationHold: timing.preparationHold,
+      paidAt: timing.approvedPaymentAt,
+      /** The marketplace's own date, the one the out-of-stock cancellation reads. */
+      marketplaceDispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
       updatedAt: orderShipments.updatedAt,
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
     })
@@ -257,6 +265,22 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(and(eq(orderShipments.orderId, orderId), eq(orderShipments.tenantId, tenantId)))
     .orderBy(asc(orderShipments.createdAt));
+}
+
+/**
+ * When SellBridge cancels the parcel if it stays out of stock, read as the cancellation sweep
+ * reads it; null while unpaid, since only a paid parcel is cancelled.
+ */
+function outOfStockCancelMoment(
+  shipment: ShipmentTiming & { paidAt: Date | null; marketplaceDispatchDeadlineAt: Date | null },
+): Date | null {
+  if (shipment.paidAt === null) {
+    return null;
+  }
+  return outOfStockCancelAt(
+    { ...shipment, dispatchDeadlineAt: shipment.marketplaceDispatchDeadlineAt },
+    shipment.paidAt,
+  );
 }
 
 export async function getFulfillmentDetail(database: Database, tenantId: string, orderId: string) {
@@ -308,8 +332,13 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       shippingAddressEnc: order.shippingAddressEnc,
     },
     items,
-    shipments: shipments.map((shipment) => ({
+    shipments: shipments.map(({ paidAt, marketplaceDispatchDeadlineAt, ...shipment }) => ({
       ...timing.withShipmentDelay(shipment, new Date()),
+      outOfStockCancelAt: outOfStockCancelMoment({
+        ...shipment,
+        paidAt,
+        marketplaceDispatchDeadlineAt,
+      }),
       events: events.filter((event) => event.shipmentId === shipment.id),
       /** The NF-e in the box (direct, or the remessa), from its first step. */
       invoice: invoices.get(shipment.id) ?? null,

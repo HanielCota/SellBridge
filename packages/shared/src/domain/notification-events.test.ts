@@ -11,6 +11,7 @@ import {
   listingLossPausedContent,
   newTicketContent,
   orderDeliveredContent,
+  orderMessageContent,
   saleUndoneContent,
   salePaidContent,
   shipmentLateContent,
@@ -107,6 +108,14 @@ describe("every event renders valid content", () => {
       externalOrderId: "2000001",
       supplierName: "Casa Norte",
       delay: "dispatch_overdue",
+      recipient: "reseller",
+    }),
+    shipmentLateContent({
+      orderId: "o-1",
+      externalOrderId: "2000001",
+      supplierName: "Casa Norte",
+      delay: "dispatch_overdue",
+      recipient: "supplier",
     }),
     storeExpiredContent({ storeName: "Loja Centro" }),
     listingFailedContent({ listingTitle: "Fone", reason: null }),
@@ -216,6 +225,29 @@ describe("shipmentProblemContent for a returned parcel", () => {
     const content = shipmentProblemContent({ ...returned, recipient: "supplier" });
 
     expect(content.paragraphs.join(" ")).toContain("dentro do prazo");
+  });
+});
+
+describe("order message notice", () => {
+  it("names the out-of-stock mark so the bell says the order is stuck", () => {
+    const content = orderMessageContent({
+      orderId: "o-1",
+      externalOrderId: "2000001",
+      outOfStock: true,
+    });
+
+    expect(content.subject).toBe("Sem estoque no pedido #2000001");
+    expect(notificationContentSchema.safeParse(content).success).toBe(true);
+  });
+
+  it("keeps the plain new-message notice for any other message", () => {
+    const content = orderMessageContent({
+      orderId: "o-1",
+      externalOrderId: "2000001",
+      outOfStock: false,
+    });
+
+    expect(content.subject).toBe("Nova mensagem no pedido #2000001");
   });
 });
 

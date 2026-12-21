@@ -180,6 +180,7 @@ describe("presentNotification", () => {
       externalOrderId: "ML-9",
       supplierName: "Brás Atacado Masculino",
       delay,
+      reader: "reseller",
     });
     expect(notification).toMatchObject({
       id: `shipment-late:shipment-3:${delay}`,
@@ -188,6 +189,25 @@ describe("presentNotification", () => {
     expect(notification.title).toBe(title);
     expect(notification.detail).toBe(detail);
     expect(notification.href).toBe("/pedidos/order-9");
+  });
+
+  it("tells the supplier it missed the posting time and leads to its late orders", () => {
+    const notification = presentNotification({
+      kind: "shipment_late",
+      entityId: "order-9",
+      shipmentId: "shipment-3",
+      at,
+      externalOrderId: "ML-9",
+      supplierName: "Brás Atacado Masculino",
+      delay: "dispatch_overdue",
+      reader: "supplier",
+    });
+
+    expect(notification.title).toBe("Despacho atrasado no pedido #ML-9");
+    expect(notification.detail).toBe(
+      "Passou do prazo para postar. Poste hoje ou avise o revendedor pelo pedido.",
+    );
+    expect(notification.href).toBe("/fornecedor/painel/pedidos?tab=problem&query=ML-9");
   });
 
   it("shows a sale with its total and leads to the order in the financial report", () => {

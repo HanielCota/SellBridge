@@ -1,6 +1,9 @@
 import { describe, expect, it } from "vitest";
 import {
+  currentShopeeRefusal,
   isShopeeAttributeRefusal,
+  isShopeeBannedNotice,
+  SHOPEE_BANNED_NOTICE,
   isShopeeCategoryRefusal,
   SHOPEE_CATEGORY_GONE_REFUSAL,
   SHOPEE_NO_CATEGORY_REFUSAL,
@@ -94,4 +97,27 @@ describe("isShopeeCategoryRefusal", () => {
       expect(isShopeeCategoryRefusal(reason)).toBe(false);
     },
   );
+});
+
+describe("banned notice", () => {
+  const retryNotice =
+    "A Shopee bloqueou este anúncio e ele saiu do ar. O motivo está na Central do Vendedor da Shopee. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.";
+
+  // Shopee refuses this one for a review too, which a retry fixes once the review ends.
+  const reviewRefusal =
+    "A Shopee bloqueou este anúncio (banido, apagado ou em análise) e não aceita mudanças nele. Resolva na Central do Vendedor da Shopee; o SellBridge volta a atualizar o anúncio sozinho depois.";
+
+  it("shows a banned notice stored before the change with today's delete step", () => {
+    const shown = currentShopeeRefusal(retryNotice);
+
+    expect(shown).toBe(SHOPEE_BANNED_NOTICE);
+  });
+
+  it("recognizes the stored notice and today's as banned, and other refusals as not", () => {
+    expect(isShopeeBannedNotice(retryNotice)).toBe(true);
+    expect(isShopeeBannedNotice(SHOPEE_BANNED_NOTICE)).toBe(true);
+    expect(isShopeeBannedNotice(SHOPEE_NO_CATEGORY_REFUSAL)).toBe(false);
+    expect(isShopeeBannedNotice(reviewRefusal)).toBe(false);
+    expect(isShopeeBannedNotice(null)).toBe(false);
+  });
 });

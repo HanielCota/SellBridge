@@ -65,12 +65,47 @@ export function isShopeeCategoryRefusal(reason: string | null): boolean {
 }
 
 /**
+ * How every notice of a publication Shopee banned starts. The colon keeps it apart from the
+ * refusal "A Shopee bloqueou este anúncio (banido, apagado ou em análise)", which a retry fixes.
+ */
+export const SHOPEE_BANNED_NOTICE_START = "A Shopee bloqueou este anúncio:";
+
+/** How the banned notice stored before 19/12/2026 started; such rows are still in the database. */
+export const SHOPEE_BANNED_LEGACY_NOTICE_START = "A Shopee bloqueou este anúncio e ele saiu do ar.";
+
+/**
+ * What the reseller does about a banned item. "Tentar de novo" would publish a copy of the same
+ * item beside the banned one, which Shopee may punish as a repeated listing, so the notice sends
+ * to deleting the publication (and the banned item with it) and publishing again.
+ */
+export const SHOPEE_BANNED_NEXT_STEP = "Para vender de novo, exclua e publique outra vez.";
+
+/** The notice of a banned publication when Shopee gives no reason through the API. */
+export const SHOPEE_BANNED_NOTICE = `${SHOPEE_BANNED_NOTICE_START} o motivo está na Central do Vendedor da Shopee.\n${SHOPEE_BANNED_NEXT_STEP}`;
+
+/** The banned notice stored before 19/12/2026, which offered "Tentar de novo". */
+const SHOPEE_BANNED_RETRY_NOTICE = `${SHOPEE_BANNED_LEGACY_NOTICE_START} O motivo está na Central do Vendedor da Shopee. Para vender o produto de novo, clique em Tentar de novo ou remova a publicação.`;
+
+/** Whether a failed publication ended because Shopee banned its item. */
+export function isShopeeBannedNotice(reason: string | null): boolean {
+  return (
+    reason !== null &&
+    (reason.startsWith(SHOPEE_BANNED_NOTICE_START) ||
+      reason.startsWith(SHOPEE_BANNED_LEGACY_NOTICE_START))
+  );
+}
+
+/**
  * The refusal as the card shows it: an older "no category" text, stored before the category
- * pick existed, reads as today's, which names the button that fixes it.
+ * pick existed, reads as today's, which names the button that fixes it; so does an older banned
+ * notice, which named the retry.
  */
 export function currentShopeeRefusal(reason: string | null): string | null {
   if (reason?.startsWith(SHOPEE_NO_CATEGORY_REFUSAL_START) === true) {
     return SHOPEE_NO_CATEGORY_REFUSAL;
+  }
+  if (reason === SHOPEE_BANNED_RETRY_NOTICE) {
+    return SHOPEE_BANNED_NOTICE;
   }
   return reason;
 }

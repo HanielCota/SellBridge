@@ -263,9 +263,31 @@ export interface ShipmentLateNotice {
   externalOrderId: string;
   supplierName: string;
   delay: ShipmentDelay;
+  /** The supplier hears its own missed time and is sent to its orders; the reseller, to the order. */
+  recipient: "reseller" | "supplier";
+}
+
+function supplierLateContent(late: ShipmentLateNotice): NotificationContent {
+  const label = SHIPMENT_DELAY_LABELS[late.delay];
+  const step = late.delay === "accept_overdue" ? "aceitar" : "postar";
+  return {
+    subject: `${label}: pedido ${late.externalOrderId}`,
+    preview: `Passou do prazo para ${step}.`,
+    heading: label,
+    paragraphs: [
+      `O pedido ${late.externalOrderId} passou do prazo para ${step}.`,
+      "Resolva hoje ou avise o revendedor pelo pedido, para a venda não perder a avaliação.",
+    ],
+    actionLabel: "Ver pedidos atrasados",
+    actionPath: `/fornecedor/painel/pedidos?tab=problem&query=${encodeURIComponent(late.externalOrderId)}`,
+    footnote: FOOTNOTE,
+  };
 }
 
 export function shipmentLateContent(late: ShipmentLateNotice): NotificationContent {
+  if (late.recipient === "supplier") {
+    return supplierLateContent(late);
+  }
   const label = SHIPMENT_DELAY_LABELS[late.delay];
   return {
     subject: `${label}: pedido ${late.externalOrderId}`,
@@ -625,10 +647,29 @@ export function newTicketContent(ticket: NewTicketNotice): NotificationContent {
 export interface OrderMessageNotice {
   orderId: string;
   externalOrderId: string;
+  /** The supplier's latest word is its "Sem estoque" mark: the notice names it. */
+  outOfStock: boolean;
 }
 
-/** The supplier wrote about an order. The text stays in the app, like support replies. */
+/**
+ * The supplier wrote about an order. The text stays in the app, like support replies; only the
+ * "Sem estoque" mark is named, so the reseller knows from the bell that the order is stuck.
+ */
 export function orderMessageContent(notice: OrderMessageNotice): NotificationContent {
+  if (notice.outOfStock) {
+    return {
+      subject: `Sem estoque no pedido #${notice.externalOrderId}`,
+      preview: "O fornecedor avisou que não tem o item agora.",
+      heading: "O fornecedor está sem o item",
+      paragraphs: [
+        `O fornecedor avisou que não tem o item do pedido #${notice.externalOrderId} para enviar agora.`,
+        "Abra o pedido para ver o que acontece e até quando o item pode chegar.",
+      ],
+      actionLabel: "Abrir o pedido",
+      actionPath: `/pedidos/${notice.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
   return {
     subject: `Nova mensagem no pedido #${notice.externalOrderId}`,
     preview: "O fornecedor escreveu nas mensagens do pedido.",

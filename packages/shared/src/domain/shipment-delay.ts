@@ -65,6 +65,18 @@ export function overdueSince(date: Date): Date {
   return new Date(startOfBrazilDay(date).getTime() + DAY_MILLISECONDS);
 }
 
+/**
+ * The instant a posting deadline is missed. Mercado Livre's dispatch SLA carries a time of day and
+ * marks the parcel delayed right after it, so a dated time holds to the minute; a bare date
+ * (midnight in Brazil, as the cutoff rule and older Mercado Livre dates come) holds for its day.
+ */
+export function dispatchLateSince(deadline: Date): Date {
+  if (startOfBrazilDay(deadline).getTime() === deadline.getTime()) {
+    return overdueSince(deadline);
+  }
+  return deadline;
+}
+
 function hoursAfterForward(timing: ShipmentTiming, hours: number | null): Date | null {
   if (timing.forwardedAt === null || hours === null) {
     return null;
@@ -91,8 +103,8 @@ export function shipmentDeadlines(timing: ShipmentTiming): ShipmentDeadlines {
 }
 
 /**
- * The instant a parcel turns late for one delay: the marketplace's dates hold for their whole
- * day, the supplier's own times run to the hour.
+ * The instant a parcel turns late for one delay: a posting deadline as `dispatchLateSince` reads
+ * it, a delivery estimate for its whole day, the supplier's own times to the hour.
  */
 export function lateSinceFor(timing: ShipmentTiming, delay: ShipmentDelay): Date | null {
   if (delay === "accept_overdue") {
@@ -101,7 +113,7 @@ export function lateSinceFor(timing: ShipmentTiming, delay: ShipmentDelay): Date
   if (delay === "dispatch_overdue") {
     return timing.dispatchDeadlineAt === null
       ? dispatchBy(timing)
-      : overdueSince(timing.dispatchDeadlineAt);
+      : dispatchLateSince(timing.dispatchDeadlineAt);
   }
   if (delay === "delivery_overdue") {
     return timing.estimatedDeliveryAt === null ? null : overdueSince(timing.estimatedDeliveryAt);

@@ -5,6 +5,7 @@ import {
   getSellableCatalogProduct,
   listListingCards,
   listStoreConnections,
+  countShopeeBannedListings,
   resetListingErrorsForRetry,
   storesListingProduct,
   updateUnpublishedListingTitle,
@@ -86,12 +87,13 @@ const listingIdsSchema = z.object({
 });
 
 async function retryForTenant(tenantId: string, listingIds: readonly string[]) {
+  const bannedLeftOut = await countShopeeBannedListings(database, tenantId, listingIds);
   const targetIds = await resetListingErrorsForRetry(database, tenantId, listingIds, {
     billing: billingRules(),
   });
   await enqueueTargets(tenantId, targetIds);
-  logger.info("listing.retry_requested", { tenantId, targets: targetIds.length });
-  return { retried: targetIds.length };
+  logger.info("listing.retry_requested", { tenantId, targets: targetIds.length, bannedLeftOut });
+  return { retried: targetIds.length, bannedLeftOut };
 }
 
 /** Puts every failed store of the chosen listings back in the publishing queue. */

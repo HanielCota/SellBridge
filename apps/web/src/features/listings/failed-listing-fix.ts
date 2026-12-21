@@ -1,20 +1,26 @@
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { canEditListingTitle } from "@sellbridge/shared/listing-rules";
+import { isShopeeBannedNotice } from "@sellbridge/shared/shopee-attributes";
 
 /** What a refused listing's card offers beside "Tentar de novo". */
 export type FailedListingFix =
   | { kind: "supplier" }
   | { kind: "supplier_notified"; notifiedAt: Date }
   | { kind: "title" }
+  | { kind: "delete" }
   | { kind: "retry" };
 
 /**
  * The supplier's data missing: tell the supplier (once). The title refused, and still
- * editable: correct it. Anything else, or a refusal saved before who fixes it was recorded:
+ * editable: correct it. Shopee banned the item: delete the publication, since a retry would
+ * publish a copy beside the banned item. Anything else, or a refusal saved before who fixes it was recorded:
  * only the retry.
  */
 export function failedListingFix(row: ListingOverviewRow): FailedListingFix {
   const failed = row.stores.filter((store) => store.status === "error");
+  if (failed.some((store) => isShopeeBannedNotice(store.errorReason))) {
+    return { kind: "delete" };
+  }
   const supplierStores = failed.filter((store) => store.errorFixedBy === "supplier");
   if (supplierStores.length > 0) {
     const notified = supplierStores.map((store) => store.supplierNotifiedAt);

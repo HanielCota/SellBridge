@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query";
+import { TalkToSupplierButton } from "@/components/supplier-support/talk-to-supplier-button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { Button } from "@/components/ui/button";
 import {
@@ -95,7 +96,10 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
         )}
         <OrderLossNotice lossCents={query.data.lossCents} />
       </div>
-      {step.action === null ? null : (
+      {step.action?.kind === "talk_to_supplier" ? (
+        <TalkToSupplierButton orderId={orderId} variant="default" />
+      ) : null}
+      {step.action === null || step.action.kind === "talk_to_supplier" ? null : (
         <Button
           variant={step.action.kind === "reforward" ? "outline" : "default"}
           className="w-full shrink-0 sm:w-auto"
