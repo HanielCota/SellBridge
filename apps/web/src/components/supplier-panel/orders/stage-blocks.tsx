@@ -2,64 +2,48 @@ import {
   SUPPLIER_ORDER_SIDE_TABS,
   SUPPLIER_ORDER_STAGES,
   SUPPLIER_ORDER_TAB_LABELS,
-  type SupplierOrderStage,
   type SupplierOrderTab,
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { cn } from "@/lib/utils";
 
-/**
- * What moves each stage, in one line. "Sozinho" only where it is true: the label print moves a
- * parcel to "Pronto para envio" on every channel, but only Mercado Livre's tracking marks the
- * dispatch (Shopee and TikTok Shop are marked by hand).
- */
-const STAGE_CAPTIONS: Record<SupplierOrderStage, string> = {
-  accepted: "pedidos pagos, aceitos sozinhos",
-  ready: "muda sozinho ao imprimir",
-  shipped: "Mercado Livre marca sozinho",
+/** Shorter names for a phone's sliding row; the full name stays for screen readers. */
+const SHORT_LABELS: Partial<Record<SupplierOrderTab, string>> = {
+  accepted: "Imprimir",
+  ready: "Prontos",
 };
 
 type Counts = Partial<Record<SupplierOrderTab, number>> | undefined;
 
-function StageBlock({
-  stage,
+function CountBadge({
+  tab,
   count,
   active,
-  onPick,
 }: {
-  stage: SupplierOrderStage;
+  tab: SupplierOrderTab;
   count: number | undefined;
   active: boolean;
-  onPick: () => void;
 }) {
+  if (tab === "closed" || count === undefined) return null;
+  const alarming = tab === "problem" && count > 0;
   return (
-    <button
-      type="button"
-      aria-pressed={active}
-      onClick={onPick}
+    <span
       className={cn(
-        "relative grid min-h-11 min-w-36 gap-0.5 border border-e-0 border-border bg-card px-5 py-3.5 text-start transition-colors first:rounded-s-2xl last:rounded-e-2xl last:border-e focus-visible:z-20 focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
-        // The arrow between two stages: a rotated square cut by the next block's left edge.
-        "[&+&]:before:absolute [&+&]:before:start-[-9px] [&+&]:before:top-1/2 [&+&]:before:z-10 [&+&]:before:size-4 [&+&]:before:-translate-y-1/2 [&+&]:before:rotate-45 [&+&]:before:border-e [&+&]:before:border-t [&+&]:before:border-border [&+&]:before:bg-card [&+&]:before:content-[''] rtl:[&+&]:before:-rotate-45 [&[aria-pressed=true]+&]:before:border-selected [&[aria-pressed=true]+&]:before:bg-selected",
-        active ? "bg-selected text-selected-foreground" : "hover:bg-foreground/[0.03]",
+        "min-w-6 rounded-full px-2 py-0.5 text-center text-xs font-bold tabular-nums",
+        alarming && "bg-destructive text-white",
+        !alarming && active && "bg-foreground text-background",
+        !alarming && !active && "bg-foreground/[0.07] text-foreground",
       )}
     >
-      <span className="text-2xl leading-tight font-bold tracking-tight tabular-nums">
-        {count ?? "–"}
-      </span>
-      <span className="font-semibold">{SUPPLIER_ORDER_TAB_LABELS[stage]}</span>
-      <span
-        className={cn(
-          "text-footnote",
-          active ? "text-selected-foreground/70" : "text-muted-foreground",
-        )}
-      >
-        {STAGE_CAPTIONS[stage]}
-      </span>
-    </button>
+      {count}
+    </span>
   );
 }
 
-function SideLink({
+/**
+ * One tab: its name and count, the open one marked by an underline and a bolder name, never by a
+ * strong fill (the strongest color on the page belongs to its one action, the next step's button).
+ */
+function OrderTab({
   tab,
   count,
   active,
@@ -70,32 +54,40 @@ function SideLink({
   active: boolean;
   onPick: () => void;
 }) {
-  const alarming = tab === "problem" && count !== undefined && count > 0;
+  const label = SUPPLIER_ORDER_TAB_LABELS[tab];
+  const short = SHORT_LABELS[tab];
   return (
     <button
       type="button"
       aria-pressed={active}
       onClick={onPick}
       className={cn(
-        "inline-flex min-h-11 items-center gap-2 rounded-xl px-3.5 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none motion-reduce:transition-none",
+        "-mb-px inline-flex min-h-12 shrink-0 items-center justify-center gap-2 border-b-[3px] px-2.5 text-sm whitespace-nowrap transition-colors focus-visible:rounded-md focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none focus-visible:ring-inset motion-reduce:transition-none",
         active
-          ? "bg-selected text-selected-foreground"
-          : "text-muted-foreground hover:bg-foreground/[0.06] hover:text-foreground",
+          ? "border-foreground font-bold text-foreground"
+          : "border-transparent font-semibold text-foreground/75 hover:border-foreground/20 hover:text-foreground",
       )}
     >
-      {SUPPLIER_ORDER_TAB_LABELS[tab]}
-      {tab === "closed" || count === undefined ? null : (
-        <span
-          className={cn(
-            "rounded-full px-2 py-0.5 text-xs font-semibold tabular-nums",
-            alarming && !active ? "bg-destructive/10 text-destructive" : "bg-foreground/[0.06]",
-            active && "bg-selected-foreground/15",
-          )}
-        >
-          {count}
-        </span>
+      {short === undefined ? (
+        label
+      ) : (
+        <>
+          <span className="sr-only sm:not-sr-only">{label}</span>
+          <span aria-hidden="true" className="sm:hidden">
+            {short}
+          </span>
+        </>
       )}
+      <CountBadge tab={tab} count={count} active={active} />
     </button>
+  );
+}
+
+function StageArrow() {
+  return (
+    <span aria-hidden="true" className="hidden shrink-0 text-muted-foreground/70 sm:inline">
+      ›
+    </span>
   );
 }
 
@@ -105,8 +97,9 @@ function sideTabsFor(value: SupplierOrderTab): readonly SupplierOrderTab[] {
 }
 
 /**
- * The supplier's stages as a trail of blocks, each with its count and what moves it, then the
- * two places outside the trail ("Com problema", "Encerrados") as smaller links.
+ * The supplier's tabs as one row with counts: the three stages in their order, then "Com
+ * problema" and "Encerrados" after a divider. On a phone the two groups take a row each, so
+ * "Com problema" never hides off screen.
  */
 export function StageBlocks({
   value,
@@ -118,26 +111,36 @@ export function StageBlocks({
   onChange: (tab: SupplierOrderTab) => void;
 }) {
   return (
-    <div className="flex flex-col gap-2 lg:flex-row lg:items-center lg:justify-between">
+    <div className="flex flex-col sm:flex-row sm:items-center sm:gap-1 sm:border-b sm:border-border">
       <nav
         aria-label="Etapas"
-        className="-mx-4 overflow-x-auto px-4 [scrollbar-width:none] md:mx-0 md:px-0"
+        className="flex items-center gap-1 border-b border-border sm:shrink-0 sm:border-b-0"
       >
-        <div className="grid grid-cols-[repeat(3,minmax(9.5rem,1fr))] lg:min-w-[36rem]">
-          {SUPPLIER_ORDER_STAGES.map((stage) => (
-            <StageBlock
-              key={stage}
-              stage={stage}
+        {SUPPLIER_ORDER_STAGES.map((stage, index) => (
+          <span
+            key={stage}
+            className="flex flex-1 items-center gap-1 sm:flex-none [&>button]:flex-1"
+          >
+            {index === 0 ? null : <StageArrow />}
+            <OrderTab
+              tab={stage}
               count={counts?.[stage]}
               active={value === stage}
               onPick={() => onChange(stage)}
             />
-          ))}
-        </div>
+          </span>
+        ))}
       </nav>
-      <fieldset className="m-0 flex min-w-0 gap-1 border-0 p-0" aria-label="Outros pedidos">
+      <span
+        aria-hidden="true"
+        className="mx-3 hidden h-7 w-0.5 shrink-0 rounded-full bg-foreground/30 sm:block"
+      />
+      <fieldset
+        className="m-0 flex min-w-0 items-center gap-1 border-0 border-b border-border p-0 sm:shrink-0 sm:border-b-0"
+        aria-label="Outros pedidos"
+      >
         {sideTabsFor(value).map((tab) => (
-          <SideLink
+          <OrderTab
             key={tab}
             tab={tab}
             count={counts?.[tab]}
