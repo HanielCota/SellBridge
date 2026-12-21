@@ -1,4 +1,5 @@
 {
   "date": "2026-12-17",
+  "audience": "all",
   "text": "Se um envio pago ficar sem estoque até o prazo de devolução, o SellBridge cancela o envio e encaminha o estorno. O revendedor também pode cancelar antes e acompanhar a devolução do valor pago ao fornecedor no pedido."
 }
