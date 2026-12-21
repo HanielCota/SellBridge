@@ -121,7 +121,7 @@ function NewsList({ filter }: { filter: NewsFilter | undefined }) {
   const days = groupNewsByDay(filterNewsByAudience(news.data, filter));
   if (days.length === 0) {
     return (
-      <p className="surface-card p-5 text-sm text-muted-foreground">
+      <p className="surface-card rounded-3xl bg-card p-5 text-sm text-muted-foreground">
         {filter === undefined ? "Ainda não há novidades." : EMPTY_FILTER_TEXT[filter]}
       </p>
     );
@@ -133,7 +133,7 @@ function NewsList({ filter }: { filter: NewsFilter | undefined }) {
         <section
           key={day.date}
           aria-label={formatNewsDay(day.date)}
-          className="surface-card flex flex-col gap-4 p-4 sm:p-6"
+          className="surface-card flex flex-col gap-4 rounded-3xl bg-card p-4 sm:p-6"
         >
           <h2 className="flex flex-wrap items-center gap-x-3 gap-y-1 text-lg font-semibold">
             <time dateTime={day.date}>{describeNewsDay(day.date, today)}</time>
