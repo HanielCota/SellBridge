@@ -229,11 +229,12 @@ export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date)
 /**
  * When a paid parcel still out of stock is cancelled: once its posting deadline is missed, with
  * no extra day (past it the marketplace already counts the sale as late), and never earlier than
- * 48 hours after the payment (Guilherme, 20/12/2026).
+ * 48 hours after the payment (Guilherme, 20/12/2026). A posting date holds for its whole day, as
+ * the cancellation sweep counts it.
  */
 export function outOfStockCancelAt(timing: ShipmentTiming, paidAt: Date): Date {
   const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
-  const lateSince = lateSinceFor(timing, "dispatch_overdue");
+  const lateSince = refundClockStartsAt(timing);
   if (lateSince === null) {
     return new Date(minimum);
   }

@@ -302,6 +302,14 @@ describe("outOfStockCancelDue", () => {
     expect(cancelAt.toISOString()).toBe("2026-11-14T03:00:00.000Z");
   });
 
+  test("counts a timed posting deadline from the end of its day, as the sweep does", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
+
+    const cancelAt = outOfStockCancelAt(parcel, paidAt);
+
+    expect(cancelAt.toISOString()).toBe("2026-11-14T03:00:00.000Z");
+  });
+
   test("never cancels earlier than 48 hours after the payment", () => {
     const cancelAt = outOfStockCancelAt(timing(), new Date("2026-11-11T12:00:00.000Z"));
 
