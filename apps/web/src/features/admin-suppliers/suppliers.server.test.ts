@@ -11,6 +11,11 @@ import type {
 import { describe, expect, it, beforeEach, vi } from "vitest";
 
 const mocks = vi.hoisted(() => ({
+  costRiseLoss: vi.fn<
+    (productId: string, costCents: number) => Promise<{ listings: number; resellers: number }>
+  >(async () => ({ listings: 0, resellers: 0 })),
+  pauseLosing: vi.fn<(productIds: readonly string[]) => Promise<number>>(async () => 0),
+  costs: vi.fn<() => Promise<Map<string, number>>>(async () => new Map()),
   preview: vi.fn<typeof previewSupplierProductImport>(),
   importProducts: vi.fn<typeof importSupplierProducts>(),
   saveProduct: vi.fn<typeof saveAdminSupplierProduct>(),
@@ -22,6 +27,15 @@ const mocks = vi.hoisted(() => ({
   warn: vi.fn<(event: string, fields: Record<string, unknown>) => void>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
+  findSupplierProductCosts: mocks.costs,
+  productsWithRaisedCost: (
+    before: ReadonlyMap<string, number>,
+    after: { id: string; costCents: number }[],
+  ) =>
+    after.flatMap((product) => {
+      const previous = before.get(product.id);
+      return previous !== undefined && product.costCents > previous ? [product.id] : [];
+    }),
   previewSupplierProductImport: mocks.preview,
   importSupplierProducts: mocks.importProducts,
   saveAdminSupplierProduct: mocks.saveProduct,
@@ -29,6 +43,10 @@ vi.mock("@sellbridge/database/repositories", () => ({
   setAdminSupplierActive: mocks.setSupplierActive,
   setAdminSupplierProductActive: mocks.setProductActive,
   reserveShortItems: mocks.reserveShort,
+}));
+vi.mock("@/features/listings/listing-loss-pause.server", () => ({
+  costRiseLoss: mocks.costRiseLoss,
+  pauseListingsLosingMoneyAfterCostChange: mocks.pauseLosing,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/product-grid-switch", () => ({ productGridEnabled: () => false }));

@@ -57,6 +57,28 @@ describe("shipmentDelay", () => {
     );
   });
 
+  it("turns a posting deadline with a time late at that exact minute", () => {
+    const deadline = new Date("2026-12-19T11:10:00.000-03:00");
+    const timing = { ...base, status: "accepted" as const, dispatchDeadlineAt: deadline };
+
+    const before = shipmentDelay(timing, new Date("2026-12-19T11:09:59.000-03:00"));
+    const after = shipmentDelay(timing, new Date("2026-12-19T11:10:00.000-03:00"));
+
+    expect(before).toBeNull();
+    expect(after).toBe("dispatch_overdue");
+  });
+
+  it("keeps a midnight-dated posting deadline on time for its whole day", () => {
+    const today = new Date("2026-12-19T00:00:00.000-03:00");
+    const timing = { ...base, status: "accepted" as const, dispatchDeadlineAt: today };
+
+    const lateEvening = shipmentDelay(timing, new Date("2026-12-19T23:59:00.000-03:00"));
+    const nextDay = shipmentDelay(timing, new Date("2026-12-20T00:00:00.000-03:00"));
+
+    expect(lateEvening).toBeNull();
+    expect(nextDay).toBe("dispatch_overdue");
+  });
+
   it("reminds the reseller to confirm a parcel shipped long ago with no estimate", () => {
     const longAgo = hoursAgo(CONFIRMATION_REMINDER_DAYS * 24 + 1);
     expect(shipmentDelay({ ...base, status: "shipped", shippedAt: longAgo }, now)).toBe(
@@ -120,7 +142,11 @@ describe("the supplier's own deadlines", () => {
   });
 
   it("keeps the marketplace's dispatch deadline when there is one", () => {
-    const timing = { ...forwarded(100), status: "picking" as const, dispatchDeadlineAt: now };
+    const timing = {
+      ...forwarded(100),
+      status: "picking" as const,
+      dispatchDeadlineAt: hoursAhead(1),
+    };
     expect(shipmentDelay(timing, now)).toBeNull();
   });
 

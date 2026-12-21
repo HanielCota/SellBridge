@@ -43,7 +43,7 @@ describe("postingDeadline", () => {
 
     expect(postingDeadline(parcel(), now)).toEqual({
       state: "late",
-      label: "Postagem atrasada (prazo: 14 de nov.)",
+      label: "Prazo para postar era 14 de nov.",
     });
   });
 
@@ -52,6 +52,22 @@ describe("postingDeadline", () => {
     const now = new Date("2026-11-14T22:00:00-03:00");
 
     expect(postingDeadline(parcel({ dispatchDeadlineAt: midnight }), now)?.state).toBe("today");
+  });
+
+  it("turns late at the exact time of a posting deadline that carries one", () => {
+    const deadline = new Date("2026-11-14T11:10:00-03:00");
+
+    const before = postingDeadline(
+      parcel({ dispatchDeadlineAt: deadline }),
+      new Date("2026-11-14T11:09:00-03:00"),
+    );
+    const after = postingDeadline(
+      parcel({ dispatchDeadlineAt: deadline }),
+      new Date("2026-11-14T11:10:00-03:00"),
+    );
+
+    expect(before).toEqual({ state: "today", label: "Postar no Mercado Livre hoje às 11:10" });
+    expect(after).toEqual({ state: "late", label: "Prazo para postar era hoje às 11:10" });
   });
 
   it("names the channel of a date that came from the Shopee cutoff", () => {

@@ -155,7 +155,7 @@ export function PostingDeadlineStatus({
   }
   return (
     <div>
-      <TonePill tone={POSTING_TONES[deadline.state]} label={deadline.label} timeBased />
+      <TonePill tone={POSTING_TONES[deadline.state]} label={deadline.label} timeBased wrap />
     </div>
   );
 }

@@ -124,7 +124,7 @@ export const SUPPLIER_ORDER_PROBLEMS = [
 export type SupplierOrderProblem = (typeof SUPPLIER_ORDER_PROBLEMS)[number];
 
 export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string> = {
-  overdue: "Prazo vencido",
+  overdue: "Atrasado",
   email_failed: "E-mail do pedido não chegou",
   order_blocked: "Venda não liberada",
   coming_back: "Volta para você",
@@ -135,7 +135,7 @@ export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string>
 
 /** What to do about each problem, said next to it instead of a bare red badge. */
 export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> = {
-  overdue: "Avance a etapa ou registre uma ocorrência.",
+  overdue: "Poste hoje e marque como enviado. Se não der, avise o revendedor pelo pedido.",
   email_failed: "Siga as etapas pelo painel.",
   order_blocked: "Não separe nem despache. Fale com o revendedor.",
   coming_back: "A venda foi desfeita depois do envio. Confira o produto quando chegar.",
