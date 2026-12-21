@@ -1,14 +1,13 @@
 import {
   findPanelOrderOfLink,
   getSupplierShipment,
-  listOperationalOrders,
   reforwardShipment,
   restartSellerShipment,
   revokeSupplierLink,
   rotateSupplierLink,
 } from "@sellbridge/database/repositories";
 import {
-  forwardOrderSchema,
+  forwardRequestSchema,
   operationsSearchSchema,
   shipmentUpdateSchema,
   supplierTokenSchema,
@@ -21,6 +20,7 @@ import { blockedContactLogging } from "@/lib/server/blocked-contact-logging";
 import { database } from "@/lib/server/database";
 import { publicMiddleware, tenantMiddleware } from "@/lib/server/middleware";
 import { loadFulfillmentDetail } from "./fulfillment-detail.server";
+import { listOperationsWithPayments } from "./operations-list.server";
 import { forwardAndNotify } from "./forward.server";
 import { writeShipmentUpdate } from "./shipments.server";
 
@@ -32,7 +32,7 @@ export const listOperationsFn = createServerFn({ method: "GET" })
     const { period, from, to, ...search } = data;
     // "Tudo" has no date limit; the presets and custom ranges are Brazil calendar days.
     const range = period === "all" ? null : resolvePeriod({ period, from, to }, new Date());
-    return listOperationalOrders(database, context.tenantId, {
+    return listOperationsWithPayments(context.tenantId, {
       ...search,
       orderedFrom: range?.from,
       orderedTo: range?.to,
@@ -44,7 +44,7 @@ export const getFulfillmentFn = createServerFn({ method: "GET" })
   .handler(({ context, data }) => loadFulfillmentDetail(context.tenantId, data.orderId));
 export const forwardOrderFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])
-  .validator(forwardOrderSchema)
+  .validator(forwardRequestSchema)
   .handler(({ context, data }) => forwardAndNotify(context.tenantId, data));
 export const updateShipmentFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])

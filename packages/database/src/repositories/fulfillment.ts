@@ -24,12 +24,18 @@ import {
 } from "drizzle-orm";
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { HOLD_REFUSALS } from "@sellbridge/shared/receiving-rules";
-import { REFORWARD_BLOCK_MESSAGES, reforwardBlockFor } from "@sellbridge/shared/shipment-payments";
+import {
+  outOfStockCancelAt,
+  REFORWARD_BLOCK_MESSAGES,
+  reforwardBlockFor,
+} from "@sellbridge/shared/shipment-payments";
+import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import {
   DISPATCHED_FULFILLMENT_STATUSES,
   DELIVERY_CONFIRMED_BY,
   FULFILLMENT_NEXT,
   type FulfillmentStatus,
+  deliveryAddressSchemaFor,
   type forwardOrderSchema,
   SETTLED_FULFILLMENT_STATUSES,
   SHIPMENT_ACTORS,
@@ -109,6 +115,14 @@ async function operationalShipments(database: Database, tenantId: string, ids: s
         .select({
           id: orderShipments.id,
           orderId: orderShipments.orderId,
+          supplierId: orderShipments.supplierId,
+          // Use the parcel quantities and persisted order costs, just as checkout does.
+          hasPayableAmount: sql<boolean>`(
+            select coalesce(sum(${orderItems.unitCostCents}::bigint * (entry.item->>'quantity')::bigint), 0) > 0
+            from jsonb_array_elements(${orderShipments.items}) as entry(item)
+            join ${orderItems} on ${orderItems.id}::text = entry.item->>'orderItemId'
+              and ${orderItems.orderId} = ${orderShipments.orderId}
+          )`,
           supplierName: suppliers.name,
           catalogKind: suppliers.catalogKind,
           trackingCode: orderShipments.trackingCode,
@@ -241,6 +255,9 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       trackedAt: orderShipments.trackedAt,
       ...timing.shipmentTimingColumns,
       preparationHold: timing.preparationHold,
+      paidAt: timing.approvedPaymentAt,
+      /** The marketplace's own date, the one the out-of-stock cancellation reads. */
+      marketplaceDispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
       updatedAt: orderShipments.updatedAt,
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
     })
@@ -248,6 +265,22 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(and(eq(orderShipments.orderId, orderId), eq(orderShipments.tenantId, tenantId)))
     .orderBy(asc(orderShipments.createdAt));
+}
+
+/**
+ * When SellBridge cancels the parcel if it stays out of stock, read as the cancellation sweep
+ * reads it; null while unpaid, since only a paid parcel is cancelled.
+ */
+function outOfStockCancelMoment(
+  shipment: ShipmentTiming & { paidAt: Date | null; marketplaceDispatchDeadlineAt: Date | null },
+): Date | null {
+  if (shipment.paidAt === null) {
+    return null;
+  }
+  return outOfStockCancelAt(
+    { ...shipment, dispatchDeadlineAt: shipment.marketplaceDispatchDeadlineAt },
+    shipment.paidAt,
+  );
 }
 
 export async function getFulfillmentDetail(database: Database, tenantId: string, orderId: string) {
@@ -295,8 +328,13 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       shippingAddressEnc: order.shippingAddressEnc,
     },
     items,
-    shipments: shipments.map((shipment) => ({
+    shipments: shipments.map(({ paidAt, marketplaceDispatchDeadlineAt, ...shipment }) => ({
       ...timing.withShipmentDelay(shipment, new Date()),
+      outOfStockCancelAt: outOfStockCancelMoment({
+        ...shipment,
+        paidAt,
+        marketplaceDispatchDeadlineAt,
+      }),
       events: events.filter((event) => event.shipmentId === shipment.id),
       /** The NF-e in the box (direct, or the remessa), from its first step. */
       invoice: invoices.get(shipment.id) ?? null,
@@ -333,6 +371,7 @@ export async function forwardOrder(
       .from(orderShipments)
       .where(eq(orderShipments.orderId, order.id));
     if (existing.length) throw conflictError("Este pedido já foi encaminhado");
+    await refuseAddressOfOtherMarketplaces(transaction, order.storeConnectionId, input.address);
 
     const grouped = await supplierGroups(transaction, tenantId, order.id);
     return createFulfillmentParcels(
@@ -347,6 +386,21 @@ export async function forwardOrder(
       grouped,
     );
   });
+}
+
+/** Only a Shopee order may go without a district: the request schema lets it through for all. */
+async function refuseAddressOfOtherMarketplaces(
+  transaction: Transaction,
+  storeConnectionId: string,
+  address: z.infer<typeof forwardOrderSchema>["address"],
+): Promise<void> {
+  const [store] = await transaction
+    .select({ marketplace: storeConnections.marketplace })
+    .from(storeConnections)
+    .where(eq(storeConnections.id, storeConnectionId));
+  const parsed = deliveryAddressSchemaFor(store?.marketplace ?? null).safeParse(address);
+  if (parsed.success) return;
+  throw validationError(parsed.error.issues[0]?.message ?? "Confira o endereço de entrega");
 }
 
 /**

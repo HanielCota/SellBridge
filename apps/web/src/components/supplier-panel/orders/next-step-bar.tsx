@@ -10,6 +10,7 @@ import {
   waitsForBatchLabel,
   waitsForSingleLabel,
 } from "@/features/supplier-panel/orders/labels-to-print";
+import { pickingOrder } from "@/features/supplier-panel/orders/picking-list";
 import { errorMessage } from "@/lib/errors";
 import type { LabelsDone } from "./batch-accept-bar";
 import { type LabelPrintChoice, PrintLabelsDialog } from "./print-labels-dialog";
@@ -36,11 +37,11 @@ function PrintAllButton({
   const print = (choice: LabelPrintChoice) => {
     const orderNumbers = new Map(rows.map((row) => [row.id, row.externalOrderId]));
     labels.mutate(
-      { shipmentIds: rows.map((row) => row.id), format: choice.format, renewDocument: false },
+      { shipmentIds: pickingOrder(rows), format: choice.format, renewDocument: false },
       {
         onSuccess: (report) => {
           setChoosing(false);
-          onDone(report, orderNumbers, choice);
+          onDone(report, orderNumbers, rows);
         },
         onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
       },

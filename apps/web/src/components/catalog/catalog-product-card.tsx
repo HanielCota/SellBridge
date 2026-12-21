@@ -1,4 +1,4 @@
-import { CheckCircleIcon, PaletteIcon } from "@/components/icons/solar";
+import { CheckCircleIcon, DangerCircleIcon, PaletteIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
@@ -231,6 +231,32 @@ function PublishedBadge() {
   );
 }
 
+/** Marks a product whose every publication the marketplace refused: it is not on sale. */
+function RefusedBadge() {
+  return (
+    <Hint label={TERM_HINTS.publishRefused}>
+      <span
+        // oxlint-disable-next-line jsx-a11y/no-noninteractive-tabindex -- the badge's legend must be reachable by keyboard too
+        tabIndex={0}
+        className="absolute top-3 left-3 z-10 inline-flex items-center gap-1 rounded-full bg-background px-2 py-1 text-xs font-medium text-destructive outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+      >
+        <Icon icon={DangerCircleIcon} className="size-3.5" aria-hidden="true" />
+        Recusado
+      </span>
+    </Hint>
+  );
+}
+
+function PublicationBadge({ product }: { product: StoreCatalogProduct }) {
+  if (product.published && product.publishRefused === true) {
+    return <RefusedBadge />;
+  }
+  if (product.published) {
+    return <PublishedBadge />;
+  }
+  return null;
+}
+
 /** One card of the catalog: a product, or the whole model its colours and sizes make. */
 export function CatalogProductCard({
   product,
@@ -267,7 +293,7 @@ export function CatalogProductCard({
         <CardBody product={product} channels={channels} onOpen={onOpen} />
       </div>
       {soldOut ? <SoldOutRibbon /> : null}
-      {product.published ? <PublishedBadge /> : null}
+      <PublicationBadge product={product} />
       <StockFooter product={product} opening={opening} onPublishModel={onPublishModel} />
     </article>
   );

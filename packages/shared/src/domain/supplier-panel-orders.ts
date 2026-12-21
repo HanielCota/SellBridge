@@ -129,6 +129,24 @@ export function isOrderBlocked(orderStatus: string): boolean {
   return BLOCKED_ORDER_STATUSES.some((status) => status === orderStatus);
 }
 
+/**
+ * Parcels that left the supplier and come back once their sale is undone, by how it was undone.
+ * A delivered parcel comes back only with a return: a cancellation after the delivery is settled.
+ * A parcel the carrier already reports as returned has its own notice.
+ */
+export const COMING_BACK_PARCEL_STATUSES = {
+  cancelled: ["shipped", "not_delivered"],
+  returned: ["shipped", "delivered", "not_delivered"],
+} as const;
+
+/** The sale was cancelled or returned after this parcel left: the product comes back. */
+export function isParcelComingBack(orderStatus: string, parcelStatus: string): boolean {
+  if (orderStatus !== "cancelled" && orderStatus !== "returned") {
+    return false;
+  }
+  return COMING_BACK_PARCEL_STATUSES[orderStatus].some((status) => status === parcelStatus);
+}
+
 function isHeld(hold: PreparationHold | null | undefined): boolean {
   return hold !== null && hold !== undefined;
 }

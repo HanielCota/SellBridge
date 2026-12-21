@@ -9,6 +9,7 @@ import {
   listSubscribers,
   savePlanCharges,
   sumPlanRevenue,
+  sumResellerSales,
   type PlanChargeRow,
 } from "./platform-revenue.ts";
 import { upsertStoreConnection } from "./stores.ts";
@@ -58,6 +59,7 @@ function charge(overrides: Partial<PlanChargeRow>): PlanChargeRow {
     tenantId: paying,
     status: "RECEIVED",
     valueCents: 4990,
+    netValueCents: null,
     dueDate: "2031-03-05",
     paidOn: "2031-03-04",
     readAt: NOW,
@@ -130,6 +132,40 @@ describe("platform revenue", () => {
     const revenue = await sumPlanRevenue(database, MARCH_2031);
 
     expect(revenue).toEqual({ receivedCents: 4990, chargeCount: 1 });
+  });
+
+  it("sums what reached the account, and the charged value when Asaas did not say", async () => {
+    await savePlanCharges(database, [
+      charge({ valueCents: 4990, netValueCents: 4891, paidOn: "2031-05-04" }),
+      charge({ valueCents: 9700, netValueCents: null, paidOn: "2031-05-05" }),
+    ]);
+
+    const revenue = await sumPlanRevenue(database, {
+      fromDate: "2031-05-01",
+      toDate: "2031-05-31",
+    });
+
+    expect(revenue).toEqual({ receivedCents: 14_591, chargeCount: 2 });
+  });
+
+  it("keeps a known net value when a later read omits it for the same amount", async () => {
+    const stored = charge({ valueCents: 4990, netValueCents: 4891, paidOn: "2031-06-04" });
+    await savePlanCharges(database, [stored]);
+    await savePlanCharges(database, [{ ...stored, netValueCents: null }]);
+
+    const days = { fromDate: "2031-06-01", toDate: "2031-06-30" };
+    expect(await sumPlanRevenue(database, days)).toEqual({ receivedCents: 4891, chargeCount: 1 });
+
+    await savePlanCharges(database, [{ ...stored, valueCents: 4000, netValueCents: null }]);
+    expect(await sumPlanRevenue(database, days)).toEqual({ receivedCents: 4000, chargeCount: 1 });
+  });
+
+  it("sums the resellers' sales paid in the window and counts who sold", async () => {
+    const window = { from: new Date("2031-03-10T00:00:00Z"), to: new Date("2031-03-11T00:00:00Z") };
+
+    const sales = await sumResellerSales(database, window);
+
+    expect(sales).toEqual({ totalCents: 900_000, orderCount: 90, resellerCount: 5 });
   });
 
   it("counts the accounts whose first fee was paid in the days", async () => {

@@ -1,3 +1,4 @@
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { describe, expect, it } from "vitest";
 import { presentNotification, presentNotificationFeed } from "./notification-presenter";
 
@@ -32,7 +33,7 @@ describe("presentNotification", () => {
     expect(notification.detail).toBe("Custo subiu. Aumente o preço para vender.");
   });
 
-  it("tells the reseller which order is short and what to do about it", () => {
+  it("tells the reseller which product is short without promising a refund", () => {
     const notification = presentNotification({
       kind: "stock_shortage",
       entityId: "order-9",
@@ -43,7 +44,24 @@ describe("presentNotification", () => {
     expect(notification).toMatchObject({ id: "shortage:order-9", kind: "stock_shortage" });
     expect(notification.title).toBe("Falta estoque para o pedido #ML-9");
     expect(notification.detail).toBe(
-      "Moletom canguru - Rosa: o fornecedor está sem unidades. Combine com ele ou cancele a venda.",
+      "O fornecedor está sem unidades de Moletom canguru - Rosa. Acompanhe a situação pelo pedido.",
+    );
+    expect(notification.href).toBe("/pedidos/order-9");
+  });
+
+  it("shows the cancellation and where to follow the refund without claiming it completed", () => {
+    const notification = presentNotification({
+      kind: "shipment_cancelled",
+      entityId: "order-9",
+      shipmentId: "shipment-3",
+      at,
+      externalOrderId: "ML-9",
+      supplierName: "Brás Atacado Masculino",
+      reason: OUT_OF_STOCK_CANCEL_NOTE,
+    });
+    expect(notification.title).toBe("Envio cancelado por falta de estoque no pedido #ML-9");
+    expect(notification.detail).toBe(
+      "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
     );
     expect(notification.href).toBe("/pedidos/order-9");
   });
@@ -162,6 +180,7 @@ describe("presentNotification", () => {
       externalOrderId: "ML-9",
       supplierName: "Brás Atacado Masculino",
       delay,
+      reader: "reseller",
     });
     expect(notification).toMatchObject({
       id: `shipment-late:shipment-3:${delay}`,
@@ -170,6 +189,25 @@ describe("presentNotification", () => {
     expect(notification.title).toBe(title);
     expect(notification.detail).toBe(detail);
     expect(notification.href).toBe("/pedidos/order-9");
+  });
+
+  it("tells the supplier it missed the posting time and leads to its late orders", () => {
+    const notification = presentNotification({
+      kind: "shipment_late",
+      entityId: "order-9",
+      shipmentId: "shipment-3",
+      at,
+      externalOrderId: "ML-9",
+      supplierName: "Brás Atacado Masculino",
+      delay: "dispatch_overdue",
+      reader: "supplier",
+    });
+
+    expect(notification.title).toBe("Despacho atrasado no pedido #ML-9");
+    expect(notification.detail).toBe(
+      "Passou do prazo para postar. Poste hoje ou avise o revendedor pelo pedido.",
+    );
+    expect(notification.href).toBe("/fornecedor/painel/pedidos?tab=problem&query=ML-9");
   });
 
   it("shows a sale with its total and leads to the order in the financial report", () => {

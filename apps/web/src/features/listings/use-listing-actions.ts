@@ -14,6 +14,7 @@ import {
 import { deleteListingsFn, undoListingDeletionFn } from "./listing-removal.functions";
 import { LISTING_REMOVAL_UNDO_WINDOW_IN_MS } from "@sellbridge/shared/schemas";
 import { heldBelowPriceFloor } from "./resume-messages";
+import { bannedLeftOutOfRetry } from "./retry-messages";
 
 function plural(count: number, one: string, many: string): string {
   return `${count} ${count === 1 ? one : many}`;
@@ -66,12 +67,16 @@ export function useBulkListingActions(onDone?: () => void) {
 
   const retry = useMutation({
     mutationFn: (listingIds: string[]) => retryListings({ data: { listingIds } }),
-    onSuccess: async ({ retried }) => {
-      toast.success(
-        retried > 0
-          ? "Publicando de novo. Acompanhe em Publicações."
-          : "Nenhuma publicação com erro",
-      );
+    onSuccess: async ({ retried, bannedLeftOut }) => {
+      if (retried > 0) {
+        toast.success("Publicando de novo. Acompanhe em Publicações.");
+      }
+      if (bannedLeftOut > 0) {
+        toast.warning(bannedLeftOutOfRetry(bannedLeftOut));
+      }
+      if (retried === 0 && bannedLeftOut === 0) {
+        toast.success("Nenhuma publicação com erro");
+      }
       await refresh();
       onDone?.();
     },

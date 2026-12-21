@@ -262,7 +262,7 @@ describe("withoutRemovedSkus", () => {
       {
         line: 3,
         reason:
-          "O código GONE é de um produto que a equipe excluiu. Tire esta linha da planilha ou peça à equipe para restaurar o produto.",
+          'O código GONE é de um produto excluído. Tire esta linha da planilha ou restaure o produto em "Excluídos", no fim da lista de produtos.',
       },
     ]);
   });

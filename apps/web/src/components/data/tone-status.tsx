@@ -71,6 +71,7 @@ export function TonePill({
   icon,
   showDot = true,
   timeBased = false,
+  wrap = false,
 }: {
   tone: StatusTone;
   label: string;
@@ -80,11 +81,14 @@ export function TonePill({
   showDot?: boolean;
   /** True for labels that follow the clock ("vence em 40 min"), as in `ToneStatus`. */
   timeBased?: boolean;
+  /** True for a long label that may meet a phone-wide column: it breaks into lines instead. */
+  wrap?: boolean;
 }) {
   return (
     <span
       className={cn(
-        "inline-flex h-6 items-center gap-1.5 rounded-full px-2.5 text-footnote font-medium whitespace-nowrap",
+        "inline-flex items-center gap-1.5 rounded-full px-2.5 text-footnote font-medium",
+        wrap ? "min-h-6 max-w-full py-0.5 whitespace-normal" : "h-6 whitespace-nowrap",
         TONE_PILL_CLASSES[tone],
       )}
       suppressHydrationWarning={timeBased}

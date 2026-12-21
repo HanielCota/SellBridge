@@ -1,5 +1,6 @@
 import type { FetchLike } from "@sellbridge/marketplaces";
 import { zipArchive } from "@sellbridge/marketplaces/testing";
+import { STAND_IN_PAGE, standInLabelPdf } from "./label-pdf.fixture";
 
 /**
  * A stand-in for the Mercado Livre API the web server calls directly (the order's shipment and its
@@ -44,7 +45,9 @@ function label(url: URL): Response {
     return notFound();
   }
   if (url.searchParams.get("response_type") === "pdf") {
-    return new Response(`%PDF-1.4\n% Etiquetas ${ids.join(",")}\n%%EOF`);
+    return new Response(
+      standInLabelPdf([`Etiquetas ${ids.join(",")}`], ids.length, STAND_IN_PAGE.mercadoLivre),
+    );
   }
   const files = ids.map((id) => ({ name: `${id}.txt`, content: standInZpl(id), deflate: true }));
   return new Response(zipArchive(files), { headers: { "content-type": "application/zip" } });

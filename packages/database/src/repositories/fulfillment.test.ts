@@ -319,6 +319,17 @@ describe("fulfillment", () => {
       (await getFulfillmentDetail(database, tenants.tenantA, order.id)).shipments,
     ).toHaveLength(1);
   });
+  it("asks for the district when the order is not from Shopee", async () => {
+    const order = await createOrder();
+
+    const forwarding = forwardOrder(database, tenants.tenantA, {
+      orderId: order.id,
+      address: { ...testAddress, neighborhood: "" },
+      notes: "",
+    });
+
+    await expect(forwarding).rejects.toMatchObject({ message: "Informe o bairro" });
+  });
   it("requires ordered transitions, supports supplier updates, and completes only after all parcels", async () => {
     const order = await createOrder("paid", true);
     const links = await forward(order.id);
@@ -851,6 +862,24 @@ describe("fulfillment", () => {
       .where(eq(orderShipments.id, link.shipmentId));
     const onTime = await getFulfillmentDetail(database, tenants.tenantA, order.id);
     expect(onTime.shipments[0]?.delay).toBeNull();
+  });
+
+  it("marks only parcels with a positive checkout amount as payable in the list", async () => {
+    const order = await createOrder();
+    await forward(order.id);
+    const listed = () =>
+      listOperationalOrders(database, tenants.tenantA, {
+        query: order.externalOrderId,
+        stage: "all",
+        page: 1,
+      });
+
+    expect((await listed()).items[0]?.shipments[0]?.hasPayableAmount).toBe(true);
+    await database
+      .update(orderItems)
+      .set({ unitCostCents: 0 })
+      .where(eq(orderItems.orderId, order.id));
+    expect((await listed()).items[0]?.shipments[0]?.hasPayableAmount).toBe(false);
   });
 
   it("warns about a late parcel in the bell until it moves, for its tenant only", async () => {

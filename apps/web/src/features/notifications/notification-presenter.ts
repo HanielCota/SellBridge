@@ -8,6 +8,8 @@ import type {
 } from "@sellbridge/database/repositories";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
+import { SALE_UNDONE_HEADINGS } from "@sellbridge/shared/notification-events";
+import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
 import { SETUP_REMINDER_PATHS } from "./setup-reminders";
@@ -47,7 +49,16 @@ function orderProblem(
     return {
       id: `shortage:${event.entityId}`,
       title: `Falta estoque para o pedido #${event.externalOrderId}`,
-      detail: `${event.productTitle}: o fornecedor está sem unidades. Combine com ele ou cancele a venda.`,
+      detail: `O fornecedor está sem unidades de ${event.productTitle}. Acompanhe a situação pelo pedido.`,
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  if (event.reason === OUT_OF_STOCK_CANCEL_NOTE) {
+    return {
+      id: `shipment-cancelled:${event.shipmentId}`,
+      title: `Envio cancelado por falta de estoque no pedido #${event.externalOrderId}`,
+      detail:
+        "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
       href: `/pedidos/${event.entityId}`,
     };
   }
@@ -85,10 +96,37 @@ const LATE_COPY: Record<
   },
 };
 
+/** The supplier's side: its own missed time, and the tab that lists late parcels. */
+const SUPPLIER_LATE_COPY: Partial<
+  Record<
+    Extract<NotificationEvent, { kind: "shipment_late" }>["delay"],
+    { title: string; detail: string }
+  >
+> = {
+  accept_overdue: {
+    title: "Aceite atrasado no pedido",
+    detail: "Passou do prazo para aceitar. Aceite agora ou avise o revendedor pelo pedido.",
+  },
+  dispatch_overdue: {
+    title: "Despacho atrasado no pedido",
+    detail: "Passou do prazo para postar. Poste hoje ou avise o revendedor pelo pedido.",
+  },
+};
+
 /** A parcel late to leave, to arrive or to be confirmed, on the order's page. */
 function shipmentLate(
   event: Extract<NotificationEvent, { kind: "shipment_late" }>,
 ): Pick<AppNotification, "id" | "title" | "detail" | "href"> {
+  const supplierCopy = SUPPLIER_LATE_COPY[event.delay];
+  if (event.reader === "supplier" && supplierCopy !== undefined) {
+    const search = new URLSearchParams({ tab: "problem", query: event.externalOrderId });
+    return {
+      id: `shipment-late:${event.shipmentId}:${event.delay}:supplier`,
+      title: `${supplierCopy.title} #${event.externalOrderId}`,
+      detail: supplierCopy.detail,
+      href: `/fornecedor/painel/pedidos?${search.toString()}`,
+    };
+  }
   const copy = LATE_COPY[event.delay];
   return {
     id: `shipment-late:${event.shipmentId}:${event.delay}`,
@@ -198,6 +236,28 @@ function orderDelivered(event: Extract<NotificationEvent, { kind: "order_deliver
   };
 }
 
+/** A sale undone after its parcel left: the reseller has nothing to do, the supplier checks it. */
+function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) {
+  if (event.viewer === "supplier") {
+    const search = new URLSearchParams({
+      tab: event.supplierTab ?? "shipped",
+      query: event.externalOrderId,
+    });
+    return {
+      id: `coming-back:${event.entityId}`,
+      title: `Pedido #${event.externalOrderId} volta para você`,
+      detail: `${SALE_UNDONE_HEADINGS[event.undo]}. Confira o produto quando chegar.`,
+      href: `/fornecedor/painel/pedidos?${search.toString()}`,
+    };
+  }
+  return {
+    id: `undone:${event.entityId}`,
+    title: `${SALE_UNDONE_HEADINGS[event.undo]}: pedido #${event.externalOrderId}`,
+    detail: "O produto volta para o fornecedor. Você não precisa fazer nada.",
+    href: `/pedidos/${event.entityId}`,
+  };
+}
+
 /**
  * A buyer's claim still open: the reseller is told what to do and until when; the supplier
  * only follows it, from its own orders.
@@ -273,6 +333,17 @@ function setupReminder(event: SetupReminderEvent) {
   };
 }
 
+function listingError(event: Extract<NotificationEvent, { kind: "listing_error" }>) {
+  return {
+    id: `listing:${event.entityId}:${event.at.getTime()}`,
+    title: `Publicação recusada: ${event.listingTitle}`,
+    detail:
+      event.errorReason ??
+      "O marketplace recusou sem dizer o motivo. Abra a publicação para tentar de novo.",
+    href: "/publicacoes?status=error",
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -289,15 +360,7 @@ export function presentNotification(event: NotificationEvent): AppNotification {
         product: event.product,
       };
     case "listing_error":
-      return {
-        ...base,
-        id: `listing:${event.entityId}:${event.at.getTime()}`,
-        title: `Publicação recusada: ${event.listingTitle}`,
-        detail:
-          event.errorReason ??
-          "O marketplace recusou sem dizer o motivo. Abra a publicação para tentar de novo.",
-        href: "/publicacoes?status=error",
-      };
+      return { ...base, ...listingError(event) };
     case "store_problem":
       return { ...base, ...storeProblem(event) };
     case "store_pickup_address":
@@ -325,6 +388,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...invoiceIssued(event) };
     case "order_delivered":
       return { ...base, ...orderDelivered(event) };
+    case "sale_undone":
+      return { ...base, ...saleUndone(event) };
     case "setup_reminder":
       return { ...base, ...setupReminder(event) };
   }

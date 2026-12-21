@@ -2,7 +2,8 @@ export * from "./types.ts";
 export * from "./shipping-address.ts";
 export { openShippingAddress, sealShippingAddress } from "./shipping-address-seal.ts";
 export * from "./errors.ts";
-export { updateShopeeShopProfile } from "./shopee/shopee-connector.ts";
+export { shopeeShopDiscounts, updateShopeeShopProfile } from "./shopee/shopee-connector.ts";
+export type { ShopeeDiscountItem } from "./shopee/discounts.ts";
 export type {
   PickupAndReturnResult,
   ShopAddressRole,
@@ -79,6 +80,7 @@ export type { ShopeeCarrierLabels, ShopeeLabelBatch } from "./shopee/label-batch
 export { SHOPEE_IGNORED_TOPIC } from "./shopee/webhook.ts";
 export { MERCADO_ENVIOS_OFF_MESSAGE } from "./mercado-livre/error-messages.ts";
 export { explainShopeeError, SHOPEE_ITEM_BLOCKED_MESSAGE } from "./shopee/error-messages.ts";
+export { isTemporaryShopeeRefusal } from "./shopee/client.ts";
 export {
   createTikTokShopConnector,
   getTikTokShopShippingLabel,

@@ -362,7 +362,11 @@ describe("Shopee refusals", () => {
       connector.exchangeCode({ code: "c", redirectUri: REDIRECT_URI, externalShopId: SHOP_ID }),
     );
 
-    expect(messageOf(error)).toBe("A Shopee não aceitou. Tente de novo daqui a pouco.");
+    expect(messageOf(error)).toBe(
+      "A Shopee recusou, e tentar de novo sem mudar nada não resolve. Chame o suporte: a equipe vê o motivo exato da Shopee e te diz o que mudar.",
+    );
+    // Connecting the shop has no listing: the reseller's text must not talk about one.
+    expect(messageOf(error)).not.toContain("anúncio");
     expect(isAppError(error) && error.details).toMatchObject({
       causes: expect.arrayContaining(["product.error_param_item_status"]),
     });

@@ -1,6 +1,10 @@
 import type { FulfillmentStatus } from "../schemas/fulfillment.ts";
 import type { PreparationHold } from "./receiving-rules.ts";
-import { isOrderBlocked, SUPPLIER_QUEUE_STATUSES } from "./supplier-panel-orders.ts";
+import {
+  isOrderBlocked,
+  isParcelComingBack,
+  SUPPLIER_QUEUE_STATUSES,
+} from "./supplier-panel-orders.ts";
 
 export { BLOCKED_ORDER_STATUSES } from "./supplier-panel-orders.ts";
 
@@ -112,6 +116,7 @@ export const SUPPLIER_ORDER_PROBLEMS = [
   "overdue",
   "email_failed",
   "order_blocked",
+  "coming_back",
   "receiving_account",
   "invoice_stopped",
   "out_of_stock",
@@ -119,9 +124,10 @@ export const SUPPLIER_ORDER_PROBLEMS = [
 export type SupplierOrderProblem = (typeof SUPPLIER_ORDER_PROBLEMS)[number];
 
 export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string> = {
-  overdue: "Prazo vencido",
+  overdue: "Atrasado",
   email_failed: "E-mail do pedido não chegou",
   order_blocked: "Venda não liberada",
+  coming_back: "Volta para você",
   receiving_account: "Conta de recebimento não ligada",
   invoice_stopped: "Nota fiscal com problema",
   out_of_stock: "Sem estoque",
@@ -129,9 +135,10 @@ export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string>
 
 /** What to do about each problem, said next to it instead of a bare red badge. */
 export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> = {
-  overdue: "Avance a etapa ou registre uma ocorrência.",
+  overdue: "Poste hoje e marque como enviado. Se não der, avise o revendedor pelo pedido.",
   email_failed: "Siga as etapas pelo painel.",
   order_blocked: "Não separe nem despache. Fale com o revendedor.",
+  coming_back: "A venda foi desfeita depois do envio. Confira o produto quando chegar.",
   receiving_account: "Ligue sua conta em Recebimentos para aceitar o pedido.",
   invoice_stopped: "Abra o pedido para ver o que corrigir na nota.",
   out_of_stock: "O revendedor vê o aviso no pedido. Quando o item chegar, avise pelo pedido.",
@@ -144,10 +151,19 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
 export const SUPPLIER_OUT_OF_STOCK_NOTE =
   "Sem estoque: o fornecedor avisou que não tem o item para enviar agora.";
 
+/**
+ * The note of the cancellation SellBridge makes when a parcel is still out of stock after its
+ * deadline (Guilherme, 17/12/2026). It counts as the supplier's cancellation.
+ */
+export const OUT_OF_STOCK_CANCEL_NOTE =
+  "Cancelado pelo SellBridge: o fornecedor ficou sem o produto até o fim do prazo de envio. Acompanhe pelo pedido a devolução do valor pago ao fornecedor.";
+
 export interface ProblemSignals {
   overdue: boolean;
   emailFailed: boolean;
   orderStatus: string;
+  /** The parcel's own status: one that already left comes back instead of being held. */
+  parcelStatus?: string;
   invoiceStopped: boolean;
   preparationHold?: PreparationHold | null;
   /** An item is short in stock, or the supplier marked the parcel "Sem estoque". */
@@ -156,9 +172,12 @@ export interface ProblemSignals {
 
 /** Every problem a queue parcel has, the most serious first. */
 export function supplierOrderProblems(signals: ProblemSignals): SupplierOrderProblem[] {
+  const comingBack = isParcelComingBack(signals.orderStatus, signals.parcelStatus ?? "");
   const blocked = isOrderBlocked(signals.orderStatus);
   const found: Record<SupplierOrderProblem, boolean> = {
-    order_blocked: blocked,
+    // A parcel coming back is not held: it already left.
+    order_blocked: comingBack ? false : blocked,
+    coming_back: comingBack,
     receiving_account: !blocked && signals.preparationHold === "receiving_account",
     overdue: signals.overdue,
     // A sale not released needs no note: "Venda não liberada" already says what to do.
@@ -169,6 +188,7 @@ export function supplierOrderProblems(signals: ProblemSignals): SupplierOrderPro
   return (
     [
       "order_blocked",
+      "coming_back",
       "out_of_stock",
       "receiving_account",
       "overdue",

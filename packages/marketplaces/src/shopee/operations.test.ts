@@ -1156,6 +1156,25 @@ describe("Shopee listing and stock", () => {
     expect([...new Uint8Array(await image.arrayBuffer())]).toEqual(bytes);
   });
 
+  it("blames the photo's site, not the link, when it asks to wait", async () => {
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 429,
+      contentType: "text/html",
+      bytes: new Uint8Array([1]),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    await expect(publishing).rejects.toMatchObject({
+      message: expect.stringContaining("o site onde ela fica não respondeu"),
+      details: { retryable: true },
+    });
+    await expect(publishing).rejects.not.toMatchObject({
+      message: expect.stringContaining("Use um link HTTPS"),
+    });
+  });
+
   it("refuses a damaged webp photo without retrying", async () => {
     const { connector, config } = setup(catalogRoutes);
     config.downloadImage.mockResolvedValue({
@@ -1554,6 +1573,45 @@ describe("Shopee listing and stock", () => {
       connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 0 }),
     ).rejects.toThrow(/não confirmou a atualização de estoque/);
   });
+
+  it("tells the reseller to publish again when Shopee holds the item's stock by variation", async () => {
+    const { connector } = setup({
+      "POST /api/v2/product/update_stock": () =>
+        success({
+          failure_list: [
+            {
+              model_id: 0,
+              failed_reason:
+                "model_id is mandatory if item is under model level, please input the model_id of the models that need to be update",
+            },
+          ],
+          success_list: [],
+        }),
+    });
+
+    const update = connector.updateStockPrice(STORE, { externalId: String(ITEM_ID), stock: 5 });
+
+    await expect(update).rejects.toThrow(
+      "A Shopee não aceita mais a atualização de estoque deste anúncio. Para voltar a atualizar, remova esta publicação e publique o produto de novo.",
+    );
+  });
+
+  it.each([
+    [String(ITEM_ID), "item is not under model level"],
+    [`${ITEM_ID}:123`, "model_id is mandatory if item is under model level"],
+  ])(
+    "keeps the generic stock refusal when republishing is not indicated (%s)",
+    async (externalId, failedReason) => {
+      const { connector } = setup({
+        "POST /api/v2/product/update_stock": () =>
+          success({ failure_list: [{ failed_reason: failedReason }], success_list: [] }),
+      });
+
+      await expect(connector.updateStockPrice(STORE, { externalId, stock: 5 })).rejects.toThrow(
+        "A Shopee não confirmou a atualização de estoque. Confira o anúncio na Central do Vendedor.",
+      );
+    },
+  );
 
   it.each(["shop_no_linked", "common.shop_no_linked"])(
     "asks for reconnection when Shopee answers %s, as the app and the shop are no longer linked",
@@ -2527,7 +2585,7 @@ describe("Shopee listing data checked before add_item", () => {
       });
 
       await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
-        "A Shopee não aceitou",
+        "A Shopee recusou, e tentar de novo",
       );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({

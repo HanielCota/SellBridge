@@ -35,7 +35,6 @@ import { categories, supplierProducts, suppliers } from "../schema/index.ts";
 import { getSupplierFiscalFallback } from "./supplier-brand.ts";
 import {
   getSupplierPanelProduct,
-  neverListedNorSold,
   type SupplierPanelProduct,
   type SupplierPanelProductRow,
 } from "./supplier-panel-catalog.ts";
@@ -124,7 +123,7 @@ async function categorySlugOf(
 
 async function assertUniqueSku(transaction: DatabaseExecutor, input: CatalogSaveDraftInput) {
   const [duplicate] = await transaction
-    .select({ id: supplierProducts.id })
+    .select({ id: supplierProducts.id, removedAt: supplierProducts.removedAt })
     .from(supplierProducts)
     .where(
       and(
@@ -133,9 +132,16 @@ async function assertUniqueSku(transaction: DatabaseExecutor, input: CatalogSave
         ne(supplierProducts.id, input.productId),
       ),
     );
-  if (duplicate !== undefined) {
-    throw conflictError(`Já existe um produto com o SKU "${input.values.sku}" neste fornecedor`);
+  if (duplicate === undefined) {
+    return;
   }
+  // A deleted product keeps its SKU for its orders, but no longer shows in the list.
+  if (duplicate.removedAt !== null) {
+    throw conflictError(
+      `O SKU "${input.values.sku}" é de um produto excluído. Restaure esse produto em "Excluídos", no fim da lista de produtos, ou use outro SKU.`,
+    );
+  }
+  throw conflictError(`Já existe um produto com o SKU "${input.values.sku}" neste fornecedor`);
 }
 
 function assertIcmsFitsRegime(input: CatalogSaveDraftInput, regime: TaxRegime | null): void {
@@ -424,33 +430,4 @@ export async function rejectSupplierPanelProduct(
     throw validationError("Informe pelo menos um motivo da reprovação (recebido: nenhum)");
   }
   return await decideReview(database, { ...input, decision: "reject" }, now);
-}
-
-/** What the supplier reads when a product was already published or sold. */
-export const PRODUCT_IN_USE_MESSAGE =
-  "Este produto já foi publicado por um revendedor ou vendido: desative em vez de excluir.";
-
-/**
- * Deletes one of the supplier's products that no reseller ever published or sold. A product with
- * a listing or an order item is refused (it only goes off sale), so no listing or sale history
- * is left pointing nowhere.
- *
- * @throws {AppError} NOT_FOUND when the product is not this supplier's; CONFLICT when it was
- * already published or sold.
- */
-export async function deleteUnsoldSupplierPanelProduct(
-  database: Database,
-  ref: CatalogProductRef,
-): Promise<void> {
-  await database.transaction(async (transaction) => {
-    await lockSupplier(transaction, ref.supplierId);
-    await lockExistingProduct(transaction, ref);
-    const deleted = await transaction
-      .delete(supplierProducts)
-      .where(and(eq(supplierProducts.id, ref.productId), neverListedNorSold))
-      .returning({ id: supplierProducts.id });
-    if (deleted.length === 0) {
-      throw conflictError(PRODUCT_IN_USE_MESSAGE);
-    }
-  });
 }

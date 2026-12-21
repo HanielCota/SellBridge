@@ -11,6 +11,7 @@ import { and, asc, eq, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orders, orderShipments, shipmentEvents, suppliers } from "../schema/index.ts";
 import { supplierTabFor } from "./marketplace-claims.ts";
+import { parcelMarkedOutOfStock } from "./supplier-auto-accept.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 
 /** What a "new message" notice needs about a parcel, on either side. */
@@ -25,6 +26,8 @@ export interface OrderMessageContext {
   /** The supplier's panel organization: it reads messages there; without one, only by the link. */
   supplierOrganizationId: string | null;
   parcelStatus: FulfillmentStatus;
+  /** The supplier's "Sem estoque" mark is the parcel's latest entry: the notice says so. */
+  outOfStock: boolean;
 }
 
 export async function findOrderMessageContext(
@@ -40,6 +43,7 @@ export async function findOrderMessageContext(
       supplierEmail: suppliers.contactEmail,
       supplierOrganizationId: suppliers.organizationId,
       parcelStatus: orderShipments.status,
+      outOfStock: parcelMarkedOutOfStock,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
@@ -64,6 +68,7 @@ export async function queueOrderMessageNotices(
     content: orderMessageContent({
       orderId: context.orderId,
       externalOrderId: context.externalOrderId,
+      outOfStock: context.outOfStock,
     }),
   });
 }

@@ -1,4 +1,4 @@
-import { expect, test } from "@playwright/test";
+import { expect, type Page, test } from "@playwright/test";
 import { supplierProducts } from "@sellbridge/database/schema";
 import { eq } from "drizzle-orm";
 import { e2eDatabase } from "./database";
@@ -104,4 +104,62 @@ test("o fornecedor exclui um produto que ninguém publicou nem vendeu", async ({
 
   await expect(page.getByText(doomed)).toHaveCount(0);
   await expect.poll(async () => await productActive(productId)).toBeUndefined();
+});
+
+/** Every POST to the server that names `productId`: a delete or a restore of that product. */
+function writesFor(page: Page, productId: string): string[] {
+  const bodies: string[] = [];
+  page.on("request", (request) => {
+    const body = request.postData() ?? "";
+    if (
+      request.method() === "POST" &&
+      request.url().includes("_serverFn") &&
+      body.includes(productId)
+    ) {
+      bodies.push(body);
+    }
+  });
+  return bodies;
+}
+
+/*
+ * Regression: a double click on "Excluir" in the confirmation, or on "Restaurar", sent the action
+ * twice; the first succeeded and the second showed an error right under the success.
+ */
+test("um clique duplo exclui e restaura uma vez só", async ({ page }) => {
+  const email = await accounts.signUp(page, `Fornecedor clique duplo ${stamp}`);
+  const supplierId = await giveTestBrand(database, email, `Marca clique duplo ${stamp}`);
+  const doomed = `Produto clique duplo ${stamp}`;
+  const doomedId = await newApprovedProduct(supplierId, `DBL-${stamp}`, doomed);
+  const kept = `Produto guardado ${stamp}`;
+  const keptId = await newApprovedProduct(supplierId, `KEPT-${stamp}`, kept);
+  await database
+    .update(supplierProducts)
+    .set({ active: false, removedAt: new Date() })
+    .where(eq(supplierProducts.id, keptId));
+  const deletes = writesFor(page, doomedId);
+  const restores = writesFor(page, keptId);
+
+  await gotoHydrated(page, "/fornecedor/painel/produtos");
+  await page
+    .getByRole("row")
+    .filter({ hasText: doomed })
+    .getByRole("button", { name: "Excluir" })
+    .click();
+  const dialog = page.getByRole("dialog", { name: "Excluir este produto?" });
+  await expect(dialog).toContainText("Não dá para desfazer");
+  await dialog.getByRole("button", { name: "Excluir" }).dblclick();
+  await expect(page.getByText("Produto apagado")).toBeVisible();
+  const removed = page.getByRole("region", { name: /Excluídos/ });
+  await removed
+    .getByRole("listitem")
+    .filter({ hasText: kept })
+    .getByRole("button", { name: "Restaurar" })
+    .dblclick();
+  await expect(page.getByText("Produto de volta à lista")).toBeVisible();
+
+  expect(deletes).toHaveLength(1);
+  expect(restores).toHaveLength(1);
+  await expect(page.getByText("Produto não encontrado neste fornecedor")).toHaveCount(0);
+  await expect(page.getByText("não está entre os excluídos")).toHaveCount(0);
 });

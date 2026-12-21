@@ -1,5 +1,8 @@
 import { withTraceIdField } from "@sellbridge/shared/log-trace";
 import {
+  AUTO_FORWARD_AFTER_LINK_DELAY_IN_MS,
+  AUTO_FORWARD_JOB_OPTIONS,
+  autoForwardAfterLinkJobId,
   DELETED_STORE_PAUSE_JOB_OPTIONS,
   LISTING_REMOVAL_JOB_OPTIONS,
   type ListingRemovalJob,
@@ -114,6 +117,20 @@ export async function enqueueWebhookEvent(webhookEventId: string): Promise<void>
 /** A reconnected store's sales, read by the webhook worker (see `storeOrderCatchUpJobSchema`). */
 export async function enqueueStoreOrderCatchUp(job: StoreOrderCatchUpJob): Promise<void> {
   await enqueueStoreOrderCatchUpJob(getWebhookQueue(), job);
+}
+
+let autoForwardQueue: Queue | null = null;
+
+/** Asks the worker to try forwarding a paid order on its own again, a few minutes from now; it checks the order first. */
+export async function enqueueAutoForward(orderId: string): Promise<void> {
+  autoForwardQueue ??= new Queue(QUEUE_NAMES.orderAutoForward, {
+    connection: { url: environment.REDIS_URL },
+  });
+  await autoForwardQueue.add("forward-paid-order", withTraceIdField({ orderId }), {
+    ...AUTO_FORWARD_JOB_OPTIONS,
+    delay: AUTO_FORWARD_AFTER_LINK_DELAY_IN_MS,
+    jobId: autoForwardAfterLinkJobId(orderId, new Date()),
+  });
 }
 
 let stockPriceSyncQueue: Queue | null = null;

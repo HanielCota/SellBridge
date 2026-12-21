@@ -1,6 +1,8 @@
 import { describe, expect, test } from "vitest";
 import {
   InvalidPaymentFeeError,
+  outOfStockCancelAt,
+  outOfStockCancelDue,
   PAYMENT_FEE_BASIS_POINTS,
   platformFeeCents,
   type ReforwardPaymentInput,
@@ -229,6 +231,14 @@ function timing(overrides: Partial<ShipmentTiming> = {}): ShipmentTiming {
 }
 
 describe("supplierPaymentRefundDueAt", () => {
+  test("still counts a posting time from the end of its day", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
+
+    const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
+
+    expect(due.toISOString()).toBe("2026-11-15T03:00:00.000Z");
+  });
+
   test("gives a day after the end of Mercado Livre's posting date", () => {
     // Mercado Livre dates the deadline at midnight in Brazil: the whole 13th is still on time.
     const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
@@ -258,6 +268,62 @@ describe("supplierPaymentRefundDueAt", () => {
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
 
     expect(due.toISOString()).toBe("2026-11-12T12:00:00.000Z");
+  });
+});
+
+describe("outOfStockCancelDue", () => {
+  const paidAt = new Date("2026-11-10T12:00:00.000Z");
+
+  test("cancels as soon as the posting deadline is missed, without an extra day", () => {
+    const due = outOfStockCancelDue({
+      timing: timing(),
+      paidAt,
+      now: new Date("2026-11-12T12:00:00.000Z"),
+    });
+
+    expect(due).toBe(true);
+  });
+
+  test("waits until the posting deadline", () => {
+    const due = outOfStockCancelDue({
+      timing: timing(),
+      paidAt,
+      now: new Date("2026-11-12T11:59:59.000Z"),
+    });
+
+    expect(due).toBe(false);
+  });
+
+  test("keeps the whole day of Mercado Livre's posting date", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
+
+    const cancelAt = outOfStockCancelAt(parcel, paidAt);
+
+    expect(cancelAt.toISOString()).toBe("2026-11-14T03:00:00.000Z");
+  });
+
+  test("counts a timed posting deadline from the end of its day, as the sweep does", () => {
+    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
+
+    const cancelAt = outOfStockCancelAt(parcel, paidAt);
+
+    expect(cancelAt.toISOString()).toBe("2026-11-14T03:00:00.000Z");
+  });
+
+  test("never cancels earlier than 48 hours after the payment", () => {
+    const cancelAt = outOfStockCancelAt(timing(), new Date("2026-11-11T12:00:00.000Z"));
+
+    expect(cancelAt.toISOString()).toBe("2026-11-13T12:00:00.000Z");
+  });
+
+  test("never cancels a parcel that already shipped", () => {
+    const due = outOfStockCancelDue({
+      timing: timing({ status: "shipped" }),
+      paidAt,
+      now: new Date("2026-12-13T12:00:00.000Z"),
+    });
+
+    expect(due).toBe(false);
   });
 });
 

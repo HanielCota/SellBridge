@@ -18,7 +18,7 @@ export type SupplierLabelState = (typeof SUPPLIER_LABEL_STATES)[number];
 export const SUPPLIER_LABEL_STATE_LABELS: Record<SupplierLabelState, string> = {
   waiting: "Etiqueta ainda não liberada",
   pending: "Etiqueta pendente",
-  late: "Etiqueta em atraso",
+  late: "Etiqueta não impressa",
   printed: "Etiqueta impressa",
 };
 

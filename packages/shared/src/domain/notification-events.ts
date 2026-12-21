@@ -254,9 +254,31 @@ export interface ShipmentLateNotice {
   externalOrderId: string;
   supplierName: string;
   delay: ShipmentDelay;
+  /** The supplier hears its own missed time and is sent to its orders; the reseller, to the order. */
+  recipient: "reseller" | "supplier";
+}
+
+function supplierLateContent(late: ShipmentLateNotice): NotificationContent {
+  const label = SHIPMENT_DELAY_LABELS[late.delay];
+  const step = late.delay === "accept_overdue" ? "aceitar" : "postar";
+  return {
+    subject: `${label}: pedido ${late.externalOrderId}`,
+    preview: `Passou do prazo para ${step}.`,
+    heading: label,
+    paragraphs: [
+      `O pedido ${late.externalOrderId} passou do prazo para ${step}.`,
+      "Resolva hoje ou avise o revendedor pelo pedido, para a venda não perder a avaliação.",
+    ],
+    actionLabel: "Ver pedidos atrasados",
+    actionPath: `/fornecedor/painel/pedidos?tab=problem&query=${encodeURIComponent(late.externalOrderId)}`,
+    footnote: FOOTNOTE,
+  };
 }
 
 export function shipmentLateContent(late: ShipmentLateNotice): NotificationContent {
+  if (late.recipient === "supplier") {
+    return supplierLateContent(late);
+  }
   const label = SHIPMENT_DELAY_LABELS[late.delay];
   return {
     subject: `${label}: pedido ${late.externalOrderId}`,
@@ -319,6 +341,63 @@ export function shipmentProblemContent(notice: ShipmentProblemNotice): Notificat
   };
 }
 
+export interface SaleUndoneNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** How the sale was undone after the parcel left the supplier. */
+  undo: "returned" | "cancelled";
+  recipient: "reseller" | "supplier";
+  /** The supplier's orders tab that holds the parcel ("shipped", "closed"). */
+  supplierTab?: string;
+}
+
+export const SALE_UNDONE_HEADINGS: Record<SaleUndoneNotice["undo"], string> = {
+  returned: "Venda devolvida",
+  cancelled: "Venda cancelada depois do envio",
+};
+
+/** What happened to the sale, in one sentence both sides read. */
+export function saleUndoneFact(undo: SaleUndoneNotice["undo"], externalOrderId: string): string {
+  return undo === "returned"
+    ? `O comprador devolveu o pedido ${externalOrderId}.`
+    : `O pedido ${externalOrderId} foi cancelado depois que o pacote saiu do fornecedor.`;
+}
+
+export const SALE_UNDONE_NEXT_STEPS: Record<SaleUndoneNotice["recipient"], string> = {
+  reseller:
+    "O comprador recebe o dinheiro de volta e a venda não conta mais. O produto volta para o fornecedor: você não precisa fazer nada.",
+  supplier:
+    "O produto volta para você pela transportadora. Quando chegar, confira se está tudo certo. Você não recebe por este pedido.",
+};
+
+function supplierOrderPath(notice: SaleUndoneNotice): string {
+  const search = new URLSearchParams({
+    tab: notice.supplierTab ?? "shipped",
+    query: notice.externalOrderId,
+  });
+  return `/fornecedor/painel/pedidos?${search.toString()}`;
+}
+
+/** The sale was returned or cancelled after its parcel left: the reseller and the supplier hear it. */
+export function saleUndoneContent(notice: SaleUndoneNotice): NotificationContent {
+  const forSupplier = notice.recipient === "supplier";
+  const heading = forSupplier ? "O produto volta para você" : SALE_UNDONE_HEADINGS[notice.undo];
+  return {
+    subject: `${heading}: pedido ${notice.externalOrderId}`,
+    preview: forSupplier
+      ? "Confira o produto quando ele chegar."
+      : "O produto volta para o fornecedor.",
+    heading,
+    paragraphs: [
+      saleUndoneFact(notice.undo, notice.externalOrderId),
+      SALE_UNDONE_NEXT_STEPS[notice.recipient],
+    ],
+    actionLabel: forSupplier ? "Ver no painel" : "Ver pedido",
+    actionPath: forSupplier ? supplierOrderPath(notice) : `/pedidos/${notice.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface SaleCancelledNotice {
   externalOrderId: string;
   /** Where the sale was cancelled ("no Mercado Livre", "na Shopee"), or null when unnamed. */
@@ -338,6 +417,49 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
     ],
     actionLabel: "Ver no painel",
     actionPath: "/fornecedor/painel/pedidos?tab=closed",
+    footnote: FOOTNOTE,
+  };
+}
+
+export interface OutOfStockCancelledNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** Where the sale is ("no Mercado Livre", "na Shopee"), or null when unnamed. */
+  channelPlace: string | null;
+  recipient: "reseller" | "supplier";
+}
+
+/**
+ * The parcel stayed out of stock past its deadline, so SellBridge cancelled it: the reseller gets
+ * a refund through the payment flow and still needs to cancel the marketplace sale. The supplier must not ship.
+ */
+export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): NotificationContent {
+  const order = notice.externalOrderId;
+  if (notice.recipient === "supplier") {
+    return {
+      subject: `Envio cancelado por falta de estoque: pedido ${order}`,
+      preview: "Não envie o produto. O pedido passou para Encerrados.",
+      heading: "Envio cancelado por falta de estoque",
+      paragraphs: [
+        `O pedido ${order} continuou sem estoque até o fim do prazo de envio, então cancelamos o envio.`,
+        "Não envie o produto. Este cancelamento conta como seu no Desempenho.",
+      ],
+      actionLabel: "Ver no painel",
+      actionPath: "/fornecedor/painel/pedidos?tab=closed",
+      footnote: FOOTNOTE,
+    };
+  }
+  const where = notice.channelPlace === null ? "" : ` ${notice.channelPlace}`;
+  return {
+    subject: `Envio cancelado por falta de estoque: pedido ${order}`,
+    preview: `Falta só cancelar a venda${where}.`,
+    heading: "Envio cancelado por falta de estoque",
+    paragraphs: [
+      `O fornecedor ficou sem o produto do pedido ${order} até o fim do prazo de envio. Cancelamos o envio. Você pode acompanhar pelo pedido a devolução do valor que pagou ao fornecedor.`,
+      `Agora só falta cancelar a venda${where}: abra a venda lá e escolha cancelar. O comprador recebe o dinheiro de volta por lá.`,
+    ],
+    actionLabel: "Ver pedido",
+    actionPath: `/pedidos/${notice.orderId}`,
     footnote: FOOTNOTE,
   };
 }
@@ -492,10 +614,29 @@ export function newTicketContent(ticket: NewTicketNotice): NotificationContent {
 export interface OrderMessageNotice {
   orderId: string;
   externalOrderId: string;
+  /** The supplier's latest word is its "Sem estoque" mark: the notice names it. */
+  outOfStock: boolean;
 }
 
-/** The supplier wrote about an order. The text stays in the app, like support replies. */
+/**
+ * The supplier wrote about an order. The text stays in the app, like support replies; only the
+ * "Sem estoque" mark is named, so the reseller knows from the bell that the order is stuck.
+ */
 export function orderMessageContent(notice: OrderMessageNotice): NotificationContent {
+  if (notice.outOfStock) {
+    return {
+      subject: `Sem estoque no pedido #${notice.externalOrderId}`,
+      preview: "O fornecedor avisou que não tem o item agora.",
+      heading: "O fornecedor está sem o item",
+      paragraphs: [
+        `O fornecedor avisou que não tem o item do pedido #${notice.externalOrderId} para enviar agora.`,
+        "Abra o pedido para ver o que acontece e até quando o item pode chegar.",
+      ],
+      actionLabel: "Abrir o pedido",
+      actionPath: `/pedidos/${notice.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
   return {
     subject: `Nova mensagem no pedido #${notice.externalOrderId}`,
     preview: "O fornecedor escreveu nas mensagens do pedido.",

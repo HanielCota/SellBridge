@@ -11,9 +11,7 @@ export * from "./store-catalog.ts";
 export * from "./product-heat.ts";
 export { findSingleProductSkus } from "./supplier-grid-import.ts";
 export {
-  deleteUnsoldProductModel,
   findSkusTakenOutsideModel,
-  MODEL_IN_USE_MESSAGE,
   publishProductModel,
   saveProductModelDraft,
 } from "./product-model-drafts.ts";
@@ -81,6 +79,7 @@ export * from "./api-keys.ts";
 export * from "./admin-mcp-keys.ts";
 export * from "./developer-api-keys.ts";
 export * from "./developer-store-setups.ts";
+export * from "./store-setup-discounts.ts";
 export * from "./developer-api-reads.ts";
 export * from "./developer-entry-links.ts";
 export * from "./api-idempotency.ts";
@@ -123,6 +122,7 @@ export * from "./admin-audit.ts";
 export * from "./supplier-panel-catalog.ts";
 export * from "./supplier-panel-catalog-writes.ts";
 export * from "./supplier-product-removal.ts";
+export * from "./supplier-product-removal-target.ts";
 export * from "./supplier-product-review-queue.ts";
 export * from "./supplier-panel-orders.ts";
 export * from "./supplier-panel-orders-detail.ts";
@@ -192,6 +192,7 @@ export * from "./manual-sale-history.ts";
 export * from "./listing-ai.ts";
 export * from "./listing-ai-drafts.ts";
 export * from "./marketplace-health.ts";
+export * from "./out-of-stock-cancellation.ts";
 export * from "./supplier-auto-accept.ts";
 export * from "./partner-webhooks.ts";
 export * from "./partner-shopee-connections.ts";
