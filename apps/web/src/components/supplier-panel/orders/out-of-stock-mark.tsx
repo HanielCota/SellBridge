@@ -191,6 +191,7 @@ function OutOfStockConfirm({
   const choices = useConfirmChoices(items);
   const several = items.length > 1;
   const nothingChosen = choices.chosen.size === 0;
+  const asksCount = items.some((item) => !item.followsErp);
   return (
     <section aria-labelledby={headingId} className="space-y-3 rounded-2xl border p-4">
       <h3 id={headingId} className="text-body font-semibold">
@@ -202,7 +203,8 @@ function OutOfStockConfirm({
         ))}
       </ul>
       <p className="text-footnote text-muted-foreground">
-        Com 0, as vendas param em todas as lojas. O revendedor vê o aviso no pedido.
+        {asksCount ? "Com 0, as vendas param em todas as lojas. " : null}O revendedor vê o aviso no
+        pedido.
       </p>
       {nothingChosen ? (
         <p className="text-footnote text-destructive" aria-live="polite">
