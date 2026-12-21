@@ -6,7 +6,7 @@ import { scrubText } from "@sellbridge/shared/problem-capture";
 import { resolveReportPeriod } from "@sellbridge/shared/report-period";
 import { database } from "@/lib/server/database";
 import { PLATFORM_MARKETPLACES } from "@/features/admin/connections";
-import { platformCard } from "@/features/admin/connections.functions";
+import { platformCard } from "@/features/admin/connections.server";
 import { loadFeeCheckSummary } from "@/features/admin-platform-fee/fee-check.server";
 import { loadPlatformRevenue } from "@/features/admin-platform-fee/revenue.server";
 import { computeAdminReport } from "@/features/admin-report/admin-report.server";
