@@ -142,6 +142,22 @@ export const deliveryAddressSchema = z.object({
 });
 export type DeliveryAddress = z.infer<typeof deliveryAddressSchema>;
 /**
+ * Shopee may send a sale without a district (a pickup-point order, for one), and the supplier
+ * ships it with Shopee's own label: such a forward goes without a district rather than a guessed
+ * one. Every other marketplace still asks for it.
+ */
+const shopeeDeliveryAddressSchema = deliveryAddressSchema.extend({
+  neighborhood: freeText()
+    .trim()
+    .max(100, upTo("O bairro", 100))
+    .superRefine(refuseContactDetails)
+    .default(""),
+});
+/** The address rule of a forward: a Shopee order may go without a district. */
+export function deliveryAddressSchemaFor(marketplace: string | null) {
+  return marketplace === "shopee" ? shopeeDeliveryAddressSchema : deliveryAddressSchema;
+}
+/**
  * The marketplace label's file: a PDF for a regular printer, or ZPL for a thermal (Zebra) one,
  * as Mercado Livre's `shipment_labels` serves it (`response_type` pdf or zpl2).
  */
@@ -157,6 +173,15 @@ export const forwardOrderSchema = z.object({
     .superRefine(refuseContactDetails)
     .default(""),
 });
+/** The forward of an order of `marketplace`: a Shopee one may go without a district. */
+export function forwardOrderSchemaFor(marketplace: string | null) {
+  return forwardOrderSchema.extend({ address: deliveryAddressSchemaFor(marketplace) });
+}
+/**
+ * What the forward request accepts before the order is read; the repository then checks the
+ * district against the order's marketplace.
+ */
+export const forwardRequestSchema = forwardOrderSchemaFor("shopee");
 export const shipmentUpdateSchema = z
   .object({
     shipmentId: z.uuid(),

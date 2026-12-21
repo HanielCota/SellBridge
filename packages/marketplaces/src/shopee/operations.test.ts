@@ -1156,6 +1156,25 @@ describe("Shopee listing and stock", () => {
     expect([...new Uint8Array(await image.arrayBuffer())]).toEqual(bytes);
   });
 
+  it("blames the photo's site, not the link, when it asks to wait", async () => {
+    const { connector, config } = setup(catalogRoutes);
+    config.downloadImage.mockResolvedValue({
+      status: 429,
+      contentType: "text/html",
+      bytes: new Uint8Array([1]),
+    });
+
+    const publishing = connector.publishProduct(STORE, PRODUCT, publishHooks());
+
+    await expect(publishing).rejects.toMatchObject({
+      message: expect.stringContaining("o site onde ela fica não respondeu"),
+      details: { retryable: true },
+    });
+    await expect(publishing).rejects.not.toMatchObject({
+      message: expect.stringContaining("Use um link HTTPS"),
+    });
+  });
+
   it("refuses a damaged webp photo without retrying", async () => {
     const { connector, config } = setup(catalogRoutes);
     config.downloadImage.mockResolvedValue({
@@ -2566,7 +2585,7 @@ describe("Shopee listing data checked before add_item", () => {
       });
 
       await expect(publishModels(connector, models, groupHooks())).rejects.toThrow(
-        "A Shopee não aceitou",
+        "A Shopee recusou, e tentar de novo",
       );
 
       expect(calls.find(({ path }) => path.endsWith("/add_item"))?.json).toMatchObject({
