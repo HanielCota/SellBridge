@@ -2,11 +2,13 @@ import { shipmentUpdateSchema } from "@sellbridge/shared/schemas";
 import {
   batchAcceptSchema,
   batchLabelsSchema,
+  markOutOfStockSchema,
   supplierIdSchema,
   supplierShipmentCountsSchema,
   supplierShipmentDetailSchema,
   supplierScanSchema,
   supplierShipmentsSearchSchema,
+  undoOutOfStockSchema,
 } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
@@ -24,6 +26,7 @@ import {
   retrySupplierInvoice,
   writeSupplierShipmentUpdate,
 } from "./orders.server";
+import { markParcelOutOfStock, undoParcelOutOfStock } from "./out-of-stock.server";
 import { loadSupplierParcelTracking } from "./parcel-tracking.server";
 
 export const listSupplierShipmentsFn = createServerFn({ method: "GET" })
@@ -50,6 +53,16 @@ export const updateSupplierPanelShipmentFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware, blockedContactLogging("supplier_panel")])
   .validator(z.object({ supplierId: supplierIdSchema, update: shipmentUpdateSchema }))
   .handler(async ({ data }) => await writeSupplierShipmentUpdate(data));
+
+export const markSupplierParcelOutOfStockFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware])
+  .validator(markOutOfStockSchema)
+  .handler(async ({ data }) => await markParcelOutOfStock(data));
+
+export const undoSupplierParcelOutOfStockFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware])
+  .validator(undoOutOfStockSchema)
+  .handler(async ({ data }) => await undoParcelOutOfStock(data));
 
 export const retrySupplierInvoiceFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware])

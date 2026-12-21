@@ -320,6 +320,11 @@ function StockMark({
         shipmentId={shipmentId}
         status={shipment.status}
         marked={isMarkedOutOfStock(shipment.events)}
+        items={shipment.items.map((item) => ({
+          ...item,
+          imageUrl: shipment.itemProducts[item.orderItemId]?.imageUrl ?? null,
+          followsErp: shipment.itemProducts[item.orderItemId]?.followsErp ?? false,
+        }))}
       />
     );
   }
@@ -358,9 +363,6 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
       />
       <StopAlert saleStop={saleStop} hold={hold} shipment={query.data} />
       {query.data.splitOrder ? <SplitLabelNotice /> : null}
-      {saleStop === null ? (
-        <StockMark supplierId={supplierId} shipmentId={shipmentId} shipment={query.data} />
-      ) : null}
       {tracked ? <SupplierParcelTracking supplierId={supplierId} shipmentId={shipmentId} /> : null}
       <ShipmentPanel
         shipment={{ ...query.data, ...fromChannel }}
@@ -380,6 +382,9 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
           />
         )}
       </ShipmentPanel>
+      {saleStop === null ? (
+        <StockMark supplierId={supplierId} shipmentId={shipmentId} shipment={query.data} />
+      ) : null}
     </div>
   );
 }

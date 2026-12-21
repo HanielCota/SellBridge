@@ -1,9 +1,6 @@
 import { Icon } from "@/components/icons/icon";
 import { LayersIcon } from "@/components/icons/solar";
-import type {
-  SellableCatalogProduct,
-  StoreCatalogProduct,
-} from "@sellbridge/database/repositories";
+import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
 import {
   DEFAULT_SELLABLE_PRODUCT_SORT,
   SELLABLE_PRODUCT_SORT_LABELS,
@@ -11,12 +8,11 @@ import {
   sellableCatalogSearchSchema,
   type SellableCatalogSearch,
 } from "@sellbridge/shared/schemas";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { createFileRoute, Link, Navigate, useNavigate } from "@tanstack/react-router";
 import { useState } from "react";
-import { toast } from "sonner";
 import { BulkPublishDialog } from "@/components/catalog/bulk-publish-dialog";
-import { cardMembersQueryOptions } from "@/features/catalog/card-members.queries";
+import { useCardPublishDialog } from "@/features/catalog/use-card-publish-dialog";
 import {
   CatalogStorePicker,
   catalogDescription,
@@ -285,35 +281,10 @@ function NoProducts() {
   );
 }
 
-/** The publish dialog's products, loaded (a model card's colours and sizes) before it opens. */
-function usePublishDialog() {
-  const queryClient = useQueryClient();
-  const [isPublishing, setIsPublishing] = useState(false);
-  const [dialogProducts, setDialogProducts] = useState<SellableCatalogProduct[]>([]);
-  const [openingId, setOpeningId] = useState<string | null>(null);
-  /** `onOpened` closes whatever opened it (the product sheet) once the window is ready. */
-  async function startPublishing(product: StoreCatalogProduct, onOpened?: () => void) {
-    if (openingId !== null) {
-      return;
-    }
-    setOpeningId(product.id);
-    try {
-      setDialogProducts(await queryClient.fetchQuery(cardMembersQueryOptions(product)));
-      onOpened?.();
-      setIsPublishing(true);
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setOpeningId(null);
-    }
-  }
-  return { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing };
-}
-
 function CatalogResults({ data, loadingNext }: { data: CatalogData; loadingNext: boolean }) {
   const search = Route.useSearch();
   const { isPublishing, setIsPublishing, dialogProducts, openingId, startPublishing } =
-    usePublishDialog();
+    useCardPublishDialog();
   const [sheetProduct, setSheetProduct] = useState<StoreCatalogProduct | null>(null);
   const { items, total, totalPages } = data.products;
   // A page past the end (old link, products gone) jumps to the last page that has products.
