@@ -131,3 +131,46 @@ describe("DraftAutosaver", () => {
     expect(states.at(-1)?.kind).toBe("saved");
   });
 });
+
+describe("DraftAutosaver with a raised cost", () => {
+  const COST_RISE = { costCents: 20_000, previousCostCents: 9_500, listings: 3, resellers: 2 };
+
+  it("stops saving and asks, then sends the cost the supplier confirmed", async () => {
+    const { autosaver, saveDraft, states } = setup({ updatedAt: OPENED_AT, stock: 4 });
+    saveDraft.mockResolvedValueOnce({ saved: false, costRise: COST_RISE });
+    saveDraft.mockResolvedValueOnce({ saved: true, product: { updatedAt: SAVED_AT, stock: 4 } });
+    autosaver.update(typed({ cost: "200,00", stock: "4" }));
+
+    await autosaver.flush();
+    autosaver.update(typed({ cost: "200,00", stock: "4", title: "Bolsa" }));
+    await autosaver.flush();
+
+    expect(states.at(-1)).toEqual({ kind: "confirm-cost", costRise: COST_RISE });
+    expect(saveDraft).toHaveBeenCalledTimes(1);
+
+    await autosaver.confirmCost(20_000);
+
+    expect(saveDraft).toHaveBeenCalledTimes(2);
+    expect(saveDraft.mock.calls[1]?.[0]).toMatchObject({
+      confirmedCostCents: 20_000,
+      values: { costCents: 20_000, title: "Bolsa" },
+    });
+    expect(states.at(-1)).toEqual({ kind: "saved", at: SAVED_AT });
+  });
+
+  it("closes the question and saves again as usual once the supplier kept the old cost", async () => {
+    const { autosaver, saveDraft, states } = setup({ updatedAt: OPENED_AT, stock: 4 });
+    saveDraft.mockResolvedValueOnce({ saved: false, costRise: COST_RISE });
+    saveDraft.mockResolvedValueOnce({ saved: true, product: { updatedAt: SAVED_AT, stock: 4 } });
+    autosaver.update(typed({ cost: "200,00", stock: "4" }));
+    await autosaver.flush();
+
+    autosaver.keepCost();
+    expect(states.at(-1)).toEqual({ kind: "idle" });
+    autosaver.update(typed({ cost: "95,00", stock: "4" }));
+    await autosaver.flush();
+
+    expect(saveDraft.mock.calls[1]?.[0]).toMatchObject({ values: { costCents: 9_500 } });
+    expect(saveDraft.mock.calls[1]?.[0]).not.toHaveProperty("confirmedCostCents");
+  });
+});

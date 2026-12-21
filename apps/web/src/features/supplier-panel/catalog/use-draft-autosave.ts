@@ -4,7 +4,7 @@ import { supplierPanelSaveDraft } from "./catalog.functions";
 import { AUTOSAVE_DELAY_MILLISECONDS, DraftAutosaver, type AutosaveState } from "./draft-autosaver";
 import type { PanelFormValues } from "./draft-form";
 
-export type { AutosaveState } from "./draft-autosaver";
+export type { AutosaveState, CostRiseNotice } from "./draft-autosaver";
 
 type SaveResult = Awaited<ReturnType<typeof supplierPanelSaveDraft>>;
 export type SavedProduct = Extract<SaveResult, { saved: true }>["product"];
@@ -50,6 +50,8 @@ export function useDraftAutosave({
   return {
     state,
     retry: () => void autosaver.flush(),
+    confirmCost: (costCents: number) => void autosaver.confirmCost(costCents),
+    keepCost: () => autosaver.keepCost(),
     hasUnsavedChanges: (current = values) => autosaver.hasUnsavedChanges(current),
   };
 }

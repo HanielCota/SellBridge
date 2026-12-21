@@ -12,6 +12,8 @@ export type AutosaveState =
   | { kind: "saving" }
   | { kind: "saved"; at: Date }
   | { kind: "conflict"; message: string }
+  /** A raised cost waits: the supplier reads how many listings it puts at a loss and decides. */
+  | { kind: "confirm-cost"; costRise: CostRiseNotice }
   | { kind: "error"; message: string };
 
 export interface StoredVersion {
@@ -19,8 +21,18 @@ export interface StoredVersion {
   stock: number;
 }
 
+/** A cost raise the server held back, with the resellers' live listings it puts at a loss. */
+export interface CostRiseNotice {
+  costCents: number;
+  previousCostCents: number;
+  listings: number;
+  resellers: number;
+}
+
 export type SaveDraftResult<TProduct extends StoredVersion> =
-  { saved: true; product: TProduct } | { saved: false; conflict: string };
+  | { saved: true; product: TProduct }
+  | { saved: false; conflict: string }
+  | { saved: false; costRise: CostRiseNotice };
 
 interface AutosaverOptions<TProduct extends StoredVersion> {
   base: Pick<CatalogSaveDraftInput, "supplierId" | "productId">;
@@ -46,6 +58,8 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
   #expectedStock: number | undefined;
   #inFlight = false;
   #stopped = false;
+  #awaitingCostAnswer = false;
+  #confirmedCostCents: number | undefined;
 
   constructor(options: AutosaverOptions<TProduct>) {
     this.#options = options;
@@ -69,6 +83,19 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
     this.#options.saveDraft = saveDraft;
   }
 
+  /** The supplier confirmed the raised cost: it is saved with whatever else changed. */
+  async confirmCost(costCents: number): Promise<void> {
+    this.#confirmedCostCents = costCents;
+    this.#awaitingCostAnswer = false;
+    await this.flush();
+  }
+
+  /** The supplier kept the old cost; the form puts it back and the next change saves as usual. */
+  keepCost(): void {
+    this.#awaitingCostAnswer = false;
+    this.#options.onState({ kind: "idle" });
+  }
+
   /** Compare exact typed values, rather than reformatted money or server-side stock counts. */
   hasUnsavedChanges(values: PanelFormValues = this.#latest): boolean {
     return this.#inFlight || JSON.stringify(values) !== this.#lastSent;
@@ -77,7 +104,12 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
   async flush(): Promise<void> {
     const values = this.#latest;
     const serialized = JSON.stringify(values);
-    if (this.#inFlight || this.#stopped || serialized === this.#lastSent) {
+    if (
+      this.#inFlight ||
+      this.#stopped ||
+      this.#awaitingCostAnswer ||
+      serialized === this.#lastSent
+    ) {
       return;
     }
     if (values.sku.trim() === "") {
@@ -111,9 +143,17 @@ export class DraftAutosaver<TProduct extends StoredVersion> {
         values: parsed.values,
         expectedUpdatedAt: this.#version,
         expectedStock: this.#expectedStock,
+        ...(this.#confirmedCostCents === undefined
+          ? {}
+          : { confirmedCostCents: this.#confirmedCostCents }),
       });
     } finally {
       this.#inFlight = false;
+    }
+    if (!result.saved && "costRise" in result) {
+      this.#awaitingCostAnswer = true;
+      options.onState({ kind: "confirm-cost", costRise: result.costRise });
+      return;
     }
     if (!result.saved) {
       this.#stopped = true;

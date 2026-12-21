@@ -34,6 +34,9 @@ function whereLabel(stores: readonly ListingStoreStatus[]): string {
   return `em ${stores.length} lojas`;
 }
 
+/** The card status of a listing paused because its price no longer covers the cost and fees. */
+const LOSING_MONEY_LABEL = "Dando prejuízo";
+
 /** Why the stores are paused; a price that no longer pays comes first, since it needs action. */
 function pauseReasonLabel(paused: readonly ListingStoreStatus[]): string | null {
   const store =
@@ -123,6 +126,14 @@ function publicationHealth(row: ListingOverviewRow): ListingHealth {
     return { tone: "busy", label: `Publicando ${whereLabel(inProgress)}`, reason: null };
   }
   const paused = storesWith(row.stores, ["paused"]);
+  // A price that no longer pays needs the reseller, so it reads as a stop, not a calm pause.
+  if (paused.some(({ pauseReason }) => pauseReason === "price_below_floor")) {
+    return {
+      tone: "attention",
+      label: LOSING_MONEY_LABEL,
+      reason: LISTING_PAUSE_REASON_LABELS.price_below_floor,
+    };
+  }
   if (paused.length > 0) {
     return {
       tone: "paused",

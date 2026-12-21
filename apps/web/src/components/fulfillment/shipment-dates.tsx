@@ -1,5 +1,6 @@
 import { SmartDate } from "@/components/data/smart-date";
-import { formatDeadline } from "@/lib/relative-time";
+import { useNow } from "@/hooks/use-now";
+import { formatDeadline, formatPostingDeadline } from "@/lib/relative-time";
 
 /** The dates a parcel shows under its supplier: delivery estimate, accept and dispatch times. */
 export interface ShipmentDatesView {
@@ -19,10 +20,19 @@ function DeadlineTime({ date }: { date: Date }) {
   );
 }
 
-/** The marketplace's dispatch date holds for its whole day; the supplier's own time, to the hour. */
+/**
+ * The marketplace's posting deadline as every screen reads it ("hoje às 11:10", or "hoje" for a
+ * whole day), never "há 3 horas"; the supplier's own time, to the minute.
+ */
 function DispatchBy({ shipment }: { shipment: ShipmentDatesView }) {
+  const now = useNow();
   if (shipment.dispatchDeadlineAt) {
-    return <SmartDate date={shipment.dispatchDeadlineAt} />;
+    const date = shipment.dispatchDeadlineAt;
+    return (
+      <time dateTime={date.toISOString()} suppressHydrationWarning>
+        {formatPostingDeadline(date, now)}
+      </time>
+    );
   }
   return shipment.dispatchBy ? <DeadlineTime date={shipment.dispatchBy} /> : null;
 }

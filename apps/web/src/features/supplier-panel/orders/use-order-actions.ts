@@ -11,9 +11,11 @@ import { toast } from "sonner";
 import { errorMessage } from "@/lib/errors";
 import {
   acceptSupplierShipmentsFn,
+  markSupplierParcelOutOfStockFn,
   printSupplierLabelsFn,
   retrySupplierInvoiceFn,
   dispatchSupplierShipmentFromMarketplaceFn,
+  undoSupplierParcelOutOfStockFn,
   updateSupplierPanelShipmentFn,
 } from "./orders.functions";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
@@ -59,6 +61,40 @@ export function useMarketplaceDispatch(supplierId: string, shipmentId: string) {
   return async (note: string) => {
     await dispatchSupplierShipmentFromMarketplaceFn({ data: { supplierId, shipmentId, note } });
     await refresh();
+  };
+}
+
+/** The products the "Sem estoque" mark changed, as the undo sends them back. */
+export type StockMarkChanges = Awaited<ReturnType<typeof markSupplierParcelOutOfStockFn>>;
+
+/** The supplier's "Sem estoque" and its undo: the parcel's mark and the products' counts. */
+export function useOutOfStockMark(supplierId: string) {
+  const refresh = useRefreshOrders(supplierId);
+  return {
+    mark: async (input: {
+      shipmentId: string;
+      status: FulfillmentStatus;
+      items: { orderItemId: string; unitsLeft: number }[];
+    }) => {
+      const changes = await markSupplierParcelOutOfStockFn({ data: { supplierId, ...input } });
+      await refresh();
+      return changes;
+    },
+    undo: async (input: {
+      shipmentId: string;
+      status: FulfillmentStatus;
+      changes: StockMarkChanges;
+    }) => {
+      const products = input.changes.map((change) => ({
+        productId: change.productId,
+        previousStock: change.previousStock,
+        newStock: change.newStock,
+      }));
+      await undoSupplierParcelOutOfStockFn({
+        data: { supplierId, shipmentId: input.shipmentId, status: input.status, products },
+      });
+      await refresh();
+    },
   };
 }
 

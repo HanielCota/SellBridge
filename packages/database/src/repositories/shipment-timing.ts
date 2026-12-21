@@ -9,7 +9,7 @@ import {
 import { brazilNationalHolidaysBetween } from "@sellbridge/shared/business-calendar";
 import { preparationHoldFrom, type PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { and, asc, eq, inArray, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, sql, type SQL } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   orders,
@@ -66,6 +66,11 @@ const parcelPaidAt = sql`(
     and ${shipmentPayments.status} = 'approved'
     and ${shipmentPayments.refundRequestedAt} is null
 )`;
+
+/** The parcel's approved payment time, as a date. Needs `order_shipments` in the FROM clause. */
+export const approvedPaymentAt = sql<Date | null>`${parcelPaidAt}`.mapWith(
+  (value: string | null) => (value === null ? null : new Date(value)),
+);
 
 const STILL_WITH_SUPPLIER = sql.raw("'forwarded', 'accepted', 'picking', 'ready'");
 
@@ -175,6 +180,15 @@ export function endOfBrazilDay(column: SQL): SQL<Date | null> {
   return sql<Date | null>`((date_trunc('day', (${column} at time zone 'UTC') - ${BRAZIL_OFFSET}) + interval '1 day' + ${BRAZIL_OFFSET}) at time zone 'UTC')`;
 }
 
+/** When a posting deadline is missed, as `dispatchLateSince` reads it: the time, or a bare date's day. */
+export function dispatchLateAt(column: SQL): SQL<Date | null> {
+  return sql<Date | null>`(case
+    when ((${column} at time zone 'UTC') - ${BRAZIL_OFFSET})::time = time '00:00'
+    then ${endOfBrazilDay(column)}
+    else ${column}
+  end)`;
+}
+
 /** Why one parcel waits before the supplier may prepare it, read inside the caller's transaction. */
 export async function findPreparationHold(
   executor: DatabaseExecutor,
@@ -233,7 +247,11 @@ export function withShipmentDelay<TShipment extends TimedShipment>(
   return { ...shipment, ...shipmentDeadlines(shipment), delay: shipmentDelay(shipment, now) };
 }
 
-/** A parcel of an order that is late: what is late and whose parcel it is. */
+/**
+ * A parcel of an order that is late: what is late and whose parcel it is. The reseller reads its
+ * own orders; a supplier profile reads the parcels it still has to accept or dispatch, and its
+ * entry opens its own orders.
+ */
 export interface ShipmentLateEvent {
   kind: "shipment_late";
   entityId: string;
@@ -242,6 +260,7 @@ export interface ShipmentLateEvent {
   externalOrderId: string;
   supplierName: string;
   delay: ShipmentDelay;
+  reader: "reseller" | "supplier";
 }
 
 /**
@@ -256,35 +275,67 @@ function lateSince(shipment: TimedShipment, delay: ShipmentDelay): Date {
 /** Parcels still with the supplier or on their way: the only ones that can be late. */
 const OPEN_STATUSES: FulfillmentStatus[] = ["forwarded", "accepted", "picking", "ready", "shipped"];
 
-/** Late parcels of the tenant's live orders, oldest delay first, at most `limit`. */
-export async function shipmentLateEvents(
-  database: Database,
-  input: { tenantId: string; limit: number; now: Date },
-): Promise<ShipmentLateEvent[]> {
-  const rows = await database
-    .select({
-      shipmentId: orderShipments.id,
-      entityId: orders.id,
-      externalOrderId: orders.externalOrderId,
-      supplierName: suppliers.name,
-      ...shipmentTimingColumns,
-    })
+/** What a supplier answers for: missing its accept or dispatch time, never the carrier's delay. */
+const SUPPLIER_DELAYS: ReadonlySet<ShipmentDelay> = new Set(["accept_overdue", "dispatch_overdue"]);
+
+const lateEventColumns = {
+  shipmentId: orderShipments.id,
+  entityId: orders.id,
+  externalOrderId: orders.externalOrderId,
+  supplierName: suppliers.name,
+  ...shipmentTimingColumns,
+};
+
+function resellerLateRows(database: Database, tenantId: string) {
+  return database
+    .select(lateEventColumns)
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(
       and(
-        eq(orderShipments.tenantId, input.tenantId),
-        eq(orders.tenantId, input.tenantId),
+        eq(orderShipments.tenantId, tenantId),
+        eq(orders.tenantId, tenantId),
         inArray(orderShipments.status, OPEN_STATUSES),
         inArray(orders.status, ["paid", "shipped"]),
       ),
-    )
-    .orderBy(asc(orderShipments.createdAt));
-  return rows
-    .flatMap((row) => {
+    );
+}
+
+/** The parcels of the brands a supplier profile runs (`tenantId` is its organization). */
+function supplierLateRows(database: Database, tenantId: string) {
+  return database
+    .select(lateEventColumns)
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .where(
+      and(
+        eq(suppliers.organizationId, tenantId),
+        eq(suppliers.catalogKind, "supplier"),
+        inArray(orderShipments.status, ["forwarded", "accepted", "picking", "ready"]),
+        inArray(orders.status, ["paid", "shipped"]),
+      ),
+    );
+}
+
+/** Late parcels the tenant reads about (as reseller and as supplier), oldest delay first. */
+export async function shipmentLateEvents(
+  database: Database,
+  input: { tenantId: string; limit: number; now: Date },
+): Promise<ShipmentLateEvent[]> {
+  const [resellerRows, supplierRows] = await Promise.all([
+    resellerLateRows(database, input.tenantId),
+    supplierLateRows(database, input.tenantId),
+  ]);
+  const readings = [
+    ...resellerRows.map((row) => ({ row, reader: "reseller" as const })),
+    ...supplierRows.map((row) => ({ row, reader: "supplier" as const })),
+  ];
+  return readings
+    .flatMap(({ row, reader }) => {
       const delay = shipmentDelay(row, input.now);
-      if (delay === null) {
+      if (delay === null || (reader === "supplier" && !SUPPLIER_DELAYS.has(delay))) {
         return [];
       }
       const event = {
@@ -292,6 +343,7 @@ export async function shipmentLateEvents(
         entityId: row.entityId,
         externalOrderId: row.externalOrderId,
         supplierName: row.supplierName,
+        reader,
       };
       return [{ ...event, kind: "shipment_late" as const, delay, at: lateSince(row, delay) }];
     })

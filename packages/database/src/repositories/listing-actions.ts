@@ -54,6 +54,7 @@ type TargetStatus = (typeof listingTargets.$inferSelect)["status"];
 
 const SELLER: ListingPauseReason = "seller";
 const DISCONNECTED: ListingPauseReason = "store_disconnected";
+const BELOW_PRICE_FLOOR: ListingPauseReason = "price_below_floor";
 
 /** What the reseller does to listings from the list: pause, resume, reprice, retry. */
 
@@ -264,13 +265,14 @@ async function listingMarketplaces(
 
 /**
  * Changes the sale price; the sync job sends it to every store where the listing is live. The
- * price must pay the fees of every marketplace the listing sells on.
+ * price must pay the fees of every marketplace the listing sells on, and stores a losing price
+ * paused go back on sale with it.
  */
 export async function updateListingPrice(
   database: Database,
   tenantId: string,
   change: ListingPriceChange,
-): Promise<void> {
+): Promise<{ resumedStores: number }> {
   const { listingId, priceCents } = change;
   const [[row], marketplaces] = await Promise.all([
     database
@@ -303,10 +305,45 @@ export async function updateListingPrice(
     change.feeSchedule,
     channels.length === 0 ? [change.feeSchedule.channel] : channels,
   );
-  await database
-    .update(listings)
-    .set({ priceCents })
-    .where(and(eq(listings.tenantId, tenantId), eq(listings.id, listingId)));
+  return await database.transaction(async (transaction) => {
+    await transaction
+      .update(listings)
+      .set({ priceCents })
+      .where(and(eq(listings.tenantId, tenantId), eq(listings.id, listingId)));
+    return { resumedStores: await resumeStoresPausedBelowFloor(transaction, tenantId, listingId) };
+  });
+}
+
+/**
+ * Puts back on sale the stores a losing price paused, now that the price pays: the way back the
+ * pause promises. A product the supplier keeps off, a marketplace hold, a shop moved to another
+ * supplier and a disconnected store keep them paused. Returns the stores resumed.
+ */
+async function resumeStoresPausedBelowFloor(
+  transaction: Transaction,
+  tenantId: string,
+  listingId: string,
+): Promise<number> {
+  const blocked = await unavailableAmong(transaction, [listingId]);
+  if (blocked.length > 0) {
+    return 0;
+  }
+  const resumed = await transaction
+    .update(listingTargets)
+    .set({ status: "published", pauseRequested: false, pauseReason: null })
+    .where(
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        eq(listingTargets.listingId, listingId),
+        eq(listingTargets.status, "paused"),
+        eq(listingTargets.pauseReason, BELOW_PRICE_FLOOR),
+        targetMatchesStoreSupplier(),
+        noMarketplaceHold(),
+        targetOnLinkedStore(),
+      ),
+    )
+    .returning({ id: listingTargets.id });
+  return resumed.length;
 }
 
 function familyListingIds(transaction: Transaction, tenantId: string, familyId: string) {

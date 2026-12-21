@@ -18,9 +18,12 @@ describe("buildPreferenceRows", () => {
     expect(expired?.channels.email).toEqual({ available: true, enabled: false });
   });
 
-  it("offers every notice an e-mail switch that starts off", () => {
+  it("offers every notice an e-mail switch that starts off, but the listing paused at a loss", () => {
     for (const row of buildPreferenceRows([], "seller")) {
-      expect(row.channels.email).toEqual({ available: true, enabled: false });
+      expect(row.channels.email).toEqual({
+        available: true,
+        enabled: row.event === "listing_loss_paused",
+      });
     }
   });
 

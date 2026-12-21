@@ -1,4 +1,5 @@
 import { BRAZIL_TIME_ZONE, brazilDay } from "@sellbridge/shared/brazil-time";
+import { dispatchLateSince, overdueSince } from "@sellbridge/shared/shipment-delay";
 
 const relative = new Intl.RelativeTimeFormat("pt-BR", { numeric: "auto" });
 // Brazil time everywhere: the server renders in UTC, and a 23:30 event must not say tomorrow.
@@ -74,6 +75,22 @@ export function formatDeadline(date: Date, now: Date = new Date()): string {
 /** A day without its time, in Brazil time: "hoje", "amanhã", "ontem", or "14 de nov.". */
 export function formatDeadlineDay(date: Date, now: Date = new Date()): string {
   return NEAR_DAY_NAMES[calendarDaysBetween(now, date)] ?? dayMonth.format(date);
+}
+
+const MINUTE_MILLISECONDS = 60_000;
+
+/** A bare date, or a time in the day's last minute (Mercado Livre's "23:59:59"): the whole day. */
+function holdsWholeDay(date: Date): boolean {
+  const endOfDay = overdueSince(date).getTime();
+  return (
+    dispatchLateSince(date).getTime() === endOfDay ||
+    endOfDay - date.getTime() <= MINUTE_MILLISECONDS
+  );
+}
+
+/** A posting deadline in words: "hoje às 11:10" when it carries a time, "hoje" for a whole day. */
+export function formatPostingDeadline(date: Date, now: Date): string {
+  return holdsWholeDay(date) ? formatDeadlineDay(date, now) : formatDeadline(date, now);
 }
 
 const RECENT_DAYS = 7;

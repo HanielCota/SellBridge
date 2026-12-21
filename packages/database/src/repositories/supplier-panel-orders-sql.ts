@@ -34,7 +34,7 @@ import {
 } from "../schema/index.ts";
 import {
   effectiveDispatchDeadlineAt,
-  endOfBrazilDay,
+  dispatchLateAt,
   preparationHold,
   supplierClockStartedAt,
 } from "./shipment-timing.ts";
@@ -47,7 +47,7 @@ import { parcelOutOfStock } from "./supplier-auto-accept.ts";
  */
 
 const acceptAt = sql`(${supplierClockStartedAt} + ${suppliers.acceptWithinHours} * interval '1 hour')`;
-const dispatchAt = sql`coalesce(${endOfBrazilDay(effectiveDispatchDeadlineAt)}, ${supplierClockStartedAt} + ${suppliers.dispatchWithinHours} * interval '1 hour')`;
+const dispatchAt = sql`coalesce(${dispatchLateAt(effectiveDispatchDeadlineAt)}, ${supplierClockStartedAt} + ${suppliers.dispatchWithinHours} * interval '1 hour')`;
 
 const QUEUE_LIST = sql.raw(SUPPLIER_QUEUE_STATUSES.map((status) => `'${status}'`).join(","));
 

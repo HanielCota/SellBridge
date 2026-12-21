@@ -1,4 +1,4 @@
-import { lateSinceFor, type ShipmentTiming } from "./shipment-delay.ts";
+import { lateSinceFor, overdueSince, type ShipmentTiming } from "./shipment-delay.ts";
 
 /**
  * Paying the supplier for a parcel through the payment provider's marketplace split: the
@@ -201,13 +201,24 @@ const DISPATCH_PENDING_STATUSES: ReadonlySet<ShipmentTiming["status"]> = new Set
 ]);
 
 /**
+ * The refund clock counts a posting date from the end of its day, even though the late badge
+ * turns at the exact posting time: the refund timing is a money rule decided on its own.
+ */
+function refundClockStartsAt(timing: ShipmentTiming): Date | null {
+  if (timing.dispatchDeadlineAt !== null) {
+    return overdueSince(timing.dispatchDeadlineAt);
+  }
+  return lateSinceFor(timing, "dispatch_overdue");
+}
+
+/**
  * When a paid parcel still with the supplier must be refunded: 24 hours after its dispatch
  * deadline (Mercado Livre's posting date, or the supplier's own dispatch time from the forward),
  * and never earlier than 48 hours after the payment. Decided by Guilherme on 2026-11-15.
  */
 export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date): Date {
   const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
-  const lateSince = lateSinceFor(timing, "dispatch_overdue");
+  const lateSince = refundClockStartsAt(timing);
   if (lateSince === null) {
     return new Date(minimum);
   }
@@ -216,10 +227,21 @@ export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date)
 }
 
 /**
- * Whether a paid parcel still out of stock is cancelled now: the same moment a late parcel's
- * money goes back, so the supplier gets the whole dispatch time to receive the item (Guilherme,
- * 17/12/2026).
+ * When a paid parcel still out of stock is cancelled: once its posting deadline is missed, with
+ * no extra day (past it the marketplace already counts the sale as late), and never earlier than
+ * 48 hours after the payment (Guilherme, 20/12/2026). A posting date holds for its whole day, as
+ * the cancellation sweep counts it.
  */
+export function outOfStockCancelAt(timing: ShipmentTiming, paidAt: Date): Date {
+  const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
+  const lateSince = refundClockStartsAt(timing);
+  if (lateSince === null) {
+    return new Date(minimum);
+  }
+  return new Date(Math.max(lateSince.getTime(), minimum));
+}
+
+/** Whether a paid parcel still out of stock is cancelled now (`outOfStockCancelAt`). */
 export function outOfStockCancelDue(input: {
   timing: ShipmentTiming;
   paidAt: Date;
@@ -228,7 +250,7 @@ export function outOfStockCancelDue(input: {
   if (!DISPATCH_PENDING_STATUSES.has(input.timing.status)) {
     return false;
   }
-  return input.now >= supplierPaymentRefundDueAt(input.timing, input.paidAt);
+  return input.now >= outOfStockCancelAt(input.timing, input.paidAt);
 }
 
 /**

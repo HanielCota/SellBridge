@@ -1,4 +1,5 @@
 import type {
+  ListingLossEvent,
   NotificationEvent,
   NotificationKind,
   SaleProduct,
@@ -96,10 +97,37 @@ const LATE_COPY: Record<
   },
 };
 
+/** The supplier's side: its own missed time, and the tab that lists late parcels. */
+const SUPPLIER_LATE_COPY: Partial<
+  Record<
+    Extract<NotificationEvent, { kind: "shipment_late" }>["delay"],
+    { title: string; detail: string }
+  >
+> = {
+  accept_overdue: {
+    title: "Aceite atrasado no pedido",
+    detail: "Passou do prazo para aceitar. Aceite agora ou avise o revendedor pelo pedido.",
+  },
+  dispatch_overdue: {
+    title: "Despacho atrasado no pedido",
+    detail: "Passou do prazo para postar. Poste hoje ou avise o revendedor pelo pedido.",
+  },
+};
+
 /** A parcel late to leave, to arrive or to be confirmed, on the order's page. */
 function shipmentLate(
   event: Extract<NotificationEvent, { kind: "shipment_late" }>,
 ): Pick<AppNotification, "id" | "title" | "detail" | "href"> {
+  const supplierCopy = SUPPLIER_LATE_COPY[event.delay];
+  if (event.reader === "supplier" && supplierCopy !== undefined) {
+    const search = new URLSearchParams({ tab: "problem", query: event.externalOrderId });
+    return {
+      id: `shipment-late:${event.shipmentId}:${event.delay}:supplier`,
+      title: `${supplierCopy.title} #${event.externalOrderId}`,
+      detail: supplierCopy.detail,
+      href: `/fornecedor/painel/pedidos?${search.toString()}`,
+    };
+  }
   const copy = LATE_COPY[event.delay];
   return {
     id: `shipment-late:${event.shipmentId}:${event.delay}`,
@@ -317,6 +345,15 @@ function listingError(event: Extract<NotificationEvent, { kind: "listing_error" 
   };
 }
 
+function listingLoss(event: ListingLossEvent) {
+  return {
+    id: `loss:${event.entityId}`,
+    title: `Anúncio pausado: ${event.listingTitle}`,
+    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -345,6 +382,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...shipmentLate(event) };
     case "listing_unavailable":
       return { ...base, ...listingUnavailable(event) };
+    case "listing_loss":
+      return { ...base, ...listingLoss(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":

@@ -1,7 +1,7 @@
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { overdueSince } from "@sellbridge/shared/shipment-delay";
+import { dispatchLateSince } from "@sellbridge/shared/shipment-delay";
 import { isOrderBlocked, isSupplierQueueStatus } from "@sellbridge/shared/supplier-panel-orders";
-import { brazilDayKey, formatDeadlineDay } from "@/lib/relative-time";
+import { brazilDayKey, formatPostingDeadline } from "@/lib/relative-time";
 
 /** "no Mercado Livre", "na Shopee": where the parcel is posted, with the channel's article. */
 const POSTING_CHANNELS: Readonly<Record<string, string>> = {
@@ -33,8 +33,8 @@ function postVerb(marketplace: string): string {
 
 /**
  * The posting date while the parcel is still with the supplier; null once it left, for a sale
- * not released for shipping, and when there is no date. The date holds for its whole day, as
- * the queue's countdown counts it (`overdueSince`).
+ * not released for shipping, and when there is no date. Late as the queue's countdown counts it
+ * (`dispatchLateSince`), where the countdown already says "Despacho atrasado".
  */
 export function postingDeadline(parcel: PostingDeadlineParcel, now: Date): PostingDeadline | null {
   const date = parcel.dispatchDeadlineAt;
@@ -45,13 +45,13 @@ export function postingDeadline(parcel: PostingDeadlineParcel, now: Date): Posti
   ) {
     return null;
   }
-  const day = formatDeadlineDay(date, now);
+  const deadline = formatPostingDeadline(date, now);
   const verb = postVerb(parcel.marketplace);
-  if (overdueSince(date).getTime() <= now.getTime()) {
-    return { state: "late", label: `Postagem atrasada (prazo: ${day})` };
+  if (dispatchLateSince(date).getTime() <= now.getTime()) {
+    return { state: "late", label: `Prazo para postar era ${deadline}` };
   }
   if (brazilDayKey(date) === brazilDayKey(now)) {
-    return { state: "today", label: `${verb} hoje` };
+    return { state: "today", label: `${verb} ${deadline}` };
   }
-  return { state: "on_time", label: `${verb} até ${day}` };
+  return { state: "on_time", label: `${verb} até ${deadline}` };
 }
