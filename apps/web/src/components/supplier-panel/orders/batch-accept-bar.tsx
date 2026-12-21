@@ -13,6 +13,7 @@ import {
   useBatchAccept,
   useBatchLabels,
 } from "@/features/supplier-panel/orders/use-order-actions";
+import { pickingOrder } from "@/features/supplier-panel/orders/picking-list";
 import { errorMessage } from "@/lib/errors";
 import { type LabelPrintChoice, PrintLabelsDialog } from "./print-labels-dialog";
 import { isBatchAcceptable, isLabelPrintable } from "./order-row-parts";
@@ -81,16 +82,16 @@ export function BatchAcceptResult({
   );
 }
 
-/** What a batch print gave, with the choices it was made with. */
+/** What a batch print gave, with the rows it was asked for (the picking list reads them). */
 export type LabelsDone = (
   report: BatchLabelsReport,
   orderNumbers: ReadonlyMap<string, string>,
-  choice: LabelPrintChoice,
+  rows: readonly SupplierOrderRow[],
 ) => void;
 
 /**
- * Prints the labels of the selected orders that have one, after the supplier picks the printer
- * and, for PDFs, how the files come out.
+ * Prints the labels of the selected orders that have one, after the supplier picks the printer.
+ * They go in the picking list's order, so the labels come out in the order products are taken.
  */
 function PrintLabelsButton({
   supplierId,
@@ -109,11 +110,11 @@ function PrintLabelsButton({
   const print = (choice: LabelPrintChoice) => {
     const orderNumbers = orderNumbersOf(printable);
     labels.mutate(
-      { shipmentIds: printable.map((row) => row.id), format: choice.format, renewDocument: false },
+      { shipmentIds: pickingOrder(printable), format: choice.format, renewDocument: false },
       {
         onSuccess: (report) => {
           setChoosing(false);
-          onDone(report, orderNumbers, choice);
+          onDone(report, orderNumbers, printable);
         },
         onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
       },
