@@ -6,14 +6,19 @@ import {
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
+import type { ShipmentDelay } from "@sellbridge/shared/shipment-delay";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
-import { formatDeadline, formatSmartDate } from "@/lib/relative-time";
+import { formatDeadline, formatPostingDeadline, formatSmartDate } from "@/lib/relative-time";
 
-/** What the reseller can do from the next-step card: jump to the forward form or to a payment. */
+/**
+ * What the reseller can do from the next-step card: jump to the forward form or to a payment,
+ * or open a conversation with a late supplier.
+ */
 export type NextStepAction =
   | { kind: "forward"; label: string }
   | { kind: "pay"; shipmentId: string }
-  | { kind: "reforward"; shipmentId: string };
+  | { kind: "reforward"; shipmentId: string }
+  | { kind: "talk_to_supplier" };
 
 /** How the card reads: something to do now, something to wait for, or nothing left. */
 export type NextStepTone = "action" | "waiting" | "done" | "problem";
@@ -42,6 +47,8 @@ export interface NextStepShipment {
   forwardedAt: Date | null;
   acceptBy: Date | null;
   dispatchBy: Date | null;
+  /** What is late about the parcel, as every screen counts it (`shipmentDelay`). */
+  delay: ShipmentDelay | null;
 }
 
 export interface NextStepInput {
@@ -240,13 +247,47 @@ function parcelStep(
   const until =
     shipment.dispatchBy === null
       ? ""
-      : ` Postagem até ${formatDeadline(shipment.dispatchBy, now)}.`;
+      : ` Postagem até ${formatPostingDeadline(shipment.dispatchBy, now)}.`;
   return {
     tone: "waiting",
     title: `${shipment.supplierName} está preparando`,
     detail: `Nada a fazer agora.${until}`,
     action: null,
   };
+}
+
+const SUPPLIER_LATE_TITLES: Partial<Record<ShipmentDelay, string>> = {
+  accept_overdue: "Aceite atrasado",
+  dispatch_overdue: "Despacho atrasado",
+};
+
+function missedDeadline(shipment: NextStepShipment, now: Date): string {
+  if (shipment.delay === "accept_overdue") {
+    return shipment.acceptBy === null
+      ? ""
+      : ` O prazo para aceitar era ${formatDeadline(shipment.acceptBy, now)}.`;
+  }
+  return shipment.dispatchBy === null
+    ? ""
+    : ` O prazo para postar era ${formatPostingDeadline(shipment.dispatchBy, now)}.`;
+}
+
+/** A supplier past its accept or dispatch time: the reseller asks it, instead of waiting. */
+function supplierLate(shipments: readonly NextStepShipment[], now: Date): OrderNextStep | null {
+  for (const shipment of shipments) {
+    const title = shipment.delay === null ? undefined : SUPPLIER_LATE_TITLES[shipment.delay];
+    if (title === undefined || shipment.catalogKind !== "supplier") {
+      continue;
+    }
+    const missed = missedDeadline(shipment, now);
+    return {
+      tone: "problem",
+      title,
+      detail: `${shipment.supplierName} passou do prazo.${missed} Fale com o fornecedor para saber quando o pacote sai.`,
+      action: { kind: "talk_to_supplier" },
+    };
+  }
+  return null;
 }
 
 /** A parcel only moves after the reseller pays it: that comes before any waiting. */
@@ -335,6 +376,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
   const payment = paymentDue(input);
   if (payment !== null) {
     return payment;
+  }
+  const late = supplierLate(input.shipments, input.now);
+  if (late !== null) {
+    return late;
   }
   const slowest = slowestShipment(input.shipments);
   if (slowest === undefined) {
