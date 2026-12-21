@@ -13,6 +13,7 @@ import {
   groupNewsByDay,
   NEWS_AUDIENCE_LABELS,
   NEWS_FILTERS,
+  newsFilterSchema,
   parseNewsFilter,
   todayInSaoPaulo,
   type NewsAudience,
@@ -28,7 +29,7 @@ export const Route = createFileRoute("/_app/admin/novidades")({
       throw redirect({ to: "/admin/chamados" });
     }
   },
-  validateSearch: z.object({ publico: z.unknown().transform(parseNewsFilter) }),
+  validateSearch: z.object({ publico: z.preprocess(parseNewsFilter, newsFilterSchema.optional()) }),
   head: () => ({ meta: [{ title: "Novidades (equipe) | SellBridge" }] }),
   component: NewsPage,
 });
