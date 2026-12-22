@@ -26,8 +26,12 @@ import {
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
-/** A generation still pending after this long died with its worker; it frees its attempt. */
-const STALE_PENDING_IN_MS = 10 * 60 * 1000;
+/**
+ * A generation still pending after this long died with its worker; it frees its attempt. A cover
+ * may take 9 minutes (three photos of up to 2 minutes and their checks of up to 1) plus its wait
+ * in the queue: freeing one that still runs would pay for it twice.
+ */
+const STALE_PENDING_IN_MS = 15 * 60 * 1000;
 
 type Draft = typeof drafts.$inferInsert;
 export type ListingAiDraftKind = NonNullable<Draft["kind"]>;

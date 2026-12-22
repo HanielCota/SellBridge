@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listings } from "../schema/index.ts";
+import { listingAiDrafts, listings } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -315,6 +316,16 @@ async function reserveNewCover(): Promise<{ id: string; supplierProductId: strin
   return { id: reservation.id, supplierProductId };
 }
 
+async function statusOfCoverStartedMinutesAgo(minutes: number) {
+  const { id, supplierProductId } = await reserveNewCover();
+  await database
+    .update(listingAiDrafts)
+    .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+    .where(eq(listingAiDrafts.id, id));
+  const [draft] = await listListingAiDrafts(database, tenantB, supplierProductId);
+  return draft?.status;
+}
+
 describe("covers of every reseller of a product", () => {
   it("lists the fingerprints of all resellers, only for that product", async () => {
     const first = await coverOfNewProduct(["00000000000000aa", "00000000000000bb"]);
@@ -347,5 +358,12 @@ describe("covers of every reseller of a product", () => {
     await failListingAiDraft(database, refused, { reason: "rate_limited" });
 
     expect(await countCoversPaidOrAhead(database, { draftId: next, since })).toBe(before - 1);
+  });
+});
+
+describe("listListingAiDrafts", () => {
+  it("keeps a slow cover running past its nine minutes and frees one whose worker died", async () => {
+    expect(await statusOfCoverStartedMinutesAgo(12)).toBe("pending");
+    expect(await statusOfCoverStartedMinutesAgo(16)).toBe("failed");
   });
 });
