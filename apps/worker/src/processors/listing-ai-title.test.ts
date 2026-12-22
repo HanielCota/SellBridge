@@ -202,6 +202,37 @@ describe("writeListingTitle", () => {
     expect(outcome).toMatchObject({ kind: "ready", result: { title: oneWordChanged } });
   });
 
+  it("uses the title it already has when the corrected request fails", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(aiAnswering(oneWordChanged))
+      .mockRejectedValueOnce(new Error("The operation timed out"));
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: oneWordChanged, inputTokens: 120 },
+    });
+  });
+
+  it("tells the AI the title was too long when the cut dropped a number", async () => {
+    const tooLong = "Panos de Prato Floral Feminino Algodão Macio Estampado Kit com 10 40x60cm";
+    const fetchImplementation = aiAnswering(tooLong);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[1]?.[1]?.body;
+    const retry = typeof body === "string" ? JSON.parse(body) : null;
+    expect(retry.messages[0].content).toContain("had the wrong length");
+  });
+
   it("refuses a title another reseller already uses for the product", async () => {
     const provider = createListingAiProvider(KEYS, aiAnswering(OTHER_RESELLER_TITLE));
     const draft = await titleDraft(PRODUCT_TITLE_POSITION);

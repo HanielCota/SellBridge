@@ -93,7 +93,7 @@ async function sourceTitleOf(database: Database, draft: DraftJob): Promise<strin
 /**
  * Writes one AI title (decision of 07/12/2026: the same as the supplier's title in other words)
  * and keeps it only when it passes {@link aiTitleRefusal}: the marketplace limits, the facts and
- * search words kept, nothing promised, and unlike the supplier's and every other reseller's title.
+ * search words kept, nothing promised, and unlike the supplier's and the recent titles of others.
  */
 export async function writeListingTitle(
   database: Database,
@@ -200,7 +200,8 @@ export function pickTitle(options: readonly string[], pool: TitlePool): TitlePic
     const refusal = aiTitleRefusal({ ...pool, title, otherTitles: pool.takenTitles });
 
     if (refusal !== null) {
-      firstRefusal ??= refusal;
+      // The cut itself may drop a number or the brand: the AI has to hear that the title was too long.
+      firstRefusal ??= option.length > LISTING_TITLE_MAX_LENGTH ? "length" : refusal;
       continue;
     }
 
@@ -232,6 +233,32 @@ export class TitleCorrectionError extends Error {
 }
 
 /**
+ * Asks for other titles, telling the AI what was wrong. A failed request only fails the attempt
+ * when the first one left no usable title.
+ */
+async function requestCorrection(provider: Provider, draft: DraftJob, refused: RefusedTitles) {
+  const { request, refusedTitles, firstPick, usage } = refused;
+
+  try {
+    return await provider.titles({
+      ...request,
+      avoidTitles: [...request.avoidTitles, ...refusedTitles],
+      approach: `${request.approach} ${REFUSAL_HINTS[firstPick.hint]}`,
+    });
+  } catch (cause) {
+    if (firstPick.best === null) {
+      throw new TitleCorrectionError(cause, usage);
+    }
+
+    logger.warn("listing_ai.title_correction_failed", {
+      draftId: draft.id,
+      reason: cause instanceof Error ? cause.message : "unknown",
+    });
+    return { value: [], usage: null };
+  }
+}
+
+/**
  * One corrected request inside the same attempt. Afterwards the most different passing title of
  * both requests is used, even one that changed fewer than {@link WANTED_CHANGED_WORDS} words.
  */
@@ -240,16 +267,8 @@ async function correctTitle(
   draft: DraftJob,
   refused: RefusedTitles,
 ): Promise<TitleOutcome> {
-  const { request, pool, refusedTitles, firstPick } = refused;
-  const second = await provider
-    .titles({
-      ...request,
-      avoidTitles: [...request.avoidTitles, ...refusedTitles],
-      approach: `${request.approach} ${REFUSAL_HINTS[firstPick.hint]}`,
-    })
-    .catch((cause: unknown) => {
-      throw new TitleCorrectionError(cause, refused.usage);
-    });
+  const { pool, firstPick } = refused;
+  const second = await requestCorrection(provider, draft, refused);
   const usage = sumUsage(refused.usage, second.usage);
   const best = moreDifferent(firstPick.best, pickTitle(second.value, pool).best);
 
