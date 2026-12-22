@@ -1,6 +1,6 @@
-import { type FeeSchedule, minimumPriceCents, onChannel } from "@sellbridge/shared/fee-model";
+import { type FeeSchedule } from "@sellbridge/shared/fee-model";
 import { formatCents } from "@sellbridge/shared/money";
-import { type ProductCost, type SaleChannels } from "./profit";
+import { minimumPrice, type ProductCost, type SaleChannels } from "./profit";
 
 /** Under the price field: what the filled price is, and the supplier's as plain information. */
 export function priceNote({
@@ -30,12 +30,9 @@ export function lossWarning(
   schedule: FeeSchedule,
   channels: SaleChannels,
 ): string | null {
-  const minimums = channels.map((channel) =>
-    minimumPriceCents(product, onChannel(schedule, channel)),
-  );
-  const paying = minimums.filter((cents) => cents !== null);
-  if (paying.length === 0 || paying.length < minimums.length) {
+  const lowest = minimumPrice(product, schedule, channels);
+  if (lowest === null) {
     return null;
   }
-  return `Com esse preço você perde dinheiro. Cobre pelo menos ${formatCents(Math.max(...paying))}.`;
+  return `Com esse preço você perde dinheiro. Cobre pelo menos ${formatCents(lowest)}.`;
 }
