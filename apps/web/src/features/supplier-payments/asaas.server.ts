@@ -1,18 +1,16 @@
 import {
-  countConfirmedDeliveries,
-  findSupplierPaymentAccount,
-  findSupplierPaymentChoice,
-  getNewSupplierRule,
   listOwnStockSupplierIds,
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
-import { asaasSettingsFrom, type AsaasContext } from "@sellbridge/payments/asaas";
 import {
-  receivingProviderFor,
-  type NewSupplierRule,
-  type PaymentProviderName,
-  type ReceivingProvider,
-} from "@sellbridge/shared/payment-accounts";
+  asaasSettingsFrom,
+  isAsaasAccountUsable,
+  isMercadoPagoAccountUsable,
+  readReceivingAccounts,
+  type AsaasContext,
+  type PaymentSwitches,
+  type ReceivingAccounts,
+} from "@sellbridge/payments/asaas";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { tokenCipher } from "@/lib/server/marketplaces";
@@ -38,11 +36,6 @@ export function asaasNoticeEmail(): string | null {
   return environment.ADMIN_EMAILS[0] ?? null;
 }
 
-/** A Mercado Pago account SellBridge can charge through now. */
-export function isMercadoPagoUsable(account: SupplierPaymentAccount | null): boolean {
-  return mercadoPagoSettings() !== null && account?.status === "connected";
-}
-
 /**
  * Suppliers whose CNPJ already has an Asaas account may connect it with a key of theirs
  * (ASAAS_OWN_ACCOUNTS_ENABLED, option B decided on 02/12/2026).
@@ -51,29 +44,25 @@ export function ownAsaasAccountsEnabled(): boolean {
   return environment.ASAAS_OWN_ACCOUNTS_ENABLED;
 }
 
-/**
- * An Asaas account SellBridge can charge through now: a subaccount approved by Asaas and
- * protected, or a supplier's own account connected with its key, while that option is on.
- */
-export function isAsaasUsable(account: SupplierPaymentAccount | null): boolean {
-  if (asaasContext() === null || account?.status !== "connected") {
-    return false;
-  }
-  if (account.ownAccount && !ownAsaasAccountsEnabled()) {
-    return false;
-  }
-  return account.reviewStatus === "approved";
+function paymentSwitches(): PaymentSwitches {
+  return {
+    mercadoPago: mercadoPagoSettings() !== null,
+    asaas: asaasContext() !== null,
+    ownAsaasAccounts: ownAsaasAccountsEnabled(),
+  };
 }
 
-export interface ReceivingAccounts {
-  readonly mercadoPago: SupplierPaymentAccount | null;
-  readonly asaas: SupplierPaymentAccount | null;
-  readonly choice: PaymentProviderName | null;
-  readonly rule: NewSupplierRule;
-  readonly confirmedDeliveries: number;
-  /** Where a new payment to this supplier goes now, or why it cannot be paid here. */
-  readonly receiving: ReceivingProvider;
+/** A Mercado Pago account SellBridge can charge through now. */
+export function isMercadoPagoUsable(account: SupplierPaymentAccount | null): boolean {
+  return isMercadoPagoAccountUsable(paymentSwitches(), account);
 }
+
+/** An Asaas account SellBridge can charge through now. */
+export function isAsaasUsable(account: SupplierPaymentAccount | null): boolean {
+  return isAsaasAccountUsable(paymentSwitches(), account);
+}
+
+export type { ReceivingAccounts } from "@sellbridge/payments/asaas";
 
 /** The suppliers that are a store's own stock: they receive no payment at all. */
 export async function ownStockSupplierIds(supplierIds: readonly string[]): Promise<Set<string>> {
@@ -82,19 +71,5 @@ export async function ownStockSupplierIds(supplierIds: readonly string[]): Promi
 
 /** Both of the supplier's accounts, its choice and the admin rule, read at once. */
 export async function receivingAccountsOf(supplierId: string): Promise<ReceivingAccounts> {
-  const [mercadoPago, asaas, choice, rule, confirmedDeliveries] = await Promise.all([
-    findSupplierPaymentAccount(database, { supplierId, provider: "mercado_pago" }),
-    findSupplierPaymentAccount(database, { supplierId, provider: "asaas" }),
-    findSupplierPaymentChoice(database, supplierId),
-    getNewSupplierRule(database),
-    countConfirmedDeliveries(database, supplierId),
-  ]);
-  const receiving = receivingProviderFor({
-    mercadoPagoUsable: isMercadoPagoUsable(mercadoPago),
-    asaasUsable: isAsaasUsable(asaas),
-    choice,
-    rule,
-    confirmedDeliveries,
-  });
-  return { mercadoPago, asaas, choice, rule, confirmedDeliveries, receiving };
+  return readReceivingAccounts(database, paymentSwitches(), supplierId);
 }
