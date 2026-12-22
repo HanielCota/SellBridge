@@ -5,6 +5,7 @@ import {
   MenuDotsIcon,
   PauseIcon,
   PlayIcon,
+  RestartIcon,
   ShopIcon,
   TagIcon,
   TrashBinTrashIcon,
@@ -25,7 +26,14 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import {
+  failedListingFix,
+  hasSecondaryRetry,
+  stoppedReasonText,
+} from "@/features/listings/failed-listing-fix";
+import {
+  COVER_WAITING_LABEL,
   isBeingDeleted,
+  listingHealth,
   listingNamedState,
   listingRunState,
   type ListingNamedState,
@@ -271,7 +279,108 @@ function TalkToSupplierItem({ row }: { row: ListingOverviewRow }) {
   );
 }
 
-/** Every action of a listing in one place; the button's dot shows its state without opening it. */
+/**
+ * What keeps a refused listing off: the button's word (the waiting cover names itself, any other
+ * refusal stays "Não publicado"), the state in full ("Não publicado na Loja X") and its reason.
+ */
+function stoppedProblem(
+  row: ListingOverviewRow,
+): { badge: string; label: string; reason: string | null } | null {
+  const health = listingHealth(row);
+  if (health.tone !== "error") {
+    return null;
+  }
+  const badge =
+    health.label === COVER_WAITING_LABEL
+      ? COVER_WAITING_LABEL
+      : RUN_STATE_LABEL[listingNamedState(row)];
+  const reason =
+    health.reason === null ? null : stoppedReasonText(health.reason, failedListingFix(row));
+  return { badge, label: health.label, reason };
+}
+
+/** The hover text of a refused listing's button: its state in full, then why. */
+function problemHint(problem: { label: string; reason: string | null }): string {
+  if (problem.reason === null) {
+    return problem.label;
+  }
+  return `${problem.label}. ${problem.reason}`;
+}
+
+/**
+ * The refusal on top of the menu: on a phone, where nothing hovers, tapping the state opens it
+ * here. When the card's button is the fix, "Tentar de novo" is the second way out, under it.
+ */
+function ProblemSection({
+  row,
+  label,
+  reason,
+}: {
+  row: ListingOverviewRow;
+  label: string;
+  reason: string;
+}) {
+  const { retry } = useBulkListingActions();
+  return (
+    <>
+      <div className="space-y-0.5 px-2.5 pt-2 pb-1.5 text-xs text-pretty wrap-anywhere">
+        <p className="font-semibold text-foreground">{label}</p>
+        <p className="whitespace-pre-line text-muted-foreground">{reason}</p>
+      </div>
+      {hasSecondaryRetry(failedListingFix(row)) ? (
+        <ActionItem
+          icon={RestartIcon}
+          label="Tentar de novo"
+          disabled={retry.isPending}
+          onSelect={() => retry.mutate([row.listingId])}
+        />
+      ) : null}
+      <DropdownMenuSeparator />
+    </>
+  );
+}
+
+/** The ··· button's face: the state's dot, its word (or the problem's name) and the dots. */
+function StateWords({
+  state,
+  label,
+  problem,
+}: {
+  state: ListingRunState;
+  label: string;
+  problem: boolean;
+}) {
+  return (
+    <>
+      <span
+        aria-hidden="true"
+        className={cn("size-2 shrink-0 rounded-full", RUN_STATE_DOT[state])}
+      />
+      {/* The problem's name reads in the text color: the red dot already marks it. */}
+      <span
+        aria-hidden="true"
+        className={
+          problem
+            ? "leading-tight text-foreground sm:truncate"
+            : cn("truncate", RUN_STATE_TEXT[state])
+        }
+      >
+        {label}
+      </span>
+      <Icon
+        icon={MenuDotsIcon}
+        weight="bold"
+        className={cn("size-5 shrink-0", problem && "max-sm:hidden")}
+        aria-hidden="true"
+      />
+    </>
+  );
+}
+
+/**
+ * Every action of a listing in one place; the button's dot shows its state without opening it. A
+ * refused listing names its problem there instead ("Esperando a capa"), with the reason on hover.
+ */
 export function ListingMenu({
   row,
   onEditPrice,
@@ -287,10 +396,14 @@ export function ListingMenu({
 }) {
   const [isDeleting, setIsDeleting] = useState(false);
   const state = listingRunState(row);
-  const stateLabel = RUN_STATE_LABEL[listingNamedState(row)];
+  const problem = stoppedProblem(row);
+  const stateLabel = problem?.badge ?? RUN_STATE_LABEL[listingNamedState(row)];
   return (
     <DropdownMenu>
-      <Hint label={CONTROL_HINTS.listingActions} openOnTap={false}>
+      <Hint
+        label={problem === null ? CONTROL_HINTS.listingActions : problemHint(problem)}
+        openOnTap={false}
+      >
         <DropdownMenuTrigger asChild>
           {/* The state reads as a word beside its dot, so it never depends on color alone. */}
           <Button
@@ -299,19 +412,24 @@ export function ListingMenu({
             // The name repeats the state word shown on the button, so it matches what is read.
             aria-label={`Ações de ${name}: ${stateLabel}`}
             className={cn(
-              inline ? "min-h-11 sm:min-h-9" : "absolute top-3 right-3 h-8",
-              "gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background",
+              inline
+                ? "min-h-11 max-w-full sm:min-h-9"
+                : // Leaves the checkbox room on a narrow card; a long problem name is cut instead.
+                  "absolute top-3 right-3 h-8 max-w-[calc(100%-3.5rem)]",
+              // Two cards a row on a phone: the problem's name takes two lines rather than an ellipsis.
+              problem !== null &&
+                "max-sm:h-auto max-sm:min-h-8 max-sm:py-1 max-sm:text-left max-sm:whitespace-normal",
+              "min-w-0 gap-1.5 rounded-lg bg-background pr-2 pl-2.5 text-xs font-medium text-muted-foreground hover:bg-background hover:text-foreground focus-visible:ring-foreground/15 aria-expanded:bg-background",
             )}
           >
-            <span aria-hidden="true" className={cn("size-2 rounded-full", RUN_STATE_DOT[state])} />
-            <span aria-hidden="true" className={RUN_STATE_TEXT[state]}>
-              {stateLabel}
-            </span>
-            <Icon icon={MenuDotsIcon} weight="bold" className="size-5" aria-hidden="true" />
+            <StateWords state={state} label={stateLabel} problem={problem !== null} />
           </Button>
         </DropdownMenuTrigger>
       </Hint>
       <DropdownMenuContent align="end" className="w-60">
+        {problem === null || problem.reason === null ? null : (
+          <ProblemSection row={row} label={problem.label} reason={problem.reason} />
+        )}
         <EditPriceItem onEditPrice={onEditPrice} />
         <RunStateItem row={row} />
         {inline ? null : <DeleteItem row={row} onDelete={() => setIsDeleting(true)} />}

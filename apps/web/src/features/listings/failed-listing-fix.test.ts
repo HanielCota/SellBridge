@@ -2,7 +2,7 @@ import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/databas
 import { describe, expect, it } from "vitest";
 import { COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
 import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
-import { failedListingFix } from "./failed-listing-fix";
+import { failedListingFix, hasSecondaryRetry, stoppedReasonText } from "./failed-listing-fix";
 
 function store(
   storeName: string,
@@ -125,5 +125,33 @@ describe("failedListingFix", () => {
     expect(failedListingFix(listing([store("Vitrine Shopee", "error", reason)]))).toEqual({
       kind: "delete",
     });
+  });
+});
+
+describe("hasSecondaryRetry", () => {
+  it("keeps the retry beside the fix when the supplier or the title has to act", () => {
+    expect(hasSecondaryRetry({ kind: "supplier" })).toBe(true);
+    expect(hasSecondaryRetry({ kind: "title" })).toBe(true);
+  });
+
+  it("has no second retry when the card's one button already retries or deletes", () => {
+    expect(hasSecondaryRetry({ kind: "retry" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "cover" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "delete" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "supplier_notified", notifiedAt: new Date() })).toBe(false);
+  });
+});
+
+describe("stoppedReasonText", () => {
+  it("adds when the supplier was told, in Brazil's date", () => {
+    const notifiedAt = new Date("2026-12-21T02:00:00Z");
+
+    const text = stoppedReasonText("Falta o peso.", { kind: "supplier_notified", notifiedAt });
+
+    expect(text).toBe("Falta o peso.\nFornecedor avisado em 20/12/2026.");
+  });
+
+  it("keeps the reason as it is for any other refusal", () => {
+    expect(stoppedReasonText("Falta o peso.", { kind: "supplier" })).toBe("Falta o peso.");
   });
 });
