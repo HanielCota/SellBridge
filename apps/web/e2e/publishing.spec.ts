@@ -7,6 +7,7 @@ import {
 } from "@sellbridge/shared/queues";
 import { DESCRIPTION_AUTOMATIC_ATTEMPTS } from "@sellbridge/database/repositories";
 import { formatCentsForInput, parseBrlToCents } from "@sellbridge/shared/money";
+import { resellerPriceCents, STANDARD_ASAAS_FEE_RATES } from "@sellbridge/shared/payer-fee";
 import { listings, listingTargets, supplierProducts, suppliers } from "@sellbridge/database/schema";
 import { and, eq, gt, like } from "drizzle-orm";
 import { requireEnvironmentVariable } from "./environment";
@@ -65,7 +66,7 @@ async function connectMockStore(page: Page, shopName: string) {
   ).toBeVisible();
 }
 
-/** The supplier's cost of the product on the publish form, plus one cent, in the field's format. */
+/** What the reseller pays for the product on the publish form, plus a cent, as the field shows it. */
 async function centAboveCost(page: Page): Promise<string> {
   const productId = new URL(page.url()).searchParams.get("productId") ?? "";
   const database = e2eDatabase();
@@ -75,7 +76,7 @@ async function centAboveCost(page: Page): Promise<string> {
       .from(supplierProducts)
       .where(eq(supplierProducts.id, productId));
     if (!row) throw new Error(`Product on the publish form not found: ${page.url()}`);
-    return formatCentsForInput(row.costCents + 1);
+    return formatCentsForInput(resellerPriceCents(row.costCents, STANDARD_ASAAS_FEE_RATES) + 1);
   } finally {
     await database.$client.end();
   }
