@@ -166,7 +166,8 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
   listing_loss_paused: {
     audience: "reseller",
     label: "Anúncio pausado por prejuízo",
-    description: "O fornecedor subiu o custo e o preço de um anúncio passou a dar prejuízo.",
+    description:
+      "O custo do fornecedor ou a taxa do marketplace subiu e o preço de um anúncio passou a dar prejuízo.",
     defaults: { in_app: true, email: true, push: true },
   },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
@@ -602,21 +603,41 @@ export function listingFailedContent(listing: ListingFailedNotice): Notification
   };
 }
 
+/** What made the price stop paying: the supplier's new cost or what the marketplace charges. */
+export type ListingLossCause = "supplier_cost" | "marketplace_fee";
+
+const LISTING_LOSS_TEXTS: Readonly<
+  Record<ListingLossCause, { preview: string; reason: (listingTitle: string) => string }>
+> = {
+  supplier_cost: {
+    preview: "O custo subiu e o preço de hoje dá prejuízo. Ajuste o preço.",
+    reason: (listingTitle) =>
+      `O fornecedor subiu o custo de ${listingTitle}. Com o preço de hoje, cada venda daria prejuízo, então pausamos o anúncio.`,
+  },
+  marketplace_fee: {
+    preview: "Com as taxas do marketplace, o preço de hoje dá prejuízo. Ajuste o preço.",
+    reason: (listingTitle) =>
+      `Com as taxas que o marketplace cobra hoje, cada venda de ${listingTitle} dá prejuízo, então pausamos o anúncio.`,
+  },
+};
+
 export interface ListingLossPausedNotice {
+  cause: ListingLossCause;
   listingTitle: string;
   /** What the floor check said, such as the lowest price that pays; null when it said nothing. */
   priceAdvice: string | null;
 }
 
-/** A cost rise left the listing selling at a loss, so SellBridge paused it until the new price. */
+/** The listing would sell at a loss, so SellBridge paused it until the new price. */
 export function listingLossPausedContent(notice: ListingLossPausedNotice): NotificationContent {
   const advice = notice.priceAdvice?.trim();
+  const texts = LISTING_LOSS_TEXTS[notice.cause];
   return {
     subject: `Anúncio pausado: ${notice.listingTitle}`,
-    preview: "O custo subiu e o preço de hoje dá prejuízo. Ajuste o preço.",
+    preview: texts.preview,
     heading: "Um anúncio seu foi pausado para não dar prejuízo",
     paragraphs: [
-      `O fornecedor subiu o custo de ${notice.listingTitle}. Com o preço de hoje, cada venda daria prejuízo, então pausamos o anúncio.`,
+      texts.reason(notice.listingTitle),
       advice ? `${advice.replace(/\.$/, "")}.` : "Aumente o preço para voltar a ter lucro.",
       "Ajuste o preço e o anúncio volta a vender sozinho.",
     ],

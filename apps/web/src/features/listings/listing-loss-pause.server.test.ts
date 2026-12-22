@@ -82,9 +82,12 @@ describe("pauseListingsLosingMoneyAfterCostChange", () => {
 
     expect(paused).toBe(1);
     expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledOnce();
-    expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledWith({}, "tenant-a", [
-      expect.objectContaining({ listingId: "ana", title: "Bolsa ana" }),
-    ]);
+    expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledWith(
+      {},
+      "tenant-a",
+      [expect.objectContaining({ listingId: "ana", title: "Bolsa ana" })],
+      "supplier_cost",
+    );
   });
 
   it("does nothing when no product cost went up", async () => {

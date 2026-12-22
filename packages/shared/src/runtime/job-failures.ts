@@ -89,6 +89,8 @@ const FAILURE_REASONS: Readonly<Record<QueueName, string>> = {
     "O aceite automático dos pedidos pagos falhou: pedidos podem ter ficado esperando o aceite.",
   [QUEUE_NAMES.buyerAddressCheck]:
     "A conferência do endereço de compra das lojas do Mercado Livre falhou.",
+  [QUEUE_NAMES.marketplaceFeeCheck]:
+    "A conferência mensal das taxas do Mercado Livre falhou: anúncios com prejuízo podem ter continuado no ar.",
   [QUEUE_NAMES.deletedStorePause]:
     "A pausa dos anúncios de uma conta excluída falhou: pause à mão no marketplace os anúncios listados no erro.",
 };

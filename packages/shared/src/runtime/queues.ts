@@ -45,6 +45,8 @@ export const QUEUE_NAMES = {
   supplierAutoAccept: "supplier-auto-accept",
   /** Checks once a day that each Mercado Livre store does not buy at its supplier's address. */
   buyerAddressCheck: "buyer-address-check",
+  /** Reads Mercado Livre's fees again once a month and pauses the listings they left at a loss. */
+  marketplaceFeeCheck: "marketplace-fee-check",
   /** Zero stock for the listings of a store whose account was deleted, until every one is paused. */
   deletedStorePause: "deleted-store-pause",
   /** Asks each store's marketplace for its recent sales and brings in the ones whose notice was lost. */

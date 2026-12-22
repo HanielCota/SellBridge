@@ -12,12 +12,15 @@ import {
 import { updateListingPrice } from "./listing-actions.ts";
 import {
   findLiveListingsOfProducts,
+  findLiveListingsPage,
+  findLiveListingsSoldIn,
   findSupplierProductCosts,
   pauseListingsLosingMoney,
   productsWithRaisedCost,
 } from "./listing-loss-pause.ts";
 import { createListingWithTargets, markTargetPublished } from "./listings.ts";
 import { listNotificationEvents } from "./notifications.ts";
+import { upsertMarketplaceOrder } from "./orders.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
@@ -25,6 +28,7 @@ let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
 let catalog: Awaited<ReturnType<typeof createTestSupplierProduct>>;
 let listingId = "";
 let targetId = "";
+let storeId = "";
 
 beforeAll(async () => {
   tenants = await createTestTenantPair(database);
@@ -49,6 +53,7 @@ beforeAll(async () => {
     },
     [store.id],
   );
+  storeId = store.id;
   listingId = listing.listingId;
   targetId = listing.targetIds[0] ?? "";
 });
@@ -74,6 +79,11 @@ afterAll(async () => {
   await database.$client.end();
 });
 
+async function publishAs(externalId: string): Promise<string> {
+  await database.update(listingTargets).set({ externalId }).where(eq(listingTargets.id, targetId));
+  return externalId;
+}
+
 async function targetState() {
   const [row] = await database
     .select({ status: listingTargets.status, pauseReason: listingTargets.pauseReason })
@@ -97,10 +107,42 @@ describe("listing paused at a loss", () => {
     ]);
   });
 
+  it("walks every live listing page by page, in id order", async () => {
+    const seen: string[] = [];
+    let page = await findLiveListingsPage(database, { afterId: null, limit: 1 });
+    while (page.length > 0) {
+      seen.push(...page.map((listing) => listing.listingId));
+      page = await findLiveListingsPage(database, { afterId: seen.at(-1) ?? null, limit: 1 });
+    }
+
+    expect(seen.filter((id) => id === listingId)).toEqual([listingId]);
+    expect(seen).toEqual(seen.toSorted());
+  });
+
+  it("finds the live listing a sale came from, on the sale's marketplace only", async () => {
+    const externalListingId = await publishAs(`SOLD-${randomUUID()}`);
+    const { orderId } = await upsertMarketplaceOrder(database, tenants.tenantA, storeId, {
+      externalOrderId: `SOLD-${randomUUID()}`,
+      status: "paid",
+      totalCents: 21_990,
+      buyerName: "Ana",
+      orderedAt: new Date(),
+      items: [{ externalListingId, title: "Bolsa tiracolo", quantity: 1, unitPriceCents: 21_990 }],
+    });
+
+    const sold = await findLiveListingsSoldIn(database, { orderId, marketplace: "mock" });
+
+    expect(sold.map((listing) => listing.listingId)).toEqual([listingId]);
+    expect(await findLiveListingsSoldIn(database, { orderId, marketplace: "shopee" })).toEqual([]);
+  });
+
   it("pauses the live store with the loss reason and shows it in the bell", async () => {
-    const paused = await pauseListingsLosingMoney(database, tenants.tenantA, [
-      { listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" },
-    ]);
+    const paused = await pauseListingsLosingMoney(
+      database,
+      tenants.tenantA,
+      [{ listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" }],
+      "supplier_cost",
+    );
     const bell = await listNotificationEvents(database, {
       tenantId: tenants.tenantA,
       userId: randomUUID(),
@@ -116,9 +158,12 @@ describe("listing paused at a loss", () => {
   });
 
   it("puts the store back on sale when a new price pays", async () => {
-    await pauseListingsLosingMoney(database, tenants.tenantA, [
-      { listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" },
-    ]);
+    await pauseListingsLosingMoney(
+      database,
+      tenants.tenantA,
+      [{ listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" }],
+      "supplier_cost",
+    );
 
     const outcome = await updateListingPrice(database, tenants.tenantA, {
       listingId,
@@ -131,9 +176,12 @@ describe("listing paused at a loss", () => {
   });
 
   it("leaves another reseller's pause alone", async () => {
-    const paused = await pauseListingsLosingMoney(database, tenants.tenantB, [
-      { listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" },
-    ]);
+    const paused = await pauseListingsLosingMoney(
+      database,
+      tenants.tenantB,
+      [{ listingId, title: "Bolsa tiracolo", problem: "O preço mínimo é R$ 245,90" }],
+      "supplier_cost",
+    );
 
     expect(paused).toBe(0);
     expect(await targetState()).toEqual({ status: "published", pauseReason: null });

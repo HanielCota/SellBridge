@@ -349,7 +349,7 @@ function listingLoss(event: ListingLossEvent) {
   return {
     id: `loss:${event.entityId}`,
     title: `Anúncio pausado: ${event.listingTitle}`,
-    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    detail: "O preço de hoje dá prejuízo. Ajuste o preço.",
     href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
   };
 }

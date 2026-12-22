@@ -1,9 +1,18 @@
 import type { ListingPauseReason } from "@sellbridge/shared/listing-pause-reasons";
 import { logger } from "@sellbridge/shared/logger";
-import { listingLossPausedContent } from "@sellbridge/shared/notification-events";
-import { and, eq, inArray, or, sql } from "drizzle-orm";
+import {
+  type ListingLossCause,
+  listingLossPausedContent,
+} from "@sellbridge/shared/notification-events";
+import { and, asc, eq, gt, inArray, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
-import { listings, listingTargets, storeConnections, supplierProducts } from "../schema/index.ts";
+import {
+  listings,
+  listingTargets,
+  orderItems,
+  storeConnections,
+  supplierProducts,
+} from "../schema/index.ts";
 import type { ResumeCandidate } from "./listing-resume.ts";
 import { clipText, notifyWorkspace } from "./notification-producers.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
@@ -62,17 +71,8 @@ export function productsWithRaisedCost(
   });
 }
 
-/**
- * Every reseller's listing of the products that is live on at least one store, with the stores
- * and marketplaces it is live on: the ones a cost change can turn into a loss.
- */
-export async function findLiveListingsOfProducts(
-  database: Database,
-  productIds: readonly string[],
-): Promise<LiveListing[]> {
-  if (productIds.length === 0) {
-    return [];
-  }
+/** The listings in the scope live on at least one store, with the stores they are live on. */
+function selectLiveListings(database: Database, scope: SQL | undefined) {
   return database
     .select({
       tenantId: listings.tenantId,
@@ -90,13 +90,51 @@ export async function findLiveListingsOfProducts(
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))
     .innerJoin(listingTargets, eq(listingTargets.listingId, listings.id))
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
-    .where(
-      and(
-        inArray(listings.supplierProductId, [...productIds]),
-        eq(listingTargets.status, "published"),
-      ),
-    )
+    .where(and(scope, eq(listingTargets.status, "published")))
     .groupBy(listings.id, supplierProducts.id);
+}
+
+/**
+ * Every reseller's listing of the products that is live on at least one store, with the stores
+ * and marketplaces it is live on: the ones a cost change can turn into a loss.
+ */
+export async function findLiveListingsOfProducts(
+  database: Database,
+  productIds: readonly string[],
+): Promise<LiveListing[]> {
+  if (productIds.length === 0) {
+    return [];
+  }
+  return selectLiveListings(database, inArray(listings.supplierProductId, [...productIds]));
+}
+
+/** One page of every reseller's live listings, in id order: `afterId` is the last one read. */
+export async function findLiveListingsPage(
+  database: Database,
+  page: { afterId: string | null; limit: number },
+): Promise<LiveListing[]> {
+  return selectLiveListings(
+    database,
+    page.afterId === null ? undefined : gt(listings.id, page.afterId),
+  )
+    .orderBy(asc(listings.id))
+    .limit(page.limit);
+}
+
+/** The still live listings a sale of the marketplace came from; empty for another marketplace. */
+export async function findLiveListingsSoldIn(
+  database: Database,
+  sale: { orderId: string; marketplace: typeof storeConnections.$inferSelect.marketplace },
+): Promise<LiveListing[]> {
+  const sold = database
+    .select({ listingId: listingTargets.listingId })
+    .from(orderItems)
+    .innerJoin(listingTargets, eq(listingTargets.id, orderItems.listingTargetId))
+    .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
+    .where(
+      and(eq(orderItems.orderId, sale.orderId), eq(storeConnections.marketplace, sale.marketplace)),
+    );
+  return selectLiveListings(database, inArray(listings.id, sold));
 }
 
 /**
@@ -108,6 +146,7 @@ export async function pauseListingsLosingMoney(
   database: Database,
   tenantId: string,
   losing: readonly LosingListing[],
+  cause: ListingLossCause,
 ): Promise<number> {
   if (losing.length === 0) {
     return 0;
@@ -138,6 +177,7 @@ export async function pauseListingsLosingMoney(
         event: "listing_loss_paused",
         dedupeKey: `listing:${listing.listingId}:loss-paused:${at.toISOString()}`,
         content: listingLossPausedContent({
+          cause,
           listingTitle: clipText(listing.title, TITLE_LENGTH),
           priceAdvice: clipText(listing.problem, ADVICE_LENGTH),
         }),
@@ -145,6 +185,7 @@ export async function pauseListingsLosingMoney(
     }
     logger.info("listing.paused_at_loss", {
       tenantId,
+      cause,
       listings: pausedListings.size,
       stores: paused.length,
     });
