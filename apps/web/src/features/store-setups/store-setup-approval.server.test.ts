@@ -47,6 +47,7 @@ vi.mock("@/features/supplier-payments/asaas.server", () => ({
 vi.mock("@/lib/server/environment", () => ({
   environment: {
     APP_URL: "https://sellbridge.test",
+    UPLOADS_DIR: "./uploads-test",
     DEVELOPER_EMAILS: mocks.emails,
     STOCK_SAFETY_UNITS: 0,
     MIN_MARGIN_PERCENT: 0,

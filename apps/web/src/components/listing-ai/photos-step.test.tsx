@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { OwnCover } from "@/components/own-cover/use-own-cover";
 import type { ListingAiSlot } from "@/features/listing-ai/draft-summary";
 
 vi.mock("@/features/listing-ai/listing-ai.functions", () => ({
@@ -27,7 +28,16 @@ const idle: ListingAiSlot = {
 };
 const automatic = { draftId: automaticId, attempt: 0, description: null, title: null };
 
-function Step({ chosenDraftId }: { chosenDraftId: string | null }) {
+const noOwnCover: OwnCover = {
+  picker: { element: <></>, pick: () => undefined, adjust: () => undefined },
+  source: null,
+  wasSent: false,
+  chooseOwn: () => undefined,
+  chooseAi: () => undefined,
+};
+const ownSource = "/api/publicacao/foto-propria/tenant/photo.jpg";
+
+function Step({ chosenDraftId, own }: { chosenDraftId: string | null; own: OwnCover }) {
   const cover = useListingCover({
     productId,
     hasSupplierPhoto: true,
@@ -36,13 +46,13 @@ function Step({ chosenDraftId }: { chosenDraftId: string | null }) {
   });
   return (
     <>
-      <p>{photosStepSubtitle(cover)}</p>
-      <PhotosStep supplierImages={supplierImages} cover={cover} />
+      <p>{photosStepSubtitle(cover, own)}</p>
+      <PhotosStep supplierImages={supplierImages} cover={cover} own={own} />
     </>
   );
 }
 
-function render(cover: ListingAiSlot, chosenDraftId: string | null) {
+function render(cover: ListingAiSlot, chosenDraftId: string | null, own = noOwnCover) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["listing-ai", productId], {
     description: idle,
@@ -51,7 +61,7 @@ function render(cover: ListingAiSlot, chosenDraftId: string | null) {
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <Step chosenDraftId={chosenDraftId} />
+      <Step chosenDraftId={chosenDraftId} own={own} />
     </QueryClientProvider>,
   );
 }
@@ -89,6 +99,31 @@ describe("PhotosStep", () => {
     expect(html).toContain("A IA está fazendo a capa… leva até 1 minuto");
     expect(html).toContain("o anúncio vai ao ar sozinho quando ela ficar pronta");
     expect(html).not.toContain("Fazer outra");
+  });
+
+  it("offers her own photo beside the AI, which stays the default", () => {
+    const html = render({ ...idle, versions: [automatic] }, automaticId);
+
+    expect(html).toContain("Usar minha foto");
+    expect(html).not.toContain("Ajustar foto");
+    expect(html).not.toContain("Minha foto");
+  });
+
+  it("shows her photo as the cover and keeps the way back to the AI one", () => {
+    const own = { ...noOwnCover, source: ownSource, wasSent: true };
+
+    const html = render({ ...idle, versions: [automatic] }, automaticId, own);
+
+    expect(html).toContain(`src="${ownSource}" alt="Capa"`);
+    expect(html).toContain("A capa é a sua foto.");
+    expect(html).toContain("Ajustar foto");
+    expect(html).toContain("Trocar a minha");
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Capa da IA</);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Minha foto</);
+  });
+
+  it("lets her use her own photo while the AI is still on the first cover", () => {
+    expect(render({ ...idle, running: true }, null)).toContain("Usar minha foto");
   });
 
   it("closes the button once the three attempts are used", () => {
