@@ -539,3 +539,16 @@ test("volta um passo sem perder o que foi escrito, e o clique duplo não pula pa
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
 });
+
+test("recarregar no último passo volta às fotos, para ela rever o texto", async ({ page }) => {
+  await signUp(page, "Revendedora Recarrega");
+  await onboardWithBhBeauty(page);
+  await connectMockStore(page, "Loja Recarrega");
+  await openPublishFormForFirstProduct(page);
+  await writeTitleAndContinue(page, "Título que a página perde");
+
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
+  await expect(page).toHaveURL(/passo=fotos/);
+});
