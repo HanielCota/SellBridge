@@ -1,7 +1,7 @@
 import type { Database } from "@sellbridge/database";
 import {
   completeListingAiDraft,
-  countPaidCoversSince,
+  countCoversPaidOrAhead,
   failListingAiDraft,
   findListingAiDraftJob,
   listCoverFingerprints,
@@ -157,9 +157,10 @@ interface PhotoJob {
   readonly supplierPhoto: Photo;
 }
 
-/** Whether the covers paid in the last hour already reached the limit. */
+/** Whether the covers paid in the last hour, or running ahead of this one, reached the limit. */
 async function isCoverLimitReached(database: Database, draftId: string): Promise<boolean> {
-  const paid = await countPaidCoversSince(database, new Date(Date.now() - HOUR_IN_MS));
+  const since = new Date(Date.now() - HOUR_IN_MS);
+  const paid = await countCoversPaidOrAhead(database, { draftId, since });
 
   if (paid < MAX_COVERS_PER_HOUR) {
     return false;

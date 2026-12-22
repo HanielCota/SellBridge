@@ -8,7 +8,7 @@ import {
 } from "../testing/fixtures.ts";
 import {
   completeListingAiDraft,
-  countPaidCoversSince,
+  countCoversPaidOrAhead,
   failListingAiDraft,
   findListingAiDraftImage,
   findReadyListingAiPhotos,
@@ -300,6 +300,21 @@ async function coverOfNewProduct(fingerprints: readonly string[]) {
   return product.productId;
 }
 
+/** Reserves one cover of a product of its own, so every reservation is accepted. */
+async function reserveNewCover(): Promise<{ id: string; supplierProductId: string }> {
+  const supplierProductId = await coverOfNewProduct([]);
+  const reservation = await reserveListingAiDraft(database, {
+    ...coverRequest(tenantB),
+    supplierProductId,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    throw new Error(`Expected a reserved attempt, got ${reservation.outcome}`);
+  }
+
+  return { id: reservation.id, supplierProductId };
+}
+
 describe("covers of every reseller of a product", () => {
   it("lists the fingerprints of all resellers, only for that product", async () => {
     const first = await coverOfNewProduct(["00000000000000aa", "00000000000000bb"]);
@@ -310,15 +325,27 @@ describe("covers of every reseller of a product", () => {
     expect(fingerprints.toSorted()).toEqual(["00000000000000aa", "00000000000000bb"]);
   });
 
-  it("counts the covers already paid, not the ones still waiting", async () => {
+  it("counts the paid covers and the ones reserved before, never the ones reserved after", async () => {
     const since = new Date(Date.now() - 60_000);
-    const before = await countPaidCoversSince(database, since);
-    const paidProduct = await coverOfNewProduct(["00000000000000dd"]);
-    await reserveListingAiDraft(database, {
-      ...coverRequest(tenantB),
-      supplierProductId: paidProduct,
-    });
+    const { id: first } = await reserveNewCover();
+    const before = await countCoversPaidOrAhead(database, { draftId: first, since });
+    await coverOfNewProduct(["00000000000000dd"]);
+    const { id: second } = await reserveNewCover();
 
-    expect(await countPaidCoversSince(database, since)).toBe(before + 1);
+    expect(await countCoversPaidOrAhead(database, { draftId: first, since })).toBe(before + 1);
+    expect(await countCoversPaidOrAhead(database, { draftId: second, since })).toBe(before + 2);
+  });
+
+  it("counts a cover that may have been paid, but not one refused before any payment", async () => {
+    const since = new Date(Date.now() - 60_000);
+    const { id: stopped } = await reserveNewCover();
+    const { id: refused } = await reserveNewCover();
+    const { id: next } = await reserveNewCover();
+    const before = await countCoversPaidOrAhead(database, { draftId: next, since });
+
+    await failListingAiDraft(database, stopped, { reason: "generation_failed" });
+    await failListingAiDraft(database, refused, { reason: "rate_limited" });
+
+    expect(await countCoversPaidOrAhead(database, { draftId: next, since })).toBe(before - 1);
   });
 });

@@ -428,9 +428,21 @@ export async function listCoverFingerprints(
   return rows.flatMap(({ fingerprint }) => (fingerprint === null ? [] : [fingerprint]));
 }
 
-/** Covers, accepted or refused, the image AI was paid for since then, for all resellers. */
-export async function countPaidCoversSince(database: Database, since: Date): Promise<number> {
-  const [paid] = await database
+/**
+ * Covers of all resellers that spend the same hourly limit as this one: the ones paid since then,
+ * the ones that may have been (a timeout, or a worker that died before saving the cost) and the
+ * ones reserved before it that still run. Each run counts only the ones ahead of it, so several
+ * workers starting together never go past the limit, and none is refused for a later one.
+ */
+export async function countCoversPaidOrAhead(
+  database: Database,
+  { draftId, since }: { draftId: string; since: Date },
+): Promise<number> {
+  const own = database
+    .select({ createdAt: drafts.createdAt, id: drafts.id })
+    .from(drafts)
+    .where(eq(drafts.id, draftId));
+  const [spent] = await database
     .select({ covers: sql<number>`count(*)`.mapWith(Number) })
     .from(drafts)
     .where(
@@ -438,10 +450,15 @@ export async function countPaidCoversSince(database: Database, since: Date): Pro
         gte(drafts.createdAt, since),
         eq(drafts.kind, "photo"),
         eq(drafts.photoPosition, 0),
-        isNotNull(drafts.costUsdNanos),
+        or(
+          isNotNull(drafts.costUsdNanos),
+          eq(drafts.status, "ready"),
+          eq(drafts.failureReason, "generation_failed"),
+          and(eq(drafts.status, "pending"), sql`(${drafts.createdAt}, ${drafts.id}) < (${own})`),
+        ),
       ),
     );
-  return paid?.covers ?? 0;
+  return spent?.covers ?? 0;
 }
 
 export async function findListingAiDraftImage(database: Database, id: string) {
