@@ -42,6 +42,7 @@ export type ListingAiDraftResult = Pick<
   | "title"
   | "image"
   | "imageMimeType"
+  | "coverFingerprint"
   | "inputTokens"
   | "textOutputTokens"
   | "imageOutputTokens"
@@ -397,6 +398,45 @@ export function listEarlierListingAiPhotos(
     )
     .orderBy(desc(drafts.createdAt))
     .limit(MAX_EARLIER_PHOTOS);
+}
+
+/** Enough to keep a very popular product apart without loading its whole history. */
+const MAX_COMPARED_COVERS = 5_000;
+
+/** Fingerprints of the covers any reseller already has for the product, newest first. */
+export async function listCoverFingerprints(
+  database: Database,
+  supplierProductId: string,
+): Promise<string[]> {
+  const rows = await database
+    .select({ fingerprint: drafts.coverFingerprint })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, supplierProductId),
+        eq(drafts.status, "ready"),
+        isNotNull(drafts.coverFingerprint),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+    .limit(MAX_COMPARED_COVERS);
+  return rows.flatMap(({ fingerprint }) => (fingerprint === null ? [] : [fingerprint]));
+}
+
+/** Covers, accepted or refused, the image AI was paid for since then, for all resellers. */
+export async function countPaidCoversSince(database: Database, since: Date): Promise<number> {
+  const [paid] = await database
+    .select({ covers: sql<number>`count(*)`.mapWith(Number) })
+    .from(drafts)
+    .where(
+      and(
+        gte(drafts.createdAt, since),
+        eq(drafts.kind, "photo"),
+        eq(drafts.photoPosition, 0),
+        isNotNull(drafts.costUsdNanos),
+      ),
+    );
+  return paid?.covers ?? 0;
 }
 
 export async function findListingAiDraftImage(database: Database, id: string) {

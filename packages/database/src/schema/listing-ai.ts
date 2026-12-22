@@ -95,6 +95,8 @@ export const listingAiDrafts = pgTable(
     title: text(),
     image: bytea(),
     imageMimeType: text(),
+    /** 64-bit difference hash of an accepted cover, so no other reseller gets one like it. */
+    coverFingerprint: text(),
     model: text().notNull(),
     inputTokens: integer(),
     textOutputTokens: integer(),
@@ -118,6 +120,10 @@ export const listingAiDrafts = pgTable(
     index("listing_ai_draft_family_idx").on(table.familyId),
     index("listing_ai_draft_product_idx").on(table.tenantId, table.supplierProductId),
     index("listing_ai_draft_created_idx").on(table.createdAt),
+    index("listing_ai_draft_fingerprint_idx")
+      .on(table.supplierProductId, table.createdAt)
+      .where(sql`${table.coverFingerprint} is not null`),
+    check("listing_ai_draft_fingerprint_check", sql`${table.coverFingerprint} ~ '^[0-9a-f]{16}$'`),
     check("listing_ai_draft_attempt_check", sql`${table.attempt} between 0 and 3`),
     check("listing_ai_draft_kind_check", sql`${table.kind} in ('photo', 'description', 'title')`),
     check("listing_ai_draft_status_check", sql`${table.status} in ('pending', 'ready', 'failed')`),

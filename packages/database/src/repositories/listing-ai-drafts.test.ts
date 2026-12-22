@@ -8,9 +8,11 @@ import {
 } from "../testing/fixtures.ts";
 import {
   completeListingAiDraft,
+  countPaidCoversSince,
   failListingAiDraft,
   findListingAiDraftImage,
   findReadyListingAiPhotos,
+  listCoverFingerprints,
   listListingAiDrafts,
   listOtherResellersTitles,
   reserveAutomaticListingAiDraft,
@@ -250,5 +252,60 @@ describe("reserveAutomaticListingAiDraft", () => {
     const manual = await reserveListingAiDraft(database, coverRequest(tenantB, 8));
 
     expect(manual).toEqual({ outcome: "already_running" });
+  });
+});
+
+/** A new product whose covers were accepted for one reseller after the other. */
+async function coverOfNewProduct(fingerprints: readonly string[]) {
+  const product = await createTestSupplierProduct(database, {
+    sku: `AI-${randomUUID().slice(0, 8)}`,
+    title: "Caneca",
+    costCents: 1_000,
+    suggestedPriceCents: 2_990,
+  });
+  cleanups.push(product.cleanup);
+  const owners = [tenantA, tenantB];
+
+  for (const [index, coverFingerprint] of fingerprints.entries()) {
+    const reservation = await reserveListingAiDraft(database, {
+      ...coverRequest(owners[index % owners.length] ?? tenantA),
+      supplierProductId: product.productId,
+    });
+
+    if (reservation.outcome !== "reserved") {
+      throw new Error(`Expected a reserved attempt, got ${reservation.outcome}`);
+    }
+
+    await completeListingAiDraft(database, reservation.id, {
+      image: Buffer.from([1]),
+      imageMimeType: "image/png",
+      coverFingerprint,
+      costUsdNanos: 1,
+    });
+  }
+
+  return product.productId;
+}
+
+describe("covers of every reseller of a product", () => {
+  it("lists the fingerprints of all resellers, only for that product", async () => {
+    const first = await coverOfNewProduct(["00000000000000aa", "00000000000000bb"]);
+    await coverOfNewProduct(["00000000000000cc"]);
+
+    const fingerprints = await listCoverFingerprints(database, first);
+
+    expect(fingerprints.toSorted()).toEqual(["00000000000000aa", "00000000000000bb"]);
+  });
+
+  it("counts the covers already paid, not the ones still waiting", async () => {
+    const since = new Date(Date.now() - 60_000);
+    const before = await countPaidCoversSince(database, since);
+    const paidProduct = await coverOfNewProduct(["00000000000000dd"]);
+    await reserveListingAiDraft(database, {
+      ...coverRequest(tenantB),
+      supplierProductId: paidProduct,
+    });
+
+    expect(await countPaidCoversSince(database, since)).toBe(before + 1);
   });
 });

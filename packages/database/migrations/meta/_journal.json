@@ -1121,6 +1121,13 @@
       "when": 1797608364980,
       "tag": "0159_store_setup_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797900798138,
+      "tag": "0160_cover_fingerprints",
+      "breakpoints": true
     }
   ]
 }
