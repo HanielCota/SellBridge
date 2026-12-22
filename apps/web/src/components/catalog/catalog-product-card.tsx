@@ -1,6 +1,9 @@
 import { CheckCircleIcon, DangerCircleIcon, PaletteIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
-import type { StoreCatalogProduct } from "@sellbridge/database/repositories";
+import type {
+  SellableCatalogProduct,
+  StoreCatalogProduct,
+} from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
 import { SmartDate } from "@/components/data/smart-date";
@@ -43,7 +46,7 @@ export function PriceLines({
   soldOut,
   channels,
 }: {
-  product: StoreCatalogProduct;
+  product: SellableCatalogProduct;
   soldOut: boolean;
   channels: SaleChannels;
 }) {
