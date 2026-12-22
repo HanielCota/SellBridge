@@ -214,6 +214,17 @@ function openAiAnswering(photo: Buffer, sameProduct: boolean) {
 const PHOTO_COST = 26_820_000;
 const CHECK_COST = 3_500_000;
 
+/** Answers the photo request, but refuses the product check with this HTTP status. */
+function openAiRefusingTheCheck(status: number) {
+  return vi.fn<typeof fetch>(async (address) => {
+    if (address === "https://api.openai.com/v1/images/edits") {
+      return openAiPhoto(PRODUCT_ON_WHITE);
+    }
+
+    return Response.json({ error: { code: "refused", type: "test" } }, { status });
+  });
+}
+
 function supplierPhotoDownload(photo: Buffer = SUPPLIER_PHOTO) {
   return vi.fn<PhotoDownload>(async () => ({
     status: 200,
@@ -295,6 +306,43 @@ describe("createListingAiDraftProcessor", () => {
 
     expect(outcome).toBe("ready");
   });
+
+  it.each([
+    { status: 403, failureReason: "not_configured", isReported: true },
+    { status: 404, failureReason: "generation_failed", isReported: true },
+    { status: 503, failureReason: "generation_failed", isReported: true },
+    { status: 429, failureReason: "rate_limited", isReported: false },
+  ])(
+    "accepts no cover when the product check answers $status, keeps its cost and tells the team",
+    async ({ status, failureReason, isReported }) => {
+      const id = await reserve("photo", 0);
+      const fetchImplementation = openAiRefusingTheCheck(status);
+      const errorLog = vi.spyOn(logger, "error");
+      const process = createListingAiDraftProcessor({
+        database,
+        keys: KEYS,
+        fetchImplementation,
+        downloadImage: supplierPhotoDownload(),
+      });
+
+      try {
+        await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+        expect(await draftRow(id)).toMatchObject({
+          failureReason,
+          image: null,
+          costUsdNanos: PHOTO_COST,
+        });
+        expect(fetchImplementation).toHaveBeenCalledTimes(2);
+        const reported = errorLog.mock.calls.filter(
+          ([event]) => event === "listing_ai.cover_check_unavailable",
+        );
+        expect(reported).toHaveLength(isReported ? 1 : 0);
+      } finally {
+        errorLog.mockRestore();
+      }
+    },
+  );
 
   it("makes no cover, and pays nothing, past the hourly limit", async () => {
     const paid = await database

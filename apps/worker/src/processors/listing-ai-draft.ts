@@ -30,6 +30,7 @@ import {
   type CameraAngle,
   type ListingAiProviderKeys,
   type Photo,
+  type ProviderRefusal,
 } from "../lib/listing-ai-provider.ts";
 import { checkSameProduct } from "../lib/product-check.ts";
 import { makeDistinctCover } from "./listing-ai-cover-photo.ts";
@@ -192,11 +193,53 @@ async function knownFingerprints(
   }
 }
 
+type CheckAccess = Pick<Parameters<typeof checkSameProduct>[0], "apiKey" | "fetchImplementation">;
+
+const REFUSALS_REPORTED_ELSEWHERE: ReadonlySet<ProviderRefusal> = new Set([
+  "out_of_credit",
+  "rate_limited",
+]);
+
+/**
+ * Without the check no new cover is accepted, for any reseller, and each try still pays for its
+ * photo: the team must hear that it is the check that is down, not the photo.
+ */
+function reportCheckUnavailable(error: unknown, draft: DraftJob): void {
+  const provider = error instanceof ListingAiProviderError ? error : null;
+
+  if (provider !== null && REFUSALS_REPORTED_ELSEWHERE.has(provider.refusal)) {
+    return;
+  }
+
+  logger.error("listing_ai.cover_check_unavailable", {
+    draftId: draft.id,
+    tenantId: draft.tenantId,
+    status: provider?.status,
+    providerCode: provider?.errorCode.code,
+    cause: error instanceof Error ? error.message : "unknown",
+    reason:
+      "A IA que confere se a capa mostra o mesmo produto não atendeu, e sem ela nenhuma capa nova é aceita. Confira na conta da IA de imagem se a chave pode usar o modelo de conferência.",
+  });
+}
+
+async function checkCover(
+  { draft, supplierPhoto }: PhotoJob,
+  access: CheckAccess,
+  image: Uint8Array,
+): ReturnType<typeof checkSameProduct> {
+  const aiPhoto = { bytes: image, mimeType: "image/png" };
+
+  try {
+    return await checkSameProduct({ ...access, supplierPhoto, aiPhoto });
+  } catch (error) {
+    reportCheckUnavailable(error, draft);
+    throw error;
+  }
+}
+
 /** The reseller's own cover: unlike the supplier's and every other reseller's, same product. */
-async function photographCover(
-  { database, provider, draft, supplierPhoto }: PhotoJob,
-  check: Pick<Parameters<typeof checkSameProduct>[0], "apiKey" | "fetchImplementation">,
-): Promise<Outcome> {
+async function photographCover(job: PhotoJob, access: CheckAccess): Promise<Outcome> {
+  const { database, provider, draft, supplierPhoto } = job;
   const references = await referencesFor(database, draft, supplierPhoto.bytes);
   const known = await knownFingerprints(database, draft, supplierPhoto);
   const { cover, usage, error } = await makeDistinctCover({
@@ -209,12 +252,7 @@ async function photographCover(
     }),
     generate: (scene) => provider.image(supplierPhoto, coverPrompt(scene)),
     place: (image) => placedUnlike(image, known, seedFrom(draft.id)),
-    check: (image) =>
-      checkSameProduct({
-        ...check,
-        supplierPhoto,
-        aiPhoto: { bytes: image, mimeType: "image/png" },
-      }),
+    check: (image) => checkCover(job, access, image),
     distinctness: async (image) =>
       (await photoDistinctness(
         { draftId: draft.id, references, difference: photoDifference },
