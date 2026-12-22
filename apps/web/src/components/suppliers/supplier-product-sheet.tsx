@@ -149,6 +149,7 @@ export function SupplierProductSheet({
             stores={footer.stores}
             isAdding={sell.isPending}
             error={sell.error}
+            onStoreChange={sell.reset}
             onBack={backToDetails}
             onConfirm={(storeId) => sell.mutate({ product, storeId })}
           />

@@ -18,6 +18,8 @@ export function useSellSupplierProduct() {
   const navigate = useNavigate();
   const invalidateStores = useInvalidateStores();
   return useMutation({
+    // Paused until the internet returns, it would hold the window shut without saying why.
+    networkMode: "always",
     mutationFn: ({ product, storeId }: { product: SellableCatalogProduct; storeId: string }) =>
       addStoreSupplierFn({
         data: { storeConnectionId: storeId, supplierId: product.supplierId },

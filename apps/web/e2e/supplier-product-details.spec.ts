@@ -169,3 +169,40 @@ test("o cartão abre os detalhes e o botão verde leva ao Catálogo no produto",
   await publish.click();
   await expect(page).toHaveURL(/\/publicacoes\/nova\?productId=/);
 });
+
+/** The window's store question for the hairband, with every store of the account to choose from. */
+async function askStoreForHairband(page: Page) {
+  await openSupplier(page);
+  await page.getByRole("button", { name: HAIRBAND }).click();
+  await page
+    .getByRole("dialog", { name: HAIRBAND })
+    .getByRole("button", { name: "Vender este produto" })
+    .click();
+  return page.getByRole("dialog", { name: "Em qual loja você quer vender?" });
+}
+
+test("sem internet, a janela avisa na hora e o aviso some ao escolher outra loja", async ({
+  page,
+}) => {
+  test.setTimeout(120_000);
+  const email = await signUp(page, "Revendedora Sem Internet");
+  await completeOnboarding(page);
+  await addStore(email, "Loja Um");
+  await addStore(email, "Loja Dois");
+  const question = await askStoreForHairband(page);
+  const confirm = question.getByRole("button", { name: "Adicionar e ver no Catálogo" });
+
+  await page.route("**/_serverFn/**", (route) => route.abort("internetdisconnected"));
+  await page.evaluate(() => window.dispatchEvent(new Event("offline")));
+  await confirm.click();
+  await expect(question.getByRole("alert")).toHaveText(
+    "Sem conexão. Confira a internet e tente de novo.",
+  );
+  await question.getByText("Loja Dois").click();
+  await expect(question.getByRole("alert")).toHaveCount(0);
+
+  await page.unroute("**/_serverFn/**");
+  await page.evaluate(() => window.dispatchEvent(new Event("online")));
+  await confirm.click();
+  await expect(page.getByText("Fornecedor adicionado a Loja Dois.")).toBeVisible();
+});

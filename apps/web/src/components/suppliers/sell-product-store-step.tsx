@@ -92,16 +92,25 @@ export function SellProductStoreStep({
   stores,
   isAdding,
   error,
+  onStoreChange,
   onBack,
   onConfirm,
 }: {
   stores: readonly SellProductStore[];
   isAdding: boolean;
   error: Error | null;
+  /** The refusal on screen was about the store marked before. */
+  onStoreChange: () => void;
   onBack: () => void;
   onConfirm: (storeId: string) => void;
 }) {
   const [storeId, setStoreId] = useState(stores[0]?.id ?? null);
+
+  function chooseStore(chosenId: string) {
+    setStoreId(chosenId);
+    onStoreChange();
+  }
+
   return (
     <form
       className="grid gap-5"
@@ -120,7 +129,7 @@ export function SellProductStoreStep({
           O fornecedor entra na loja escolhida. Os anúncios que ela já tem continuam iguais.
         </DialogDescription>
       </DialogHeader>
-      <StoreOptions stores={stores} value={storeId} disabled={isAdding} onChange={setStoreId} />
+      <StoreOptions stores={stores} value={storeId} disabled={isAdding} onChange={chooseStore} />
       {error === null ? null : (
         <p role="alert" className="text-sm text-destructive">
           {errorMessage(error)}
