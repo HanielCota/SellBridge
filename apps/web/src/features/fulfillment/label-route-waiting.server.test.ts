@@ -3,10 +3,21 @@ import {
   LABEL_WAIT_STEP_CAUSES,
   marketplaceError,
 } from "@sellbridge/marketplaces";
+import { conflictError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const ORDER_ID = "0b6f7c1e-3f1a-4c55-9a51-6a2f8d2c9e10";
+
+const SENDER = {
+  street: "Rua das Fábricas",
+  number: "250",
+  complement: "",
+  neighborhood: "Centro",
+  city: "Divinópolis",
+  state: "MG",
+  cep: "35500024",
+};
 
 const mocks = vi.hoisted(() => ({
   recordLabelsWaiting: vi.fn<(...input: unknown[]) => Promise<void>>(),
@@ -35,6 +46,7 @@ vi.mock("@/features/fulfillment/marketplace.server", () => ({
   shopeePickupStep: mocks.shopeePickupStep,
 }));
 
+import { senderToRegisterMessage } from "@/features/fulfillment/shopee-pickup";
 import { LABEL_READER_HEADER } from "@/features/fulfillment/label-reader";
 import { Route } from "@/routes/api/pedidos/$orderId/etiqueta";
 
@@ -242,6 +254,26 @@ describe("label that never comes out", () => {
 });
 
 describe("reseller label request", () => {
+  it("shows the supplier's address to register and keeps it out of the log", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.shopeePickupStep.mockResolvedValue({ kind: "proceed", pickup: undefined });
+    mocks.loadMarketplaceLabel.mockRejectedValue(
+      conflictError(senderToRegisterMessage("Loja Centro", SENDER)),
+    );
+
+    const response = await postLabel(resellerLabelRequest());
+
+    expect(await response.text()).toContain("Rua das Fábricas, 250");
+    expect(warn).toHaveBeenCalledWith(
+      "web.label_refused",
+      expect.objectContaining({
+        orderId: ORDER_ID,
+        tenantId: "tenant",
+        reason: expect.stringMatching(/coleta e devolução\. Nenhuma etiqueta foi gerada\.$/),
+      }),
+    );
+  });
+
   it("leaves a supplier's parcel to the supplier and does not reach Shopee", async () => {
     mocks.supplierShipsOrder.mockResolvedValue(true);
 

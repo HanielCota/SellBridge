@@ -12,6 +12,7 @@ import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { BatchLabelsInput } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { keepLabelRecord } from "@/features/fulfillment/label-records.server";
+import { withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import {
   type BatchLabelAsk,
   loadMarketplaceLabels,
@@ -44,19 +45,28 @@ function refusalReason(supplierId: string, error: unknown): string {
 
 /**
  * Each refused label with the reason the supplier saw, one Problemas row per parcel: the batch
- * line only counts them, and support could not tell why a parcel never got its label. A label
- * Shopee is still preparing is left out: it comes out on its own.
+ * line only counts them, and support could not tell why a parcel never got its label. Left out: a
+ * label Shopee is still preparing (it comes out on its own), a pickup the supplier only has to
+ * confirm, and an id that is not one of the supplier's parcels.
  */
-function reportRefusedLabels(supplierId: string, results: readonly LabelItemResult[]) {
+function reportRefusedLabels(
+  supplierId: string,
+  candidates: readonly LabelCandidate[],
+  results: readonly LabelItemResult[],
+) {
+  const ownIds = new Set(candidates.map((candidate) => candidate.id));
   for (const result of results) {
     if (result.printed || result.stillPreparing === true) {
+      continue;
+    }
+    if (result.reason === PICKUP_TO_CONFIRM || !ownIds.has(result.shipmentId)) {
       continue;
     }
     logger.warn("supplier_panel.label_refused", {
       supplierId,
       shipmentId: result.shipmentId,
       problemKey: result.shipmentId,
-      reason: result.reason,
+      reason: withoutSenderAddress(result.reason),
     });
   }
 }
@@ -153,7 +163,7 @@ export async function printSupplierLabels(input: BatchLabelsInput): Promise<Batc
     results.push(...store.results);
     files.push(...store.files);
   }
-  reportRefusedLabels(input.supplierId, results);
+  reportRefusedLabels(input.supplierId, candidates, results);
   const printedCount = results.filter((result) => result.printed).length;
   logger.info("supplier_panel.batch_labels", {
     supplierId: input.supplierId,

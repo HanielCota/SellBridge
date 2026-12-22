@@ -33,6 +33,7 @@ import {
 } from "@/features/fulfillment/label-waiting-page";
 import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
 import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
+import { withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
@@ -397,7 +398,7 @@ async function handleLabel(request: Request, orderId: string) {
       code: isAppError(error) ? error.code : "UNEXPECTED",
       ...labelRefusalSubject(orderId),
       ...(tenantId === undefined ? {} : { tenantId }),
-      ...(isAppError(error) ? { reason: message } : { error }),
+      ...(isAppError(error) ? { reason: withoutSenderAddress(message) } : { error }),
     });
     if (isLabelReaderRequest(request)) {
       return labelReaderResponse({ kind: "refused", message }, status);

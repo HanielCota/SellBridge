@@ -15,6 +15,7 @@ import {
 import { readSupplierFiscalProfile } from "@sellbridge/shared/supplier-fiscal";
 import type { PickupConfirmation, PickupMissing } from "@/features/fulfillment/pickup-page";
 import {
+  senderToRegisterMessage,
   type SupplierAddress,
   supplierAddressLines,
   supplierPickup,
@@ -259,9 +260,7 @@ function shopSenderRefusalError(
       `A loja ${shopName} tem mais de um endereço igual ao do fornecedor na Shopee. O revendedor precisa deixar só um, marcado como coleta e devolução. Nenhuma etiqueta foi gerada.`,
     );
   }
-  return conflictError(
-    `A loja ${shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. O revendedor precisa cadastrar e marcar como coleta e devolução: ${supplierAddressLines(refusal.address).join(" · ")}. Nenhuma etiqueta foi gerada.`,
-  );
+  return conflictError(senderToRegisterMessage(shopName, refusal.address));
 }
 
 /** A database error is not caught here: inside the shop lock it ends the whole transaction. */
