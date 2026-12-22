@@ -156,17 +156,19 @@ async function settledCoverRows(dependencies: AiCoverDependencies, publication: 
  * Makes sure a publication goes out with an AI cover (decisions of 01/12 and 07/12/2026): it
  * reuses the cover the reseller already has, or runs the free automatic one now, and puts it on
  * the listing. When the AI could not make it, the publication waits and a later pass tries again,
- * up to the limits of `nextAutomaticCoverStep`; it never goes out with the supplier's photo. A gallery the reseller chose is kept as it is.
+ * up to the limits of `nextAutomaticCoverStep`; it never goes out with the supplier's photo. A cover
+ * the reseller chose is kept as it is; a gallery that only changed other photos still gets one.
  */
 export async function prepareAiCover(
   dependencies: AiCoverDependencies,
   publication: CoverPublication,
 ): Promise<AiCoverOutcome> {
-  if (publication.listingImageUrls !== null) {
+  const sourceImageUrl = publication.supplierImageUrls[COVER_POSITION];
+  const chosenGallery = publication.listingImageUrls;
+
+  if (chosenGallery !== null && chosenGallery[COVER_POSITION] !== sourceImageUrl) {
     return { kind: "chosen_by_reseller" };
   }
-
-  const sourceImageUrl = publication.supplierImageUrls[COVER_POSITION];
 
   if (sourceImageUrl === undefined) {
     return { kind: "no_photo" };
@@ -192,12 +194,16 @@ export async function prepareAiCover(
     return { kind, cause };
   }
 
-  const gallery = publication.supplierImageUrls.map((image, position) =>
+  const gallery = (chosenGallery ?? publication.supplierImageUrls).map((image, position) =>
     position === COVER_POSITION ? listingAiPhotoUrl(dependencies.appUrl, cover.id) : image,
   );
   await putAiGalleryOnListing(
     dependencies.database,
-    { tenantId: publication.tenantId, listingId: publication.listingId },
+    {
+      tenantId: publication.tenantId,
+      listingId: publication.listingId,
+      supplierCover: sourceImageUrl,
+    },
     gallery,
   );
   return { kind: "ai_cover" };
