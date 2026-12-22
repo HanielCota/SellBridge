@@ -29,6 +29,7 @@ const OTHER_RESELLER_TITLE = "Jogo com 10 Panos de Prato Floral Feminino Algodã
 const KEYS = { deepSeekApiKey: "test-key", openAiApiKey: "test-key" };
 const cleanups: (() => Promise<void>)[] = [];
 let tenantId = "";
+let otherTenantId = "";
 let productId = "";
 
 beforeAll(async () => {
@@ -42,12 +43,13 @@ beforeAll(async () => {
     .update(schema.supplierProducts)
     .set({ description: "Panos de prato de algodão." })
     .where(eq(schema.supplierProducts.id, product.productId));
-  const [, otherTenantId] = tenants.ids;
+  const [, secondTenantId] = tenants.ids;
 
-  if (otherTenantId === undefined) {
+  if (secondTenantId === undefined) {
     throw new Error("second tenant not created");
   }
 
+  otherTenantId = secondTenantId;
   tenantId = tenants.first;
   productId = product.productId;
   const otherStore = await createTestStore(environment, otherTenantId);
@@ -143,7 +145,115 @@ describe("writeListingTitle", () => {
       result: { title: "Panos de Prato Kit com 10 Floral Feminino de Algodão 40x60cm" },
     });
     expect(request.messages[1].content).toContain(OTHER_RESELLER_TITLE);
-    expect(request.messages[0].content).toContain("the same words in another order count");
+    expect(request.messages[0].content).toContain("another order of the same words does not count");
+  });
+
+  it("cuts a title longer than 60 characters at a whole word instead of holding the publication", async () => {
+    const tooLong = "Panos de Prato Floral Feminino Algodão 40x60cm Kit com 10 Unidades Lindas";
+    const provider = createListingAiProvider(KEYS, aiAnswering(tooLong));
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: "Panos de Prato Floral Feminino Algodão 40x60cm Kit com 10" },
+    });
+  });
+
+  it("tells the AI the words every title must keep and the supplier's description", async () => {
+    const fetchImplementation = aiAnswering("Jogo de 10 Panos de Prato Feminino 40x60cm Bordado");
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[0]?.[1]?.body;
+    const request = typeof body === "string" ? JSON.parse(body) : null;
+    const sent = JSON.parse(request.messages[1].content);
+    expect(sent.requiredWords).toEqual(["10", "Panos", "Feminino", "40x60cm"]);
+    expect(sent.supplierDescription).toBe("Panos de prato de algodão.");
+  });
+
+  it("picks the title that changes the most words against other resellers' titles", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const moreDifferent = "Panos de Copa Estampa Floral 10 Feminino Algodão 40x60cm";
+    const provider = createListingAiProvider(
+      KEYS,
+      aiAnswering(`${oneWordChanged}\n${moreDifferent}`),
+    );
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: moreDifferent } });
+  });
+
+  it("asks once more and then uses a title changing one word rather than holding the publication", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const fetchImplementation = aiAnswering(oneWordChanged);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[1]?.[1]?.body;
+    const retry = typeof body === "string" ? JSON.parse(body) : null;
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(retry.messages[0].content).toContain("change at least two words");
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: oneWordChanged } });
+  });
+
+  it("uses the title it already has when the corrected request fails", async () => {
+    const oneWordChanged = "Conjunto 10 Panos de Prato Floral Feminino Algodão 40x60cm";
+    const fetchImplementation = vi
+      .fn<typeof fetch>()
+      .mockImplementationOnce(aiAnswering(oneWordChanged))
+      .mockRejectedValueOnce(new Error("The operation timed out"));
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(fetchImplementation).toHaveBeenCalledTimes(2);
+    expect(outcome).toMatchObject({
+      kind: "ready",
+      result: { title: oneWordChanged, inputTokens: 120 },
+    });
+  });
+
+  it("tells the AI the title was too long when the cut dropped a number", async () => {
+    const tooLong = "Panos de Prato Floral Feminino Algodão Macio Estampado Kit com 10 40x60cm";
+    const fetchImplementation = aiAnswering(tooLong);
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+
+    await writeListingTitle(database, provider, draft);
+
+    const body = fetchImplementation.mock.calls[1]?.[1]?.body;
+    const retry = typeof body === "string" ? JSON.parse(body) : null;
+    expect(retry.messages[0].content).toContain("had the wrong length");
+  });
+
+  it("picks another title when the best one is a ready draft of a reseller not published yet", async () => {
+    const taken = "Panos de Copa Estampa Floral 10 Feminino Algodão 40x60cm";
+    const free = "Panos de Cozinha Floral 10 Peças Feminino Algodão 40x60cm";
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+    await database.insert(schema.listingAiDrafts).values({
+      tenantId: otherTenantId,
+      supplierProductId: productId,
+      kind: "title",
+      photoPosition: PRODUCT_TITLE_POSITION,
+      attempt: 0,
+      status: "ready",
+      title: taken,
+      model: LISTING_AI_DESCRIPTION_MODEL,
+    });
+    const provider = createListingAiProvider(KEYS, aiAnswering(`${taken}\n${free}`));
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: free } });
   });
 
   it("refuses a title another reseller already uses for the product", async () => {

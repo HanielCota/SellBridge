@@ -396,13 +396,14 @@ test("recusa no servidor publicar um produto sem estoque", async ({ page }) => {
 test("publicar sem lojas conectadas leva à conexão de loja", async ({ page }) => {
   await signUp(page, "Revendedor Sem Loja");
   await onboardWithBhBeauty(page);
-  // No store sells BH Beauty yet: the supplier page disables "Publicar" and says why.
+  // No store sells BH Beauty yet: the supplier page offers no "Publicar" and says why.
   await gotoHydrated(page, "/fornecedores");
   await page.getByRole("link", { name: "BH Beauty Distribuidora" }).click();
   await expect(
     page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publicar" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Publicar", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Publicar", exact: true })).toHaveCount(0);
   // An old link to the publish form still points to connecting a store.
   await gotoHydrated(page, `/publicacoes/nova?productId=${await inStockProductId()}`);
   await expect(

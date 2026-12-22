@@ -1,4 +1,4 @@
-/** The hint beside "Vender este fornecedor" while no store of the account sells this supplier. */
+/** The hint below "Vender os produtos dele" while no store of the account sells this supplier. */
 export const PUBLISH_NEEDS_STORE_HINT =
   "Para publicar, adicione este fornecedor a uma das suas lojas.";
 
