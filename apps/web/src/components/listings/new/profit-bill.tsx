@@ -1,58 +1,23 @@
 import { formatCents } from "@sellbridge/shared/money";
-import { Icon } from "@/components/icons/icon";
-import { AltArrowDownIcon } from "@/components/icons/solar";
-import {
-  FeeLines,
-  PROFIT_SPLIT_COLORS,
-  ProfitSplitBar,
-  ProfitSplitLine,
-  profitTone,
-} from "@/components/listings/profit-split";
-import { RatesNotes } from "@/components/listings/rates-notes";
+import { type ReactNode } from "react";
+import { marketplaceFeeLabel } from "@/components/listings/profit-split";
+import { HintedText } from "@/components/ui/hint";
 import { type ListingProduct } from "@/features/listings/listing-form-schema";
-import type { RatesSource } from "@/features/listings/mercado-livre-rates-note";
+import { missingWeightNote, type RatesSource } from "@/features/listings/mercado-livre-rates-note";
 import { type ProfitEstimate } from "@/features/listings/profit";
+import { TERM_HINTS } from "@/components/icons/action-icons";
 import { cn } from "@/lib/utils";
 
-function costLabel(product: ListingProduct): string {
-  return product.catalogKind === "seller"
-    ? "Seu custo por unidade"
-    : "Custo por unidade do fornecedor";
-}
-
-function BillLines({
-  product,
-  estimate,
-  priceCents,
-}: {
-  product: ListingProduct;
-  estimate: ProfitEstimate;
-  priceCents: number;
-}) {
-  const isLoss = estimate.profitCents < 0;
+function BillLine({ label, value }: { label: ReactNode; value: string }) {
   return (
-    <dl className="space-y-1.5 text-sm">
-      <ProfitSplitLine
-        swatch={PROFIT_SPLIT_COLORS.cost}
-        label={costLabel(product)}
-        value={formatCents(product.costCents)}
-      />
-      <FeeLines estimate={estimate} />
-      <ProfitSplitLine
-        swatch={isLoss ? PROFIT_SPLIT_COLORS.loss : PROFIT_SPLIT_COLORS.profit}
-        label={isLoss ? "Seu prejuízo" : "Seu lucro"}
-        value={formatCents(Math.abs(estimate.profitCents))}
-        valueClassName={cn("font-medium", profitTone(estimate.profitCents, estimate.marginPercent))}
-      />
-      <div className="flex items-center justify-between border-t border-border pt-2 font-medium">
-        <dt>Preço de venda</dt>
-        <dd className="tabular-nums">{formatCents(priceCents)}</dd>
-      </div>
-    </dl>
+    <div className="flex justify-between gap-3">
+      <dt>{label}</dt>
+      <dd className="whitespace-nowrap tabular-nums">{value}</dd>
+    </div>
   );
 }
 
-/** "Ver a conta": where the price goes, folded for whoever wants to check it. */
+/** "Em cada venda": where the price goes and, at the end, what is left for her. */
 export function ProfitBill({
   product,
   estimate,
@@ -65,25 +30,48 @@ export function ProfitBill({
   /** Where the Mercado Livre numbers came from; null when they are the estimate. */
   ratesSource: RatesSource | null;
 }) {
+  const isLoss = estimate.profitCents < 0;
+  const isApproximate = ratesSource === null || missingWeightNote(product.weightGrams) !== null;
   return (
-    <details className="group">
-      <summary className="flex min-h-11 w-fit cursor-pointer list-none items-center gap-1.5 rounded-lg text-sm font-medium outline-none focus-visible:ring-3 focus-visible:ring-ring/50 [&::-webkit-details-marker]:hidden">
-        Ver a conta
-        <Icon
-          icon={AltArrowDownIcon}
-          aria-hidden="true"
-          className="size-4 text-muted-foreground transition-transform duration-200 group-open:rotate-180 motion-reduce:transition-none"
-        />
-      </summary>
-      <div id="price-bill" className="space-y-4 pt-1">
-        <ProfitSplitBar
-          costCents={product.costCents}
-          feeCents={estimate.feeCents}
-          profitCents={estimate.profitCents}
-        />
-        <BillLines product={product} estimate={estimate} priceCents={priceCents} />
-        <RatesNotes ratesSource={ratesSource} weightGrams={product.weightGrams} />
-      </div>
-    </details>
+    <div className="space-y-2">
+      <section aria-labelledby="price-bill-title" className="rounded-xl bg-muted px-4 py-3.5">
+        <h2 id="price-bill-title" className="text-sm font-semibold">
+          Em cada venda
+        </h2>
+        <dl id="price-bill" className="mt-2 space-y-2 text-sm text-muted-foreground">
+          <BillLine label="O cliente paga" value={formatCents(priceCents)} />
+          <BillLine
+            label={
+              product.catalogKind === "seller"
+                ? "Seu custo do produto"
+                : "Produto, para o fornecedor"
+            }
+            value={`− ${formatCents(product.costCents)}`}
+          />
+          <BillLine
+            label={
+              <HintedText label={TERM_HINTS.marketplaceFee} className="hinted-term">
+                {marketplaceFeeLabel(estimate)}
+              </HintedText>
+            }
+            value={`− ${formatCents(estimate.feeCents)}`}
+          />
+          <div
+            className={cn(
+              "flex justify-between gap-3 border-t border-border pt-2.5 text-lg font-bold",
+              isLoss ? "text-destructive" : "text-brand-text",
+            )}
+          >
+            <dt>{isLoss ? "Você perde" : "Você ganha"}</dt>
+            <dd className="tabular-nums">{formatCents(Math.abs(estimate.profitCents))}</dd>
+          </div>
+        </dl>
+      </section>
+      {isApproximate ? (
+        <p className="text-sm text-muted-foreground">
+          Conta aproximada: as taxas e o frete podem mudar na venda.
+        </p>
+      ) : null}
+    </div>
   );
 }

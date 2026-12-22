@@ -28,7 +28,7 @@ import { PublishBar } from "./publish-bar";
 import { PublishedScreen } from "./published-screen";
 import { StepProgress } from "./step-progress";
 import { StoreSelection } from "./store-selection";
-import { TextStep, textCanGoOut } from "./text-step";
+import { TextStep, textCanGoOut, useTextStepSubtitle } from "./text-step";
 
 /**
  * One step of the screen. The steps out of view stay mounted: the AI texts and cover keep
@@ -164,6 +164,7 @@ function Steps({
   readonly cover: ListingCover;
   readonly shopeeErrorsShown: boolean;
 }) {
+  const textSubtitle = useTextStepSubtitle(product.id);
   return (
     <>
       <StepSection
@@ -177,12 +178,7 @@ function Steps({
           <ProductHeatTag unitsSold={product.recentUnitsSold} detailed />
         </div>
       </StepSection>
-      <StepSection
-        step="texto"
-        current={step}
-        title="Confira o texto"
-        subtitle="Se quiser mudar algo, é só escrever por cima."
-      >
+      <StepSection step="texto" current={step} title="Confira o texto" subtitle={textSubtitle}>
         <TextStep form={form} product={product} />
       </StepSection>
       <StepSection

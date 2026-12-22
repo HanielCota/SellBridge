@@ -75,12 +75,12 @@ export function StoreSelection({
         <button
           type="button"
           onClick={() => onChange(allSelected ? [] : open.map((store) => store.id))}
-          className="float-right rounded-md text-xs font-medium text-brand-text transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
+          className="float-right -my-3 min-h-11 rounded-md text-sm font-medium text-brand-text transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
           {allSelected ? "Limpar seleção" : "Marcar todas"}
         </button>
       ) : null}
-      <div className="clear-both grid gap-2 sm:grid-cols-2">
+      <div className={cn("clear-both grid gap-2", stores.length > 1 && "sm:grid-cols-2")}>
         {stores.map((store) => (
           <StoreOption
             key={store.id}

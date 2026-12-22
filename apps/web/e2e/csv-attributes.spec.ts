@@ -118,10 +118,7 @@ test("produto importado por CSV com marca, modelo e GTIN vai ao ar sem erro de a
   await continueToPrice(reseller);
   // Cost + 50% (R$ 29,90) does not pay Mercado Livre's shipping: the price opens on the one
   // that leaves 30%.
-  await expect(reseller.getByRole("button", { name: /recomendado$/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(reseller.getByText(/^Este é o preço recomendado\./)).toBeVisible();
   await publishAndSeeListings(reseller);
   await expect(
     reseller.getByText("No ar na Loja Atributos", { exact: true }).filter({ visible: true }),

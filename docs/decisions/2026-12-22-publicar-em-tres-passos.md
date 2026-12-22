@@ -7,6 +7,7 @@
 - A tela de publicar um produto tem três passos, com o progresso no topo: Fotos, Texto, Preço e loja. Um botão principal por passo ("Continuar", e "Publicar" no último).
 - Só a capa pode ser refeita com a IA (até 3 vezes). As outras fotos vão como o fornecedor mandou.
 - Título e descrição continuam escritos pela IA sozinha. A revendedora muda escrevendo por cima; não há mais botão de reescrever, lista de versões nem "Restaurar original".
+- No passo Preço e loja há um campo só, já com o preço recomendado (30%). O preço do fornecedor é informação, não botão, e a conta ("Em cada venda") fica sempre aberta: "o “do fornecedor” não é pra ser um botão e sim um informação" e "aprovei o preco-e-loja.html".
 - Com a primeira capa ainda sendo feita, ela já pode publicar: o anúncio espera a capa e vai ao ar sozinho. Isso troca a regra de 01/12 (publicar só com a IA pronta). Só uma capa nova, pedida por ela, segura o botão até ficar pronta.
 - Depois de publicar, a tela diz "Pronto!" e para onde o anúncio foi. Na fila de vários produtos, abre o próximo e só o último termina ali.
 

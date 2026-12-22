@@ -27,6 +27,9 @@ import { e2eDatabase } from "./database";
 /** Worker round trip (queue + mocked marketplace latency) before a status settles. */
 const STATUS_TIMEOUT = 20_000;
 
+/** The publish screen's warning for a price that loses money, with the lowest one that pays. */
+const LOSS_WARNING = /Com esse preço você perde dinheiro\. Cobre pelo menos R\$\s[\d.,]+/;
+
 /** The status line of a listing card ("No ar na Loja X", "Não publicado na Loja X"...). */
 function cardStatus(page: Page, status: string) {
   return page.getByText(status, { exact: true }).filter({ visible: true });
@@ -64,8 +67,7 @@ async function connectMockStore(page: Page, shopName: string) {
 
 /** The unit cost shown on the publish form, plus one cent, in the field's format. */
 async function centAboveCost(page: Page): Promise<string> {
-  // Folded under "Ver a conta", so read the text without opening it.
-  const hint = (await page.locator("#price-bill dl").textContent()) ?? "";
+  const hint = await page.locator("#price-bill div").nth(1).innerText();
   const match = /R\$\s*([\d.]+),(\d{2})/.exec(hint);
   if (!match) throw new Error(`Unit cost not found in: ${hint}`);
   const cents = Number(`${match[1]?.replaceAll(".", "")}${match[2]}`) + 1;
@@ -88,10 +90,7 @@ async function openPublishFormForFirstProduct(page: Page) {
 
 /** Decision of 04/12/2026: the price opens on the one that leaves 30%. */
 async function expectRecommendedPrice(page: Page) {
-  await expect(page.getByRole("button", { name: /recomendado$/ })).toHaveAttribute(
-    "aria-pressed",
-    "true",
-  );
+  await expect(page.getByText(/^Este é o preço recomendado\./)).toBeVisible();
 }
 
 /** From the photos to the last step, with a title of the test's own. */
@@ -109,7 +108,7 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await openPublishFormForFirstProduct(page);
   await writeTitleAndContinue(page, "Produto publicado pelo teste E2E");
   await expectRecommendedPrice(page);
-  await expect(page.getByText(/^Você ganha R\$\s[\d.,]+ em cada venda\.$/)).toBeVisible();
+  await expect(page.getByText("Você ganha", { exact: true })).toBeVisible();
   await publishAndSeeListings(page);
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),
@@ -269,22 +268,12 @@ test("valida o formulário de publicação e bloqueia preço abaixo do custo", a
   const aboveCost = await centAboveCost(page);
   await page.getByLabel("Por quanto você quer vender?").fill("0,01");
   await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(
-    page
-      .getByText("O preço de venda precisa ser maior que o custo do fornecedor")
-      .filter({ visible: true }),
-  ).toBeVisible();
+  await expect(page.getByText(LOSS_WARNING).filter({ visible: true })).toBeVisible();
 
   // One cent above the cost: no longer below it, but the fees turn it into a loss.
   await page.getByLabel("Por quanto você quer vender?").fill(aboveCost);
   await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(
-    page
-      .getByText(
-        /Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R\$\s[\d.,]+/,
-      )
-      .filter({ visible: true }),
-  ).toBeVisible();
+  await expect(page.getByText(LOSS_WARNING).filter({ visible: true })).toBeVisible();
 });
 
 // Partners' report of 23/11/2026: a price at a loss left "Publicar" looking fine until clicked.
@@ -300,10 +289,8 @@ test("diz o preço mínimo ao lado do preço enquanto ele dá prejuízo, antes d
 
   await page.getByLabel("Por quanto você quer vender?").fill(await centAboveCost(page));
 
-  const note = page.locator("#price-result");
-  await expect(note).toHaveText(
-    /Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R\$\s[\d.,]+/,
-  );
+  const note = page.locator("#price-problem");
+  await expect(note).toHaveText(LOSS_WARNING);
   await expect(page.getByLabel("Por quanto você quer vender?")).toHaveAttribute(
     "aria-invalid",
     "true",
@@ -512,15 +499,12 @@ test("pula um produto da fila e publica o outro com preço próprio", async ({ p
 
   await continueToText(page);
   await continueToPrice(page);
-  // Typing a price of her own leaves the ready ones.
+  // Typing a price of her own offers the way back to the recommended one.
   const price = page.getByLabel("Por quanto você quer vender?");
   const marginPrice = parseBrlToCents(await price.inputValue());
   if (marginPrice === null) throw new Error("The opening price is not a price");
   await price.fill(formatCentsForInput(marginPrice + 1_000));
-  await expect(page.getByRole("button", { name: /recomendado$/ })).toHaveAttribute(
-    "aria-pressed",
-    "false",
-  );
+  await expect(page.getByRole("button", { name: /o recomendado$/ })).toBeVisible();
   await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Margem")).toHaveCount(1, {
     timeout: STATUS_TIMEOUT,

@@ -6,6 +6,7 @@ import {
 } from "@sellbridge/shared/schemas";
 import { EmojiFreeTextareaField } from "@/components/form/emoji-free-textarea-field";
 import { TextareaField } from "@/components/form/textarea-field";
+import { useListingAiSummary } from "@/components/listing-ai/listing-ai-query";
 import {
   useAutomaticDescription,
   useAutomaticTitle,
@@ -89,6 +90,16 @@ function DescriptionField({ product, value, errors, onBlur, onChange }: TextFiel
       <TextNotes aiNote={aiNote} value={value} max={LISTING_DESCRIPTION_MAX_LENGTH} />
     </div>
   );
+}
+
+/** Says the AI wrote the text only once both the title and the description arrived. */
+export function useTextStepSubtitle(productId: string): string {
+  const summary = useListingAiSummary(productId).data;
+  const written =
+    summary !== undefined &&
+    summary.title.versions.length > 0 &&
+    summary.description.versions.length > 0;
+  return `${written ? "A IA já escreveu. " : ""}Se quiser mudar algo, é só escrever por cima.`;
 }
 
 /** Second step of the publish screen: the AI's title and description, hers to type over. */

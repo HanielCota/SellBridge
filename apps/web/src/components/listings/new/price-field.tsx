@@ -1,15 +1,14 @@
 import { formatCents, formatCentsForInput, parseBrlToCents } from "@sellbridge/shared/money";
 import { firstErrorMessage } from "@/components/form/form-field";
-import { profitTone } from "@/components/listings/profit-split";
 import { Label } from "@/components/ui/label";
 import { type ListingProduct } from "@/features/listings/listing-form-schema";
 import type { RatesSource } from "@/features/listings/mercado-livre-rates-note";
-import { type PriceChoice, type PriceOption, readyPrices } from "@/features/listings/opening-price";
-import { estimateProfit, type ProfitEstimate, type SaleChannels } from "@/features/listings/profit";
+import { type PriceChoice, readyPrices } from "@/features/listings/opening-price";
+import { lossWarning, priceNote } from "@/features/listings/price-guidance";
+import { estimateProfit, type SaleChannels } from "@/features/listings/profit";
 import { type ListingFormApi } from "@/features/listings/use-listing-form";
 import { useFollowChoice, usePriceCheck } from "@/features/listings/use-listing-price";
 import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
-import { cn } from "@/lib/utils";
 import { ProfitBill } from "./profit-bill";
 
 interface Pricing {
@@ -44,8 +43,8 @@ export function ListingPriceField({
 }
 
 /**
- * The one price control: the price that goes out, open to typing, and the two ready ones a tap
- * away. It opens on the price that leaves 30% (decision of 04/12/2026).
+ * The one price control: it opens on the price that leaves 30% (decision of 04/12/2026), open to
+ * typing, with the supplier's price as information and the whole sum in view.
  */
 function PriceField({
   product,
@@ -69,23 +68,31 @@ function PriceField({
   const options = readyPrices(product, schedule, channels);
   useFollowChoice({ options, choice, value, onChange, onChoiceChange });
   const priceCents = parseBrlToCents(value);
-  const { floorProblem } = usePriceCheck(priceCents, product, channels);
-  const message = firstErrorMessage(errors) ?? floorProblem;
+  const recommended = options.find((option) => option.choice === "margin")?.priceCents ?? null;
   const estimate = estimateProfit(priceCents, product, schedule, channels);
+  const priceProblem = usePriceProblem(priceCents, product, channels);
+  const problem = firstErrorMessage(errors) ?? priceProblem;
   return (
-    <div className="grid gap-3">
-      <PriceInput
-        value={value}
-        invalid={message !== null}
-        onBlur={onBlur}
-        onChange={(next) => {
-          onChoiceChange("custom");
-          onChange(next);
-        }}
-        onTidy={onChange}
-      />
-      <ReadyPrices options={options} choice={choice} onChoose={onChoiceChange} />
-      <PriceResult message={message} estimate={estimate} />
+    <div className="grid gap-4">
+      <div>
+        <PriceInput
+          value={value}
+          invalid={problem !== null}
+          onBlur={onBlur}
+          onChange={(next) => {
+            onChoiceChange("custom");
+            onChange(next);
+          }}
+          onTidy={onChange}
+        />
+        <PriceGuidance
+          priceCents={priceCents}
+          recommendedCents={recommended}
+          suggestedCents={product.suggestedPriceCents}
+          onBack={() => onChoiceChange("margin")}
+        />
+      </div>
+      <PriceProblem problem={problem} isEmpty={estimate === null} />
       {estimate === null || priceCents === null ? null : (
         <ProfitBill
           product={product}
@@ -96,6 +103,19 @@ function PriceField({
       )}
     </div>
   );
+}
+
+/** Why the price cannot go out: at a loss, the lowest one that pays; else the server's reason. */
+function usePriceProblem(
+  priceCents: number | null,
+  product: ListingProduct,
+  channels: SaleChannels,
+): string | null {
+  const schedule = useFeeSchedule();
+  const { floorProblem } = usePriceCheck(priceCents, product, channels);
+  const estimate = estimateProfit(priceCents, product, schedule, channels);
+  const losesMoney = estimate !== null && estimate.profitCents < 0;
+  return (losesMoney ? lossWarning(product, schedule, channels) : null) ?? floorProblem;
 }
 
 function PriceInput({
@@ -138,7 +158,7 @@ function PriceInput({
             onBlur();
           }}
           aria-invalid={invalid ? true : undefined}
-          aria-describedby="price-result"
+          aria-describedby="price-note price-problem"
           className="h-14 w-full rounded-xl border border-field-border bg-field pr-4 pl-12 text-2xl font-semibold tabular-nums transition-[border-color,box-shadow] outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 aria-invalid:border-destructive aria-invalid:ring-3 aria-invalid:ring-destructive/20"
         />
       </div>
@@ -146,77 +166,52 @@ function PriceInput({
   );
 }
 
-const READY_PRICE_LABELS: Record<PriceOption["choice"], string> = {
-  margin: "recomendado",
-  suggested: "do fornecedor",
-};
-
-function ReadyPrices({
-  options,
-  choice,
-  onChoose,
+/** The supplier's price as information, and the way back once she leaves the recommended one. */
+function PriceGuidance({
+  priceCents,
+  recommendedCents,
+  suggestedCents,
+  onBack,
 }: {
-  readonly options: readonly PriceOption[];
-  readonly choice: PriceChoice;
-  readonly onChoose: (choice: PriceChoice) => void;
+  readonly priceCents: number | null;
+  readonly recommendedCents: number | null;
+  readonly suggestedCents: number;
+  readonly onBack: () => void;
 }) {
-  if (options.length === 0) {
-    return null;
-  }
   return (
-    <fieldset className="grid auto-cols-fr grid-flow-col gap-2">
-      <legend className="sr-only">Preços prontos</legend>
-      {options.map((option) => (
+    <>
+      <p id="price-note" className="mt-2 text-sm text-muted-foreground">
+        {priceNote({ priceCents, recommendedCents, suggestedCents })}
+      </p>
+      {recommendedCents === null || priceCents === recommendedCents ? null : (
         <button
-          key={option.choice}
           type="button"
-          aria-pressed={option.choice === choice}
-          onClick={() => onChoose(option.choice)}
-          className="min-h-14 rounded-xl bg-muted px-2 py-2 text-center ring-2 ring-transparent transition-colors outline-none hover:bg-muted/70 focus-visible:ring-ring aria-pressed:bg-brand/10 aria-pressed:ring-brand-strong"
+          onClick={onBack}
+          className="min-h-11 rounded-md text-left text-sm font-medium underline underline-offset-4 outline-none hover:text-muted-foreground focus-visible:ring-3 focus-visible:ring-ring/50"
         >
-          <span className="block font-semibold tabular-nums">{formatCents(option.priceCents)}</span>{" "}
-          <span className="block text-sm text-muted-foreground">
-            {READY_PRICE_LABELS[option.choice]}
-          </span>
+          Voltar para {formatCents(recommendedCents)}, o recomendado
         </button>
-      ))}
-    </fieldset>
+      )}
+    </>
   );
 }
 
-/** Right under the price: what she earns with it, or what is wrong and the lowest price that pays. */
-function PriceResult({
-  message,
-  estimate,
+/** What is wrong with the price and the lowest one that pays, or that a price is missing. */
+function PriceProblem({
+  problem,
+  isEmpty,
 }: {
-  readonly message: string | null;
-  readonly estimate: ProfitEstimate | null;
+  readonly problem: string | null;
+  readonly isEmpty: boolean;
 }) {
   return (
-    <div
-      id="price-result"
-      aria-live="polite"
-      className={cn(
-        "rounded-xl px-4 py-3 text-sm font-medium",
-        message === null ? "bg-brand/10" : "bg-destructive/10 text-destructive",
+    <div id="price-problem" aria-live="polite" className="text-sm empty:hidden">
+      {problem === null ? null : (
+        <p className="rounded-xl bg-destructive/10 px-4 py-3 font-medium text-destructive">
+          {problem}
+        </p>
       )}
-    >
-      {message === null ? <ProfitSentence estimate={estimate} /> : <p>{message}</p>}
+      {problem === null && isEmpty ? <p>Digite o preço para ver quanto você ganha.</p> : null}
     </div>
   );
-}
-
-function ProfitSentence({ estimate }: { readonly estimate: ProfitEstimate | null }) {
-  if (estimate === null) {
-    return <p>Digite o preço para ver quanto você ganha.</p>;
-  }
-  const amount = (
-    <span className={cn("font-semibold", profitTone(estimate.profitCents, estimate.marginPercent))}>
-      {formatCents(Math.abs(estimate.profitCents))}
-    </span>
-  );
-  if (estimate.profitCents < 0) {
-    return <p>Com esse preço você perde {amount} em cada venda.</p>;
-  }
-  return <p>Você ganha {amount} em cada venda.</p>;
 }
