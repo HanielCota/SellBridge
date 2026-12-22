@@ -170,16 +170,35 @@ async function isCoverLimitReached(database: Database, draftId: string): Promise
   return true;
 }
 
+/**
+ * What the new cover must not look like. A supplier photo we cannot measure (damaged, or too large
+ * for us) is left out: the image AI may still read it, so it must not cost the reseller her cover.
+ */
+async function knownFingerprints(
+  database: Database,
+  draft: DraftJob,
+  supplierPhoto: Photo,
+): Promise<string[]> {
+  const covers = await listCoverFingerprints(database, draft.supplierProductId);
+
+  try {
+    return [await coverFingerprint(supplierPhoto.bytes), ...covers];
+  } catch (error) {
+    logger.warn("listing_ai.supplier_photo_unmeasurable", {
+      draftId: draft.id,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return covers;
+  }
+}
+
 /** The reseller's own cover: unlike the supplier's and every other reseller's, same product. */
 async function photographCover(
   { database, provider, draft, supplierPhoto }: PhotoJob,
   check: Pick<Parameters<typeof checkSameProduct>[0], "apiKey" | "fetchImplementation">,
 ): Promise<Outcome> {
   const references = await referencesFor(database, draft, supplierPhoto.bytes);
-  const known = [
-    await coverFingerprint(supplierPhoto.bytes),
-    ...(await listCoverFingerprints(database, draft.supplierProductId)),
-  ];
+  const known = await knownFingerprints(database, draft, supplierPhoto);
   const { cover, usage, error } = await makeDistinctCover({
     draftId: draft.id,
     scenes: coverScenes({

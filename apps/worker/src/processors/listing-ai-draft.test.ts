@@ -214,11 +214,11 @@ function openAiAnswering(photo: Buffer, sameProduct: boolean) {
 const PHOTO_COST = 26_820_000;
 const CHECK_COST = 3_500_000;
 
-function supplierPhotoDownload() {
+function supplierPhotoDownload(photo: Buffer = SUPPLIER_PHOTO) {
   return vi.fn<PhotoDownload>(async () => ({
     status: 200,
     contentType: "image/png",
-    bytes: new Uint8Array(SUPPLIER_PHOTO),
+    bytes: new Uint8Array(photo),
   }));
 }
 
@@ -279,6 +279,21 @@ describe("createListingAiDraftProcessor", () => {
       image: null,
       costUsdNanos: 3 * (PHOTO_COST + CHECK_COST),
     });
+  });
+
+  it("still makes the cover when the supplier photo cannot be measured", async () => {
+    const id = await reserve("photo", 0);
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation: openAiAnswering(PRODUCT_ON_WHITE, true),
+      // Only the header: the size is readable, the pixels are not.
+      downloadImage: supplierPhotoDownload(SUPPLIER_PHOTO.subarray(0, 33)),
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("ready");
   });
 
   it("makes no cover, and pays nothing, past the hourly limit", async () => {
