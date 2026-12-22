@@ -1,135 +1,228 @@
 import { useStore } from "@tanstack/react-form";
+import { type ReactNode } from "react";
 import { ProductHeatTag } from "@/components/catalog/product-heat-tag";
+import {
+  aiPhotoPath,
+  type ListingCover,
+  PhotosStep,
+  photosStepSubtitle,
+  useListingCover,
+} from "@/components/listing-ai/photos-step";
 import { ShopeeQuestionsSection } from "@/components/listings/shopee-questions";
-import { ListingAiCard } from "@/components/listing-ai/listing-ai-card";
-import { Alert, AlertDescription } from "@/components/ui/alert";
-import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
+import { Card, CardContent } from "@/components/ui/card";
+import { COVER_POSITION } from "@/features/listing-ai/cover";
+import { type ListingStore, type NewListingData } from "@/features/listings/listing-form-schema";
 import { useProductMercadoLivreRates } from "@/features/listings/mercado-livre-rates.queries";
-import { saleChannelsOf, type SaleChannels } from "@/features/listings/profit";
+import { saleChannelsOf } from "@/features/listings/profit";
+import { type PublishStep } from "@/features/listings/publish-steps";
+import { type ListingFormApi, useListingForm } from "@/features/listings/use-listing-form";
 import { type PublishQueue } from "@/features/listings/use-publish-queue";
 import {
-  type NewListingData,
-  type ListingStore,
-  type ListingProduct,
-} from "@/features/listings/listing-form-schema";
+  type PublishSteps,
+  publishStepTitleId,
+  usePublishSteps,
+} from "@/features/listings/use-publish-steps";
 import { chosenShopeeStore } from "@/features/listings/use-shopee-submit-check";
-import { useListingForm, type ListingFormApi } from "@/features/listings/use-listing-form";
-import { ListingTextFields } from "./listing-text-fields";
-import { ListingPriceStep } from "./listing-price-step";
-import { StoreSelection } from "./store-selection";
-import { ListingSidebar } from "./listing-sidebar";
+import { ListingPriceField } from "./price-field";
 import { PublishBar } from "./publish-bar";
+import { PublishedScreen } from "./published-screen";
+import { StepProgress } from "./step-progress";
+import { StoreSelection } from "./store-selection";
+import { TextStep, textCanGoOut } from "./text-step";
+
+/**
+ * One step of the screen. The steps out of view stay mounted: the AI texts and cover keep
+ * arriving in their fields, and going back finds everything as it was.
+ */
+function StepSection({
+  step,
+  current,
+  title,
+  subtitle,
+  children,
+}: {
+  readonly step: PublishStep;
+  readonly current: PublishStep;
+  readonly title: string;
+  readonly subtitle: string;
+  readonly children: ReactNode;
+}) {
+  const titleId = publishStepTitleId(step);
+  return (
+    <section aria-labelledby={titleId} hidden={step !== current} className="space-y-4">
+      <div className="space-y-1">
+        <h1 id={titleId} tabIndex={-1} className="page-title outline-none">
+          {title}
+        </h1>
+        <p className="text-muted-foreground">{subtitle}</p>
+      </div>
+      <Card>
+        <CardContent>{children}</CardContent>
+      </Card>
+    </section>
+  );
+}
+
+/** The cover in the form (`aiPhotos` holds it alone) and what the AI is doing with it. */
+function useFormCover(form: ListingFormApi, productId: string) {
+  const aiPhotos = useStore(form.store, (state) => state.values.aiPhotos);
+  return useListingCover({
+    productId,
+    chosenDraftId: aiPhotos.find(({ position }) => position === COVER_POSITION)?.draftId ?? null,
+    onChoose: (draftId) => form.setFieldValue("aiPhotos", [{ position: COVER_POSITION, draftId }]),
+  });
+}
+
+/** "Continuar" and "Publicar" are the form's one submit, so Enter does the same as the button. */
+async function advance(form: ListingFormApi, steps: PublishSteps): Promise<void> {
+  if (steps.next === null) {
+    await form.handleSubmit();
+    return;
+  }
+
+  if (steps.current === "texto" && !(await textCanGoOut(form))) {
+    return;
+  }
+
+  await steps.goTo(steps.next);
+}
 
 export function ListingForm({
   product,
   stores,
   queue,
-}: Pick<NewListingData, "product" | "stores"> & { queue: PublishQueue }) {
-  const { form, published, submitError, setAiRunning, shopeeErrorsShown } = useListingForm({
+  step,
+  header,
+}: Pick<NewListingData, "product" | "stores"> & {
+  readonly queue: PublishQueue;
+  readonly step: PublishStep;
+  /** The way back and the queue's position, gone once the product is published. */
+  readonly header: ReactNode;
+}) {
+  const steps = usePublishSteps(step);
+  const { form, published, submitError, shopeeErrorsShown } = useListingForm({
     product,
     stores,
     queue,
+    showStep: steps.goTo,
   });
-  const selectedIds = useStore(form.store, (state) => state.values.storeConnectionIds);
-  const channels = saleChannelsOf(stores.filter((store) => selectedIds.includes(store.id)));
-  const live = useProductMercadoLivreRates(product.id, selectedIds);
-  const priced = { ...product, mercadoLivreRates: live?.rates ?? null };
+  const cover = useFormCover(form, product.id);
+
+  if (published !== null) {
+    return (
+      <PublishedScreen
+        stores={stores.filter((store) => published.storeIds.includes(store.id))}
+        coverSrc={cover.chosenDraftId === null ? null : aiPhotoPath(cover.chosenDraftId)}
+        waitsForAi={cover.state === "making" || cover.state === "late"}
+      />
+    );
+  }
+
   return (
     <form
       noValidate
-      className="space-y-6"
       onSubmit={(event) => {
         event.preventDefault();
-        void form.handleSubmit();
+        void advance(form, steps);
       }}
     >
-      <div className="space-y-1">
-        <h1 className="page-title">Nova publicação</h1>
-        <ProductHeatTag unitsSold={product.recentUnitsSold} detailed className="pt-1" />
-      </div>
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_340px]">
-        <div className="grid gap-6">
-          <ListingAiStep form={form} product={product} onRunningChange={setAiRunning} />
-          <ListingFieldsCard
-            form={form}
-            product={priced}
-            stores={stores}
-            channels={channels}
-            submitError={submitError}
-            shopeeErrorsShown={shopeeErrorsShown}
-          />
-        </div>
-        <ListingSidebar form={form} product={priced} channels={channels} ratesSource={live} />
+      <div className="mx-auto max-w-140 space-y-5 pb-6">
+        {header}
+        <StepProgress current={step} />
+        <Steps
+          form={form}
+          product={product}
+          stores={stores}
+          step={step}
+          cover={cover}
+          shopeeErrorsShown={shopeeErrorsShown}
+        />
       </div>
       <PublishBar
-        published={published}
         form={form}
-        stores={stores}
-        product={priced}
-        channels={channels}
-        hasNext={queue.step !== null && queue.step.nextProductId !== null}
+        steps={steps}
+        blockedReason={
+          cover.redoing ? "A IA está fazendo outra capa. Espere terminar para publicar." : null
+        }
+        submitError={submitError}
+        hasNextProduct={queue.step !== null && queue.step.nextProductId !== null}
       />
     </form>
   );
 }
 
-function ListingAiStep({
-  form,
-  product,
-  onRunningChange,
-}: {
-  readonly form: ListingFormApi;
-  readonly product: NewListingData["product"];
-  readonly onRunningChange: (running: boolean) => void;
-}) {
-  return (
-    <form.Subscribe selector={(state) => state.values.aiPhotos}>
-      {(aiPhotos) => (
-        <ListingAiCard
-          productId={product.id}
-          supplierImages={product.imageUrls}
-          chosen={aiPhotos}
-          onChoose={(position, draftId) =>
-            form.setFieldValue("aiPhotos", [
-              ...aiPhotos.filter((photo) => photo.position !== position),
-              ...(draftId === null ? [] : [{ position, draftId }]),
-            ])
-          }
-          onRunningChange={onRunningChange}
-        />
-      )}
-    </form.Subscribe>
-  );
-}
-
-function ListingFieldsCard({
+function Steps({
   form,
   product,
   stores,
-  channels,
-  submitError,
+  step,
+  cover,
   shopeeErrorsShown,
-}: {
+}: Pick<NewListingData, "product" | "stores"> & {
   readonly form: ListingFormApi;
-  readonly product: ListingProduct;
-  readonly stores: readonly ListingStore[];
-  readonly channels: SaleChannels;
-  readonly submitError: string | null;
+  readonly step: PublishStep;
+  readonly cover: ListingCover;
   readonly shopeeErrorsShown: boolean;
 }) {
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle className="section-title">Anúncio</CardTitle>
-      </CardHeader>
-      <CardContent className="grid gap-5">
-        {submitError ? (
-          <Alert variant="destructive">
-            <AlertDescription>{submitError}</AlertDescription>
-          </Alert>
-        ) : null}
-        <ListingTextFields form={form} product={product} />
-        <ListingPriceStep form={form} product={product} channels={channels} />
+    <>
+      <StepSection
+        step="fotos"
+        current={step}
+        title="Confira as fotos"
+        subtitle={photosStepSubtitle(cover)}
+      >
+        <PhotosStep supplierImages={product.imageUrls} cover={cover} />
+        <div className="mt-4 text-center">
+          <ProductHeatTag unitsSold={product.recentUnitsSold} detailed />
+        </div>
+      </StepSection>
+      <StepSection
+        step="texto"
+        current={step}
+        title="Confira o texto"
+        subtitle="Se quiser mudar algo, é só escrever por cima."
+      >
+        <TextStep form={form} product={product} />
+      </StepSection>
+      <StepSection
+        step="preco"
+        current={step}
+        title="Preço e loja"
+        subtitle="Este é o último passo."
+      >
+        <PriceAndStores
+          form={form}
+          product={product}
+          stores={stores}
+          shopeeErrorsShown={shopeeErrorsShown}
+        />
+      </StepSection>
+    </>
+  );
+}
+
+function PriceAndStores({
+  form,
+  product,
+  stores,
+  shopeeErrorsShown,
+}: Pick<NewListingData, "product" | "stores"> & {
+  readonly form: ListingFormApi;
+  readonly shopeeErrorsShown: boolean;
+}) {
+  const selectedIds = useStore(form.store, (state) => state.values.storeConnectionIds);
+  const channels = saleChannelsOf(stores.filter((store) => selectedIds.includes(store.id)));
+  const live = useProductMercadoLivreRates(product.id, selectedIds);
+  return (
+    <div className="grid gap-5">
+      <ListingPriceField
+        form={form}
+        product={{ ...product, mercadoLivreRates: live?.rates ?? null }}
+        channels={channels}
+        ratesSource={live}
+      />
+      <div className="border-t border-border pt-5">
         <form.Field name="storeConnectionIds">
           {(field) => (
             <StoreSelection
@@ -140,14 +233,14 @@ function ListingFieldsCard({
             />
           )}
         </form.Field>
-        <ShopeeQuestionsStep
-          form={form}
-          productId={product.id}
-          stores={stores}
-          showErrors={shopeeErrorsShown}
-        />
-      </CardContent>
-    </Card>
+      </div>
+      <ShopeeQuestionsStep
+        form={form}
+        productId={product.id}
+        stores={stores}
+        showErrors={shopeeErrorsShown}
+      />
+    </div>
   );
 }
 

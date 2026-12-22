@@ -2,7 +2,7 @@ import { finishPublication } from "./finish-publication";
 import { parseBrlToCents } from "@sellbridge/shared/money";
 import { useForm } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
-import { useState } from "react";
+import { useRef, useState } from "react";
 import { toast } from "sonner";
 import { createListing } from "@/features/listings/listings.functions";
 import { type QueueStep } from "@/features/listings/publish-queue";
@@ -16,27 +16,19 @@ import {
   defaultListingValues,
 } from "./listing-form-schema";
 import { usePriceFloorCheck } from "./use-listing-price";
+import { type PublishStep, stepToFix } from "./publish-steps";
 import { useShopeeSubmitCheck } from "./use-shopee-submit-check";
 
-function successMessage(targetCount: number): string {
-  return targetCount > 1
-    ? `Publicação enviada para ${targetCount} lojas`
-    : "Publicando. Acompanhe em Publicações.";
-}
-
-function successToast(created: { targetIds: readonly string[] }, step: QueueStep | null): string {
-  if (step === null) {
-    return successMessage(created.targetIds.length);
-  }
-  if (step.nextProductId === null) {
-    return "Pronto. Acompanhe os produtos em Publicações.";
-  }
-  return `Publicando. Agora o produto ${step.position + 1} de ${step.total}.`;
+/** Said when the next product of the queue opens; the last one ends on "Pronto!" instead. */
+function nextProductToast(step: QueueStep | null): string | null {
+  return step === null || step.nextProductId === null
+    ? null
+    : `Publicando. Agora o produto ${step.position + 1} de ${step.total}.`;
 }
 
 function showPublicationOutcome(
   outcome: Awaited<ReturnType<typeof finishPublication>>,
-  success: string,
+  success: string | null,
 ) {
   if (outcome === "navigation_failed") {
     toast.warning("Anúncio criado. Abra Publicações para acompanhar o envio.");
@@ -46,27 +38,29 @@ function showPublicationOutcome(
     toast.warning("Anúncio criado. Atualize a página para ver a lista mais recente.");
     return;
   }
-  toast.success(success);
+  if (success !== null) {
+    toast.success(success);
+  }
 }
 
-type ListingFormInput = Pick<NewListingData, "product" | "stores"> & { queue: PublishQueue };
+type ListingFormInput = Pick<NewListingData, "product" | "stores"> & {
+  queue: PublishQueue;
+  /** Opens the step that holds a field to fix. */
+  showStep: (step: PublishStep) => Promise<void>;
+};
 
-function useListingSubmission({ product, stores, queue }: ListingFormInput) {
+function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput, "showStep">) {
   const queryClient = useQueryClient();
   const [submitError, setSubmitError] = useState<string | null>(null);
-  const [published, setPublished] = useState(false);
-  const [aiRunning, setAiRunning] = useState(false);
+  // Set once the server has the listing: a failed move to the next product must not send it again.
+  const sent = useRef(false);
+  const [published, setPublished] = useState<{ storeIds: string[] } | null>(null);
   const shopeeCheck = useShopeeSubmitCheck(product.id);
   const stopsAtPriceFloor = usePriceFloorCheck(product);
 
   async function submit(value: ListingFormValues) {
-    if (published) return;
+    if (sent.current) return;
     setSubmitError(null);
-    // Decision of 01/12: publish only once the AI photo is done, never halfway.
-    if (aiRunning) {
-      setSubmitError("A IA ainda está criando. Aguarde terminar para publicar.");
-      return;
-    }
     const priceCents = parseBrlToCents(value.price);
     if (priceCents === null) {
       setSubmitError("Digite o preço assim: 49,90");
@@ -80,9 +74,8 @@ function useListingSubmission({ product, stores, queue }: ListingFormInput) {
     if (shopee === null) {
       return;
     }
-    let created: Awaited<ReturnType<typeof createListing>>;
     try {
-      created = await createListing({
+      await createListing({
         data: {
           supplierProductId: product.id,
           title: value.title,
@@ -97,30 +90,38 @@ function useListingSubmission({ product, stores, queue }: ListingFormInput) {
       setSubmitError(errorMessage(error));
       return;
     }
-    setPublished(true);
-    const outcome = await finishPublication(queryClient, () =>
-      queue.goNext(value.storeConnectionIds),
-    );
-    showPublicationOutcome(outcome, successToast(created, queue.step));
+    sent.current = true;
+    const next = nextProductToast(queue.step);
+    const outcome = await finishPublication(queryClient, async () => {
+      if (next === null) {
+        setPublished({ storeIds: value.storeConnectionIds });
+        return;
+      }
+      await queue.goNext(value.storeConnectionIds);
+    });
+    showPublicationOutcome(outcome, next);
   }
 
   return {
     submit,
     published,
     submitError,
-    setAiRunning,
     shopeeErrorsShown: shopeeCheck.errorsShown,
   };
 }
 
 export function useListingForm(input: ListingFormInput) {
-  const { product, stores, queue } = input;
+  const { product, stores, queue, showStep } = input;
   const { submit, ...state } = useListingSubmission(input);
   const schedule = useFeeSchedule();
   const form = useForm({
     defaultValues: defaultListingValues(product, stores, schedule, queue.carriedStoreIds),
     validators: { onSubmit: listingFormSchema },
     onSubmit: ({ value }) => submit(value),
+    onSubmitInvalid: ({ value }) => {
+      const step = stepToFix(value);
+      if (step !== "preco") void showStep(step);
+    },
   });
   return { form, ...state };
 }

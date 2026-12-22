@@ -1,5 +1,5 @@
 import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
-import type { ListingAiSlot, ListingAiVersion } from "./draft-summary";
+import type { ListingAiSlot } from "./draft-summary";
 
 /**
  * The automatic AI description to put in the field, once: only while the field still holds the
@@ -58,37 +58,4 @@ export function automaticDescriptionStep(
 export function automaticTitleOf(slot: ListingAiSlot): string | null {
   const automatic = slot.versions.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT);
   return automatic?.title ?? null;
-}
-
-export type DescriptionInUse =
-  { source: "supplier" } | { source: "ai"; version: ListingAiVersion } | { source: "edited" };
-
-function textInUse(
-  slot: ListingAiSlot,
-  field: { current: string; supplier: string },
-  textOf: (version: ListingAiVersion) => string | null,
-): DescriptionInUse {
-  const version = slot.versions.find((candidate) => textOf(candidate) === field.current);
-
-  if (version !== undefined) {
-    return { source: "ai", version };
-  }
-
-  return field.current === field.supplier ? { source: "supplier" } : { source: "edited" };
-}
-
-/** Where the text in the description field came from, so the screen can say it. */
-export function descriptionInUse(
-  slot: ListingAiSlot,
-  field: { current: string; supplier: string },
-): DescriptionInUse {
-  return textInUse(slot, field, (version) => version.description);
-}
-
-/** Where the title in the title field came from, so the screen can say it. */
-export function titleInUse(
-  slot: ListingAiSlot,
-  field: { current: string; supplier: string },
-): DescriptionInUse {
-  return textInUse(slot, field, (version) => version.title);
 }

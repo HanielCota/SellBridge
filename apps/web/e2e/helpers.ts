@@ -51,9 +51,29 @@ export async function waitForListingAi(page: Page): Promise<void> {
       .filter({ visible: true })
       .first(),
   ).toBeVisible({ timeout: LISTING_AI_SETTLE_TIMEOUT_MS });
-  await expect(page.getByText(/^A IA está trabalhando/)).toHaveCount(0, {
+  await expect(page.getByText(/^A IA está (fazendo|escrevendo|terminando)/)).toHaveCount(0, {
     timeout: LISTING_AI_SETTLE_TIMEOUT_MS,
   });
+}
+
+/** Publish screen, photos to text: "Continuar" from the first step. */
+export async function continueToText(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Confira o texto" })).toBeVisible();
+}
+
+/** Publish screen, text to price and store: "Continuar" from the second step. */
+export async function continueToPrice(page: Page): Promise<void> {
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Preço e loja" })).toBeVisible();
+}
+
+/** Publishes from the last step and follows "Pronto!" to Publicações. */
+export async function publishAndSeeListings(page: Page): Promise<void> {
+  await page.getByRole("button", { name: /^Publicar/ }).click();
+  await expect(page.getByRole("heading", { name: "Pronto!" })).toBeVisible();
+  await page.getByRole("link", { name: "Ver minhas publicações" }).click();
+  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
 }
 
 /**

@@ -1,0 +1,39 @@
+import { LISTING_AI_AUTOMATIC_ATTEMPT } from "@sellbridge/shared/listing-ai";
+import type { ListingAiSlot } from "./draft-summary";
+
+/** The cover is the only photo the AI makes; the others go out as the supplier sent them. */
+export const COVER_POSITION = 0;
+
+/** The cover to start with: the automatic one, else the newest the reseller asked for. */
+export function coverToChoose(slot: Pick<ListingAiSlot, "versions">): string | null {
+  const automatic = slot.versions.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT);
+  return (automatic ?? slot.versions.at(-1))?.draftId ?? null;
+}
+
+/**
+ * What the screen can say about the cover: `ready` (one is chosen), `making` (the AI is on it),
+ * `late` (the AI failed and tries again after publishing) or `supplier` (the AI is switched off,
+ * so the supplier's photo is the one that goes out).
+ */
+export type CoverState = "ready" | "making" | "late" | "supplier";
+
+export function coverState({
+  slot,
+  chosenDraftId,
+  starting,
+}: {
+  readonly slot: ListingAiSlot;
+  readonly chosenDraftId: string | null;
+  /** The first answer about the AI drafts has not arrived yet. */
+  readonly starting: boolean;
+}): CoverState {
+  if (chosenDraftId !== null) {
+    return "ready";
+  }
+
+  if (starting || slot.running || slot.versions.length > 0) {
+    return "making";
+  }
+
+  return slot.failure === "not_configured" ? "supplier" : "late";
+}

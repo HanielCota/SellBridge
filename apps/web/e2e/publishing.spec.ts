@@ -17,6 +17,9 @@ import {
   signUp,
   waitForHydration,
   waitForListingAi,
+  continueToPrice,
+  continueToText,
+  publishAndSeeListings,
   chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
@@ -61,7 +64,8 @@ async function connectMockStore(page: Page, shopName: string) {
 
 /** The unit cost shown on the publish form, plus one cent, in the field's format. */
 async function centAboveCost(page: Page): Promise<string> {
-  const hint = await page.locator("#price-hint").innerText();
+  // Folded under "Ver a conta", so read the text without opening it.
+  const hint = (await page.locator("#price-bill dl").textContent()) ?? "";
   const match = /R\$\s*([\d.]+),(\d{2})/.exec(hint);
   if (!match) throw new Error(`Unit cost not found in: ${hint}`);
   const cents = Number(`${match[1]?.replaceAll(".", "")}${match[2]}`) + 1;
@@ -78,10 +82,23 @@ async function openPublishFormForFirstProduct(page: Page) {
   await setListFilters(page, { toggle: ["Só com estoque"] });
   await expect(page).toHaveURL(/inStock=true/);
   await page.getByRole("link", { name: "Publicar" }).first().click();
-  await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
   await waitForListingAi(page);
-  // Decision of 04/12/2026: the form opens on "Margem 30%", a price that profits.
-  await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
+}
+
+/** Decision of 04/12/2026: the price opens on the one that leaves 30%. */
+async function expectRecommendedPrice(page: Page) {
+  await expect(page.getByRole("button", { name: /recomendado$/ })).toHaveAttribute(
+    "aria-pressed",
+    "true",
+  );
+}
+
+/** From the photos to the last step, with a title of the test's own. */
+async function writeTitleAndContinue(page: Page, title: string) {
+  await continueToText(page);
+  await page.getByLabel("Título").fill(title);
+  await continueToPrice(page);
 }
 
 test("conecta loja simulada, publica produto e acompanha o status", async ({ page }) => {
@@ -90,11 +107,10 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await connectMockStore(page, "Loja E2E");
 
   await openPublishFormForFirstProduct(page);
-  await expect(page.getByText("Lucro estimado").filter({ visible: true })).toBeVisible();
-  await page.getByLabel("Título").fill("Produto publicado pelo teste E2E");
-  await page.getByRole("button", { name: "Publicar" }).click();
-
-  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await writeTitleAndContinue(page, "Produto publicado pelo teste E2E");
+  await expectRecommendedPrice(page);
+  await expect(page.getByText(/^Você ganha R\$\s[\d.,]+ em cada venda\.$/)).toBeVisible();
+  await publishAndSeeListings(page);
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),
   ).toBeVisible();
@@ -117,12 +133,11 @@ test("avisa a descrição que não chegou ao marketplace e reenvia", async ({ pa
 
   // The mock marketplace takes the listing but refuses the description of this title.
   await openPublishFormForFirstProduct(page);
+  await continueToText(page);
   await page.getByLabel("Título").fill(title);
-  // The AI card beside the form is a region also named "Descrição"; fill the field itself.
-  await page
-    .getByRole("textbox", { name: "Descrição", exact: true })
-    .fill("QA [descricao recusada]");
-  await page.getByRole("button", { name: "Publicar" }).click();
+  await page.getByLabel("Descrição").fill("QA [descricao recusada]");
+  await continueToPrice(page);
+  await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Descrição")).toBeVisible({
     timeout: STATUS_TIMEOUT,
   });
@@ -145,11 +160,14 @@ test("não deixa publicar o mesmo produto duas vezes na mesma loja", async ({ pa
   await connectMockStore(page, "Loja Única");
 
   await openPublishFormForFirstProduct(page);
-  await page.getByRole("button", { name: "Publicar" }).click();
-  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await continueToText(page);
+  await continueToPrice(page);
+  await publishAndSeeListings(page);
 
   // Same product again: the store that already has it is shown and cannot be chosen.
   await openPublishFormForFirstProduct(page);
+  await continueToText(page);
+  await continueToPrice(page);
   const store = page.getByRole("checkbox", { name: /Loja Única/ });
   await expect(store).toBeDisabled();
   await expect(store).not.toBeChecked();
@@ -161,9 +179,9 @@ test("edita preço, pausa e reativa uma publicação", async ({ page }) => {
   await onboardWithBhBeauty(page);
   await connectMockStore(page, "Loja Ações");
   await openPublishFormForFirstProduct(page);
+  await writeTitleAndContinue(page, "Produto com ações");
   const justAboveCost = await centAboveCost(page);
-  await page.getByLabel("Título").fill("Produto com ações");
-  await page.getByRole("button", { name: "Publicar" }).click();
+  await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Ações")).toBeVisible({ timeout: STATUS_TIMEOUT });
 
   await page.getByRole("button", { name: "Ações de Produto com ações" }).click();
@@ -211,10 +229,8 @@ test("mostra erro com motivo e permite reprocessar", async ({ page }) => {
   await connectMockStore(page, "Loja Recusa");
 
   await openPublishFormForFirstProduct(page);
-  await page.getByLabel("Título").fill("Produto recusado [falha] no marketplace");
-  await page.getByRole("button", { name: "Publicar" }).click();
-
-  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await writeTitleAndContinue(page, "Produto recusado [falha] no marketplace");
+  await publishAndSeeListings(page);
   await expect(cardStatus(page, "Não publicado na Loja Recusa")).toBeVisible({
     timeout: STATUS_TIMEOUT,
   });
@@ -240,14 +256,18 @@ test("valida o formulário de publicação e bloqueia preço abaixo do custo", a
   await connectMockStore(page, "Loja Validação");
 
   await openPublishFormForFirstProduct(page);
+  await continueToText(page);
   await page.getByLabel("Título").fill("curto");
-  await page.getByLabel("Seu preço", { exact: true }).fill("0,01");
-  await page.getByRole("button", { name: "Publicar" }).click();
+  await page.getByRole("button", { name: "Continuar", exact: true }).click();
   await expect(
     page.getByText("O título deve ter ao menos 10 caracteres").filter({ visible: true }),
   ).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confira o texto" })).toBeVisible();
 
   await page.getByLabel("Título").fill("Título válido para o anúncio");
+  await continueToPrice(page);
+  const aboveCost = await centAboveCost(page);
+  await page.getByLabel("Por quanto você quer vender?").fill("0,01");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
     page
@@ -256,7 +276,7 @@ test("valida o formulário de publicação e bloqueia preço abaixo do custo", a
   ).toBeVisible();
 
   // One cent above the cost: no longer below it, but the fees turn it into a loss.
-  await page.getByLabel("Seu preço", { exact: true }).fill(await centAboveCost(page));
+  await page.getByLabel("Por quanto você quer vender?").fill(aboveCost);
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
     page
@@ -275,14 +295,16 @@ test("diz o preço mínimo ao lado do preço enquanto ele dá prejuízo, antes d
   await onboardWithBhBeauty(page);
   await connectMockStore(page, "Loja Prejuízo");
   await openPublishFormForFirstProduct(page);
+  await continueToText(page);
+  await continueToPrice(page);
 
-  await page.getByLabel("Seu preço", { exact: true }).fill(await centAboveCost(page));
+  await page.getByLabel("Por quanto você quer vender?").fill(await centAboveCost(page));
 
-  const note = page.locator("#price-error");
+  const note = page.locator("#price-result");
   await expect(note).toHaveText(
     /Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R\$\s[\d.,]+/,
   );
-  await expect(page.getByLabel("Seu preço", { exact: true })).toHaveAttribute(
+  await expect(page.getByLabel("Por quanto você quer vender?")).toHaveAttribute(
     "aria-invalid",
     "true",
   );
@@ -386,7 +408,7 @@ test("recusa no servidor publicar um produto sem estoque", async ({ page }) => {
   await connectMockStore(page, "Loja Sem Estoque");
   await gotoHydrated(page, `/publicacoes/nova?productId=${await outOfStockProductId()}`);
   await waitForListingAi(page);
-  await page.getByLabel("Título").fill("Produto esgotado no fornecedor");
+  await writeTitleAndContinue(page, "Produto esgotado no fornecedor");
   await page.getByRole("button", { name: "Publicar" }).click();
   await expect(
     page.getByText(/Este produto está sem estoque/).filter({ visible: true }),
@@ -453,19 +475,21 @@ test("publica vários produtos do catálogo em fila, um de cada vez", async ({ p
   await connectMockStore(page, "Loja Lote");
   await startQueueOfTwo(page);
 
-  // Decision of 04/12/2026: each product of the queue opens on the full screen at "Margem 30%".
-  await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
-  await page.getByRole("button", { name: "Publicar e ir para o próximo" }).click();
+  await continueToText(page);
+  await continueToPrice(page);
+  await expectRecommendedPrice(page);
+  await page.getByRole("button", { name: "Publicar e seguir" }).click();
 
   await expect(page.getByText("Produto 2 de 2", { exact: true })).toBeVisible();
+  // The next product starts over, on its photos.
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
   await waitForListingAi(page);
+  await continueToText(page);
+  await continueToPrice(page);
   // The store chosen on the first product carries over to the next one.
   await expect(page.getByRole("checkbox", { name: /Loja Lote/ })).toBeChecked();
-  await expect(page.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
-  await page.getByRole("button", { name: /^Publicar/ }).click();
-
-  // The end of the queue lands on Publicações.
-  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await expectRecommendedPrice(page);
+  await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Lote")).toHaveCount(2, {
     timeout: STATUS_TIMEOUT,
   });
@@ -486,16 +510,39 @@ test("pula um produto da fila e publica o outro com preço próprio", async ({ p
   await expect(page.getByText("Produto 2 de 2", { exact: true })).toBeVisible();
   await waitForListingAi(page);
 
-  // Typing a price of her own picks "Outro valor".
-  const price = page.getByLabel("Seu preço", { exact: true });
+  await continueToText(page);
+  await continueToPrice(page);
+  // Typing a price of her own leaves the ready ones.
+  const price = page.getByLabel("Por quanto você quer vender?");
   const marginPrice = parseBrlToCents(await price.inputValue());
   if (marginPrice === null) throw new Error("The opening price is not a price");
   await price.fill(formatCentsForInput(marginPrice + 1_000));
-  await expect(page.getByRole("radio", { name: /^Outro valor/ })).toBeChecked();
-  await page.getByRole("button", { name: /^Publicar/ }).click();
-
-  await expect(page).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await expect(page.getByRole("button", { name: /recomendado$/ })).toHaveAttribute(
+    "aria-pressed",
+    "false",
+  );
+  await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Margem")).toHaveCount(1, {
     timeout: STATUS_TIMEOUT,
   });
+});
+
+test("volta um passo sem perder o que foi escrito, e o clique duplo não pula passo", async ({
+  page,
+}) => {
+  await signUp(page, "Revendedora Passos");
+  await onboardWithBhBeauty(page);
+  await connectMockStore(page, "Loja Passos");
+  await openPublishFormForFirstProduct(page);
+
+  await page.getByRole("button", { name: "Continuar", exact: true }).dblclick();
+  await expect(page.getByRole("heading", { name: "Confira o texto" })).toBeVisible();
+  await page.getByLabel("Título").fill("Título escrito pela revendedora");
+  await continueToPrice(page);
+
+  // The phone's own back button does the same as "Voltar".
+  await page.goBack();
+  await expect(page.getByLabel("Título")).toHaveValue("Título escrito pela revendedora");
+  await page.getByRole("button", { name: "Voltar", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
 });
