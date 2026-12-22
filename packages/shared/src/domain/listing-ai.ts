@@ -86,3 +86,51 @@ export function latestCoverFailure(failures: readonly CoverFailure[]): string | 
  */
 export const AI_COVER_WAITING_REASON =
   "Estamos fazendo a foto da capa deste anúncio. Ele vai ao ar sozinho assim que ela ficar pronta.";
+
+/** Failures only the team can end: the AI account has no credit or no key. */
+const FAILURES_WITHOUT_CREDIT: ReadonlySet<string> = new Set(["out_of_credit", "not_configured"]);
+
+/** Whether the AI failed for lack of credit or key, which no retry of the photo fixes. */
+export function isFailureWithoutCredit(reason: string | null): boolean {
+  return reason !== null && FAILURES_WITHOUT_CREDIT.has(reason);
+}
+/**
+ * Automatic cover tries a publication makes while the AI has no credit (one each
+ * {@link PUBLISH_COVER_RETRY_AFTER_IN_MS}, so about 3 hours) before it stops and waits for the
+ * reseller (decision of 21/12/2026).
+ */
+export const PUBLISH_COVER_TRIES_WITHOUT_CREDIT = 6;
+
+/**
+ * What a publication waiting for its automatic cover does next: {@link nextPublishCoverStep},
+ * except that a lack of credit or key stops it after {@link PUBLISH_COVER_TRIES_WITHOUT_CREDIT}
+ * tries instead of holding it forever. A rate limit is still waited out.
+ *
+ * @param failures - The failed automatic cover runs of this reseller and product since the last
+ * "Gerar com a IA".
+ */
+export function nextAutomaticCoverStep(
+  failures: readonly CoverFailure[],
+  now: Date,
+): PublishCoverStep {
+  const withoutCredit = failures.filter(({ reason }) => isFailureWithoutCredit(reason));
+
+  if (withoutCredit.length >= PUBLISH_COVER_TRIES_WITHOUT_CREDIT) {
+    return "give_up";
+  }
+
+  return nextPublishCoverStep(failures, now);
+}
+
+/**
+ * Shown to the reseller when the automatic cover stopped: the publication does not go out and
+ * nothing retries by itself until she asks again. It says nothing about the AI credit (decision
+ * of 07/12/2026). The web reads it to show "Esperando a capa" with "Gerar com a IA".
+ */
+export const COVER_CHOICE_NEEDED_REASON =
+  "A capa feita pela IA não ficou pronta, por isso o anúncio não foi ao ar. Toque em Gerar com a IA para tentar de novo.";
+
+/** Whether a store's refusal is the stopped automatic cover, which the reseller restarts. */
+export function isCoverChoiceNeeded(errorReason: string | null): boolean {
+  return errorReason === COVER_CHOICE_NEEDED_REASON;
+}

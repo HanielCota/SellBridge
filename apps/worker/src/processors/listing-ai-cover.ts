@@ -11,15 +11,13 @@ import {
   LISTING_AI_IMAGE_MODEL,
   latestCoverFailure,
   listingAiPhotoUrl,
-  nextPublishCoverStep,
+  COVER_CHOICE_NEEDED_REASON,
+  nextAutomaticCoverStep,
 } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
 import type { ListingAiProviderKeys } from "../lib/listing-ai-provider.ts";
 
-export { AI_COVER_WAITING_REASON };
-
-export const AI_COVER_HELD_REASON =
-  "Não conseguimos fazer a foto da capa deste produto, então o anúncio não foi publicado. A equipe do SellBridge já foi avisada e vai resolver.";
+export { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON };
 
 const COVER_POSITION = 0;
 /** How long a publication waits for a cover the publish screen is still making. */
@@ -47,8 +45,9 @@ export interface CoverPublication {
 }
 
 /**
- * `waiting` keeps the publication back until a later pass makes the cover; `held` ends it, since
- * the AI kept failing on the photo itself. Both name the newest failure, for the team.
+ * `waiting` keeps the publication back until a later pass makes the cover; `held` stops it until
+ * the reseller asks again, since the AI kept failing on the photo or had no credit for hours. Both
+ * name the newest failure, for the team.
  */
 export type AiCoverOutcome =
   | { readonly kind: "chosen_by_reseller" | "no_photo" | "ai_cover" }
@@ -156,8 +155,8 @@ async function settledCoverRows(dependencies: AiCoverDependencies, publication: 
 /**
  * Makes sure a publication goes out with an AI cover (decisions of 01/12 and 07/12/2026): it
  * reuses the cover the reseller already has, or runs the free automatic one now, and puts it on
- * the listing. When the AI could not make it, the publication waits and a later pass tries again;
- * it never goes out with the supplier's photo. A gallery the reseller chose is kept as it is.
+ * the listing. When the AI could not make it, the publication waits and a later pass tries again,
+ * up to the limits of `nextAutomaticCoverStep`; it never goes out with the supplier's photo. A gallery the reseller chose is kept as it is.
  */
 export async function prepareAiCover(
   dependencies: AiCoverDependencies,
@@ -178,7 +177,7 @@ export async function prepareAiCover(
 
   if (
     readyCover(rows) === undefined &&
-    nextPublishCoverStep(automaticFailures(rows, publication.coverTriesFrom), now()) === "try_now"
+    nextAutomaticCoverStep(automaticFailures(rows, publication.coverTriesFrom), now()) === "try_now"
   ) {
     await startAutomaticCover(dependencies, publication, sourceImageUrl);
     rows = await settledCoverRows(dependencies, publication);
@@ -189,7 +188,7 @@ export async function prepareAiCover(
   if (cover === undefined) {
     const failures = automaticFailures(rows, publication.coverTriesFrom);
     const cause = latestCoverFailure(failures);
-    const kind = nextPublishCoverStep(failures, now()) === "give_up" ? "held" : "waiting";
+    const kind = nextAutomaticCoverStep(failures, now()) === "give_up" ? "held" : "waiting";
     return { kind, cause };
   }
 

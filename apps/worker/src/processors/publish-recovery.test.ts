@@ -13,7 +13,7 @@ import {
   failListingAiDraft,
   reserveAutomaticListingAiDraft,
 } from "@sellbridge/database/repositories";
-import { AI_COVER_WAITING_REASON } from "./listing-ai-cover.ts";
+import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "./listing-ai-cover.ts";
 import {
   createPublishRecoveryProcessor,
   type RecoveryJob,
@@ -89,6 +89,33 @@ describe("publish-recovery processor", () => {
     expect(lostJob?.data).toEqual({ tenantId: tenants.first, listingTargetId: lost });
     expect(lostJob?.jobId).not.toContain(":");
     expect(await targetStatus(lost)).toMatchObject({ status: "pending" });
+  });
+
+  it("never re-queues a publication waiting for the reseller to ask for the AI cover again", async () => {
+    const now = new Date();
+    const stopped = await createTargetIn("pending", new Date(now.getTime() - HOUR), "Sem capa");
+    await database
+      .update(schema.listingTargets)
+      .set({ status: "error", errorReason: COVER_CHOICE_NEEDED_REASON })
+      .where(eq(schema.listingTargets.id, stopped));
+    const queued: RecoveryJob[] = [];
+    const recover = createPublishRecoveryProcessor({
+      database,
+      enqueue: async (jobs) => {
+        queued.push(...jobs);
+      },
+      now: () => now,
+    });
+
+    await recover();
+
+    expect(queued.map((job) => job.data.listingTargetId)).not.toContain(stopped);
+    expect(await targetStatus(stopped)).toEqual({
+      status: "error",
+      errorReason: COVER_CHOICE_NEEDED_REASON,
+    });
+    // The credit notice below counts the publications waiting for their cover.
+    await database.delete(schema.listingTargets).where(eq(schema.listingTargets.id, stopped));
   });
 
   it("turns publications stuck mid-call into errors with a listing.failed event", async () => {

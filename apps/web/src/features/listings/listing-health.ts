@@ -3,6 +3,11 @@ import {
   unavailableListingLabel,
   unavailableListingMessage,
 } from "@sellbridge/shared/catalog-availability";
+import {
+  AI_COVER_WAITING_REASON,
+  COVER_CHOICE_NEEDED_REASON,
+  isCoverChoiceNeeded,
+} from "@sellbridge/shared/listing-ai";
 import { LISTING_PAUSE_REASON_LABELS } from "@sellbridge/shared/listing-pause-reasons";
 import { currentShopeeRefusal } from "@sellbridge/shared/shopee-attributes";
 
@@ -32,6 +37,14 @@ function whereLabel(stores: readonly ListingStoreStatus[]): string {
     return `na ${onlyStore.storeName}`;
   }
   return `em ${stores.length} lojas`;
+}
+
+/** The card status of a publication whose automatic AI cover stopped (decision of 21/12/2026). */
+export const COVER_WAITING_LABEL = "Esperando a capa";
+
+/** A store still waiting for its AI cover, which the worker retries by itself. */
+function isMakingCover(store: ListingStoreStatus): boolean {
+  return store.status === "pending" && store.errorReason === AI_COVER_WAITING_REASON;
 }
 
 /** The card status of a listing paused because its price no longer covers the cost and fees. */
@@ -112,6 +125,10 @@ function publicationHealth(row: ListingOverviewRow): ListingHealth {
     };
   }
   const failed = storesWith(row.stores, ["error"]);
+  // The AI cover stopped: nothing retries until the reseller asks for it again.
+  if (failed.some((store) => isCoverChoiceNeeded(store.errorReason))) {
+    return { tone: "error", label: COVER_WAITING_LABEL, reason: COVER_CHOICE_NEEDED_REASON };
+  }
   if (failed.length > 0) {
     const reason = currentShopeeRefusal(
       failed.find((store) => store.errorReason !== null)?.errorReason ?? null,
@@ -122,6 +139,9 @@ function publicationHealth(row: ListingOverviewRow): ListingHealth {
     return { tone: "attention", label: "Sem estoque no fornecedor", reason: null };
   }
   const inProgress = storesWith(row.stores, ["pending", "publishing"]);
+  if (inProgress.length > 0 && inProgress.every(isMakingCover)) {
+    return { tone: "busy", label: "Fazendo a capa", reason: AI_COVER_WAITING_REASON };
+  }
   if (inProgress.length > 0) {
     return { tone: "busy", label: `Publicando ${whereLabel(inProgress)}`, reason: null };
   }
