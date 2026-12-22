@@ -1,5 +1,6 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
+import { COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
 import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
 import { failedListingFix } from "./failed-listing-fix";
 
@@ -71,6 +72,12 @@ function refused(fixer: ListingStoreStatus["errorFixedBy"], notifiedAt: Date | n
 }
 
 describe("failedListingFix", () => {
+  it("offers to make the AI cover again when the automatic cover stopped", () => {
+    const stopped = store("Shopee", "error", COVER_CHOICE_NEEDED_REASON);
+
+    expect(failedListingFix(listing([stopped]))).toEqual({ kind: "cover" });
+  });
+
   it("offers to tell the supplier when its data is missing", () => {
     expect(failedListingFix(listing([refused("supplier")]))).toEqual({ kind: "supplier" });
   });
