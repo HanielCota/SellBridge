@@ -134,7 +134,7 @@ test("avisa a descrição que não chegou ao marketplace e reenvia", async ({ pa
   await openPublishFormForFirstProduct(page);
   await continueToText(page);
   await page.getByLabel("Título").fill(title);
-  await page.getByLabel("Descrição").fill("QA [descricao recusada]");
+  await page.getByRole("textbox", { name: "Descrição" }).fill("QA [descricao recusada]");
   await continueToPrice(page);
   await publishAndSeeListings(page);
   await expect(cardStatus(page, "No ar na Loja Descrição")).toBeVisible({
