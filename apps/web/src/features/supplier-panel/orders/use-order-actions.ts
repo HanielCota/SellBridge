@@ -55,11 +55,13 @@ export function useSupplierShipmentUpdate(supplierId: string) {
   };
 }
 
-/** Ships a parcel on the marketplace label: the server reads its carrier and tracking code. */
+/** Ships a parcel on the marketplace label with no code in the form: the server reads it. */
 export function useMarketplaceDispatch(supplierId: string, shipmentId: string) {
   const refresh = useRefreshOrders(supplierId);
-  return async (note: string) => {
-    await dispatchSupplierShipmentFromMarketplaceFn({ data: { supplierId, shipmentId, note } });
+  return async (input: { carrier: string; note: string }) => {
+    await dispatchSupplierShipmentFromMarketplaceFn({
+      data: { supplierId, shipmentId, ...input },
+    });
     await refresh();
   };
 }

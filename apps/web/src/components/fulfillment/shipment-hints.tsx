@@ -39,9 +39,9 @@ const STEP_HINTS: Record<ShipmentOperator, Partial<Record<FulfillmentStatus, str
   },
 };
 
-/** Shipping on the marketplace label: there is no code to type. */
+/** Shipping on the marketplace label: the code comes filled. */
 export const LABEL_DISPATCH_HINT =
-  "Marca que você despachou o pedido; o rastreio vem da etiqueta do marketplace";
+  "Marca que você despachou o pedido com a etiqueta do marketplace";
 
 /** The supplier's own words where the reseller's legend talks about the supplier. */
 const SUPPLIER_HINTS: Partial<Record<ShipmentAction, string>> = {

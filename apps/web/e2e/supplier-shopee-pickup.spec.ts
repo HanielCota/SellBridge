@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { EventEmitter, once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
 import { expect, type Page, test } from "@playwright/test";
@@ -309,26 +310,31 @@ async function savedParcel(orderNumber: string) {
   return parcel;
 }
 
-async function markAsShipped(page: Page, orderNumber: string) {
+async function openParcel(page: Page, orderNumber: string) {
   await page
     .getByRole("button", { name: `Pedido ${orderNumber}` })
     .filter({ visible: true })
     .click();
   const dialog = page.getByRole("dialog");
-  await expect(dialog.getByText("vêm da etiqueta da Shopee")).toBeVisible();
-  await expect(dialog.getByLabel("Transportadora")).toHaveCount(0);
-  await expect(dialog.getByLabel("Código de rastreio")).toHaveCount(0);
-  await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
-  return dialog;
+  return {
+    dialog,
+    carrier: dialog.getByLabel("Transportadora"),
+    code: dialog.getByLabel("Código de rastreio"),
+    ship: dialog.getByRole("button", { name: "Marcar como enviado", exact: true }),
+  };
 }
 
-test("o fornecedor marca o pacote da Shopee como enviado sem digitar transportadora nem código", async ({
+test("o pacote da Shopee abre com transportadora e código preenchidos e sai sem digitar nada", async ({
   page,
 }) => {
   const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
 
-  await markAsShipped(page, orderNumber);
+  const parcel = await openParcel(page, orderNumber);
 
+  await expect(parcel.code).toHaveValue(E2E_SHOPEE_TRACKING_CODE);
+  await expect(parcel.carrier).toHaveValue("Envio da Shopee");
+  await expect(parcel.dialog.getByText("Veio da Shopee: confira")).toBeVisible();
+  await parcel.ship.click();
   await expect
     .poll(() => savedParcel(orderNumber))
     .toEqual({
@@ -338,20 +344,48 @@ test("o fornecedor marca o pacote da Shopee como enviado sem digitar transportad
     });
 });
 
-test("sem código na Shopee, o pacote não sai, o aviso diz o que fazer e dá para digitar o código", async ({
+test("o código digitado pelo fornecedor vale mais que o da Shopee", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+  // The read answers only after the supplier typed: it must not replace what is in the field.
+  const supplier = new EventEmitter();
+  const typed = once(supplier, "typed");
+  await page.route(/_serverFn/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes(E2E_SHOPEE_TRACKING_CODE)) {
+      await typed;
+    }
+    await route.fulfill({ response, body });
+  });
+
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("Buscando o código...")).toBeVisible();
+  await parcel.code.fill("BR123456789XX");
+  supplier.emit("typed");
+  await expect(parcel.dialog.getByText("Buscando o código...")).toBeHidden();
+
+  await expect(parcel.code).toHaveValue("BR123456789XX");
+  await parcel.ship.click();
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });
+});
+
+test("sem código na Shopee, o campo diz o motivo, o pacote não sai vazio e dá para digitar", async ({
   page,
 }) => {
   const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const reason = "A Shopee ainda não liberou o código de rastreio deste pacote.";
 
-  const dialog = await markAsShipped(page, orderNumber);
+  const parcel = await openParcel(page, orderNumber);
 
-  await expect(
-    dialog.getByText("A Shopee ainda não liberou o código de rastreio deste pacote."),
-  ).toBeVisible();
+  await expect(parcel.dialog.getByText(reason)).toBeVisible();
+  await expect(parcel.code).toHaveValue("");
+  await parcel.ship.click();
+  await expect(parcel.dialog.getByRole("alert").filter({ hasText: reason })).toBeVisible();
   expect((await savedParcel(orderNumber))?.status).toBe("ready");
-  await dialog.getByRole("button", { name: "Digitar o código à mão" }).click();
-  await dialog.getByLabel("Código de rastreio").fill("BR123456789XX");
-  await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
+  await parcel.code.fill("BR123456789XX");
+  await parcel.ship.click();
   await expect
     .poll(() => savedParcel(orderNumber))
     .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });

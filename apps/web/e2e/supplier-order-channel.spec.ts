@@ -125,9 +125,15 @@ test("o fornecedor vê o canal e a forma de envio, e despacha sem digitar o rast
   const dialog = page.getByRole("dialog");
   await expect(dialog.getByText("Forma de envio")).toBeVisible();
   await expect(dialog.getByText("Coleta: o Mercado Livre busca")).toBeVisible();
-  await expect(dialog.getByText("vêm da etiqueta do Mercado Livre")).toBeVisible();
-  await expect(dialog.getByText(TRACKING, { exact: true })).toBeVisible();
-  await expect(dialog.getByLabel("Código de rastreio")).toHaveCount(0);
+  await expect(dialog.getByLabel("Código de rastreio")).toHaveValue(TRACKING);
+  const hint = dialog.getByText("Veio do Mercado Livre: confira e marque como enviado.");
+  await expect(hint).toBeVisible();
+
+  // A code the supplier types is theirs: the hint no longer says it came from the channel.
+  await dialog.getByLabel("Código de rastreio").fill("BR123456789XX");
+  await expect(hint).toBeHidden();
+  await dialog.getByLabel("Código de rastreio").fill(TRACKING);
+  await expect(hint).toBeVisible();
 
   await dialog.getByRole("button", { name: "Marcar como enviado", exact: true }).click();
 

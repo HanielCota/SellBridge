@@ -18,7 +18,6 @@ import { useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DotTimeline, DotTimelineItem } from "@/components/data/dot-timeline";
-import { MarketplaceDispatchNote } from "./marketplace-dispatch-note";
 import { ShipmentDates } from "./shipment-dates";
 import { ConfirmDialog } from "@/components/feedback/confirm-dialog";
 import { FormErrorAlert } from "@/components/form/form-feedback";
@@ -109,7 +108,7 @@ export function ShipmentPanel({
   marketplaceDispatch = null,
 }: {
   shipment: ShipmentView;
-  /** The parcel ships on the marketplace label: "Marcar como enviado" asks for nothing. */
+  /** The parcel ships on the marketplace label: used when the form has no tracking code. */
   marketplaceDispatch?: MarketplaceDispatch | null;
   /** The parcel's NF-e, once issued. */
   invoice?: React.ReactNode;
@@ -208,25 +207,25 @@ function ShipmentToolbar({
 
 export type ShipmentUpdate = ReturnType<typeof useShipmentUpdate>;
 
-/** Ships the parcel on the marketplace label; the server reads its carrier and code. */
-export interface MarketplaceDispatch {
-  /** "da Shopee", "do Mercado Livre". */
-  source: string;
-  dispatch: (note: string) => Promise<unknown>;
-}
+/** Ships the parcel on the marketplace label; the server reads the code the form does not have. */
+export type MarketplaceDispatch = (input: { carrier: string; note: string }) => Promise<unknown>;
 
 /**
- * Shipping on the marketplace label until it fails (no code yet, store out of reach): the reason
- * then stays on the panel, and the person holding the printed label may type its code instead.
+ * Carrier and tracking in the form: what the parcel holds until the person types. The code may
+ * arrive with the form open (read from the marketplace, label just printed), and never replaces
+ * what was typed.
  */
-function useLabelDispatch(marketplaceDispatch: MarketplaceDispatch | null) {
-  const [error, setError] = useState<string | null>(null);
-  const [typedByHand, setTypedByHand] = useState(false);
+function useDispatchFieldValues(shipment: ShipmentView) {
+  const [carrier, setCarrier] = useState<string | null>(null);
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
+  const [trackingUrl, setTrackingUrl] = useState<string | null>(null);
   return {
-    active: typedByHand ? null : marketplaceDispatch,
-    error,
-    setError,
-    typeByHand: () => setTypedByHand(true),
+    carrier: carrier ?? shipment.carrier ?? "",
+    setCarrier,
+    trackingCode: trackingCode ?? shipment.trackingCode ?? "",
+    setTrackingCode,
+    trackingUrl: trackingUrl ?? shipment.trackingUrl ?? "",
+    setTrackingUrl,
   };
 }
 
@@ -324,9 +323,14 @@ function useDispatchCheck(
     }
     sendWithNote(step);
   };
-  const clear = (field: keyof DispatchFieldErrors) =>
+  const clear = (field: keyof DispatchFieldErrors) => {
     setErrors((current) => ({ ...current, [field]: null }));
-  return { errors, clear, advance };
+    if (field === "trackingCode") {
+      update.setCodeError(null);
+    }
+  };
+  const shown = { ...errors, trackingCode: errors.trackingCode ?? update.codeError };
+  return { errors: shown, clear, advance };
 }
 
 /** The dispatch fields, and the channel's word when the code came from it. */
@@ -339,20 +343,6 @@ function DispatchStep({
   shipment: ShipmentView;
   check: ReturnType<typeof useDispatchCheck>;
 }) {
-  const { marketplaceDispatch } = update;
-  if (marketplaceDispatch !== null) {
-    return (
-      <MarketplaceDispatchNote
-        source={marketplaceDispatch.source}
-        trackingCode={shipment.trackingCode}
-        error={update.labelDispatchError}
-        onTypeByHand={() => {
-          update.typeByHand();
-          update.setCarrier(shipment.carrier ?? `Envio ${marketplaceDispatch.source}`);
-        }}
-      />
-    );
-  }
   // Only while the fields still hold what the channel sent: an edited code is the supplier's.
   const untouchedFromChannel =
     shipment.trackingFromChannel != null &&
@@ -577,18 +567,18 @@ function useShipmentUpdate(
   onUpdate: (input: ReturnType<typeof shipmentUpdateSchema.parse>) => Promise<unknown>,
   marketplaceDispatch: MarketplaceDispatch | null,
 ) {
-  const labelDispatch = useLabelDispatch(marketplaceDispatch);
-  const shipsOnLabel = (next: FulfillmentStatus) =>
-    labelDispatch.active !== null && next === "shipped" && shipment.status !== "shipped";
-  const [carrier, setCarrier] = useState(shipment.carrier ?? "");
-  const [trackingCode, setTrackingCode] = useState(shipment.trackingCode ?? "");
-  const [trackingUrl, setTrackingUrl] = useState(shipment.trackingUrl ?? "");
+  const fields = useDispatchFieldValues(shipment);
+  const { carrier, trackingCode, trackingUrl } = fields;
+  // Why the marketplace gave no code when shipping; it stays under the field until it is edited.
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const readsCode = (next: FulfillmentStatus) =>
+    next === "shipped" && shipment.status !== "shipped" && trackingCode.trim() === "";
   const mutation = useMutation({
     mutationFn: async (change: { status: FulfillmentStatus; note: string }) => {
-      if (labelDispatch.active !== null && shipsOnLabel(change.status)) {
-        labelDispatch.setError(null);
-        await labelDispatch.active.dispatch(change.note);
+      setCodeError(null);
+      if (marketplaceDispatch !== null && readsCode(change.status)) {
+        await marketplaceDispatch({ carrier, note: change.note });
         return;
       }
       const parsed = shipmentUpdateSchema.safeParse({
@@ -609,26 +599,21 @@ function useShipmentUpdate(
       toast.success("Envio atualizado");
     },
     onError: (error, change) => {
-      if (shipsOnLabel(change.status)) {
-        labelDispatch.setError(errorMessage(error));
+      if (marketplaceDispatch !== null && readsCode(change.status)) {
+        setCodeError(errorMessage(error));
         return;
       }
       toast.error(errorMessage(error), { id: "action-error" });
     },
   });
   return {
-    carrier,
-    setCarrier,
-    trackingCode,
-    setTrackingCode,
-    trackingUrl,
-    setTrackingUrl,
+    ...fields,
     note,
     setNote,
     mutation,
-    marketplaceDispatch: labelDispatch.active,
-    labelDispatchError: labelDispatch.error,
-    typeByHand: labelDispatch.typeByHand,
+    marketplaceDispatch,
+    codeError,
+    setCodeError,
   };
 }
 

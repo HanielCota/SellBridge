@@ -50,5 +50,12 @@ const CHANNEL_SUBJECTS: Readonly<Record<string, string>> = {
 /** Why the parcel cannot ship yet, and what to do, when the marketplace has no code for it. */
 export function trackingNotReadyMessage(marketplace: string): string {
   const subject = CHANNEL_SUBJECTS[marketplace] ?? "O canal de venda";
-  return `${subject} ainda não liberou o código de rastreio deste pacote. Imprima a etiqueta do marketplace (botão acima) e marque como enviado de novo.`;
+  return `${subject} ainda não liberou o código de rastreio deste pacote. Imprima a etiqueta do marketplace (botão acima) e ele aparece aqui. ${TYPE_FROM_LABEL}`;
+}
+
+const TYPE_FROM_LABEL = "Se você já tem a etiqueta, digite o código que está nela.";
+
+/** Why the code could not be read, with the way out that does not depend on the marketplace. */
+export function trackingReadFailedMessage(reason: string): string {
+  return `${reason.replace(/[.!]?$/, ".")} ${TYPE_FROM_LABEL}`;
 }

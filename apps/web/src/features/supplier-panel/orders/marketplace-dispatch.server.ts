@@ -25,19 +25,8 @@ async function codeFromMarketplace(parcel: DispatchParcel): Promise<string | nul
   return await readShopeeTrackingNumber(shopeeApiConfig, access.store, access.externalOrderId);
 }
 
-/**
- * Marks a parcel that travels on the marketplace label as shipped: carrier and tracking come
- * from the label, so the supplier types nothing. Reads the marketplace only when the label left
- * no code on the parcel.
- *
- * @throws {AppError} NOT_FOUND when the supplier has no such parcel; CONFLICT when the parcel
- * does not ship on a marketplace label, or the marketplace has no tracking code for it yet.
- */
-export async function dispatchFromMarketplace(input: {
-  supplierId: string;
-  shipmentId: string;
-  note: string;
-}) {
+/** The supplier's parcel, only when it ships on a marketplace label whose code we can read. */
+async function labelParcel(input: { supplierId: string; shipmentId: string }) {
   const parcel = await findSupplierDispatchParcel(database, input);
   if (parcel === null) {
     throw notFoundError("Pacote não encontrado. Atualize a página e abra o pedido de novo.");
@@ -47,6 +36,41 @@ export async function dispatchFromMarketplace(input: {
       "Este pacote não usa a etiqueta do marketplace. Escreva a transportadora e o código de rastreio.",
     );
   }
+  return parcel;
+}
+
+/**
+ * The tracking code to fill the dispatch form with: what the parcel holds, else what the
+ * marketplace gives now. Null while there is none.
+ *
+ * @throws {AppError} NOT_FOUND when the supplier has no such parcel; CONFLICT when the parcel
+ * does not ship on a marketplace label or the store cannot be read.
+ */
+export async function loadDispatchTrackingCode(input: {
+  supplierId: string;
+  shipmentId: string;
+}): Promise<string | null> {
+  const parcel = await labelParcel(input);
+  const stored = marketplaceDispatchFields(parcel, null);
+  const fields = stored ?? marketplaceDispatchFields(parcel, await codeFromMarketplace(parcel));
+  return fields?.trackingCode ?? null;
+}
+
+/**
+ * Marks a parcel that travels on the marketplace label as shipped when the form has no code: the
+ * last try at reading it. A carrier the supplier typed is kept.
+ *
+ * @throws {AppError} NOT_FOUND when the supplier has no such parcel; CONFLICT when the parcel
+ * does not ship on a marketplace label, or the marketplace has no tracking code for it yet.
+ */
+export async function dispatchFromMarketplace(input: {
+  supplierId: string;
+  shipmentId: string;
+  carrier: string;
+  note: string;
+}) {
+  const found = await labelParcel(input);
+  const parcel = { ...found, carrier: input.carrier === "" ? found.carrier : input.carrier };
   const stored = marketplaceDispatchFields(parcel, null);
   const fields = stored ?? marketplaceDispatchFields(parcel, await codeFromMarketplace(parcel));
   if (fields === null) {

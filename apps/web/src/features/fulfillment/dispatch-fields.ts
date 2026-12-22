@@ -40,8 +40,8 @@ export function dispatchFieldErrors(
   typed: DispatchFields,
   fromMarketplaceLabel = false,
 ): DispatchFieldErrors {
-  // The marketplace label brings carrier and code: the supplier types neither.
-  if (fromMarketplaceLabel) {
+  // With no code in the form, the server reads both from the marketplace as a last try.
+  if (fromMarketplaceLabel && typed.trackingCode.trim() === "") {
     return { carrier: null, trackingCode: null };
   }
   return {

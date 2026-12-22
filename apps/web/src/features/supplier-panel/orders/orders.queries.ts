@@ -6,6 +6,7 @@ import type {
 import { keepPreviousData, queryOptions } from "@tanstack/react-query";
 import {
   countSupplierShipmentsFn,
+  getDispatchTrackingCodeFn,
   getSupplierPanelShipmentFn,
   getSupplierParcelTrackingFn,
   listSupplierResellersFn,
@@ -65,6 +66,14 @@ export const supplierPanelShipmentQueryOptions = (supplierId: string, shipmentId
     queryKey: [...supplierOrdersKey(supplierId), "detail", shipmentId],
     queryFn: () => getSupplierPanelShipmentFn({ data: { supplierId, shipmentId } }),
     refetchInterval: 15_000,
+  });
+
+/** Read from the marketplace when the parcel is about to ship; a failure shows at once. */
+export const dispatchTrackingCodeQueryOptions = (supplierId: string, shipmentId: string) =>
+  queryOptions({
+    queryKey: [...supplierOrdersKey(supplierId), "dispatch-code", shipmentId],
+    queryFn: () => getDispatchTrackingCodeFn({ data: { supplierId, shipmentId } }),
+    retry: false,
   });
 
 /** The reseller stores the supplier has orders from, for the store filter. */

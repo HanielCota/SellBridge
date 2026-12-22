@@ -3,6 +3,7 @@ import {
   dispatchesFromMarketplace,
   marketplaceDispatchFields,
   trackingNotReadyMessage,
+  trackingReadFailedMessage,
 } from "./marketplace-dispatch";
 
 describe("dispatchesFromMarketplace", () => {
@@ -52,5 +53,14 @@ describe("trackingNotReadyMessage", () => {
 
     expect(message).toContain("A Shopee ainda não liberou o código de rastreio");
     expect(message).toContain("Imprima a etiqueta do marketplace");
+    expect(message).toContain("digite o código que está nela");
+  });
+});
+
+describe("trackingReadFailedMessage", () => {
+  it("keeps the reason and offers typing the code from the label", () => {
+    expect(trackingReadFailedMessage("A Shopee não respondeu")).toBe(
+      "A Shopee não respondeu. Se você já tem a etiqueta, digite o código que está nela.",
+    );
   });
 });
