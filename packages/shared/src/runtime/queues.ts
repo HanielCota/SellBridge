@@ -373,7 +373,7 @@ export type OrderMessageFollowUpJob = z.infer<typeof orderMessageFollowUpJobSche
  * the same job, and BullMQ keeps only the first.
  */
 export function orderMessageFollowUpJobId(job: OrderMessageFollowUpJob, runAt: Date): string {
-  return `order-message:${job.shipmentId}:${job.author}:${runAt.getTime()}`;
+  return `order-message-${job.shipmentId}-${job.author}-${runAt.getTime()}`;
 }
 
 /**

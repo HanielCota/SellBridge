@@ -4,6 +4,7 @@ import {
   enqueueStoreOrderCatchUpJob,
   enqueueWebhookEventJob,
   erpStockRefreshJobId,
+  orderMessageFollowUpJobId,
   pingQueueConnection,
   type StoreOrderCatchUpQueue,
   storeOrderCatchUpJobId,
@@ -211,5 +212,27 @@ describe("deletedStorePauseJobId", () => {
     });
 
     expect(id).not.toContain(":");
+  });
+});
+
+describe("orderMessageFollowUpJobId", () => {
+  const shipmentId = "3f1c2b4a-5d6e-4f70-8a9b-0c1d2e3f4a5b";
+  const runAt = new Date("2026-12-21T15:00:00.000Z");
+
+  // Regression: BullMQ refused the id (a custom id may hold no colon, or exactly two), so the
+  // delayed "new message" notice never got scheduled.
+  it("gives an id BullMQ accepts as a custom job id", () => {
+    const id = orderMessageFollowUpJobId({ shipmentId, author: "supplier" }, runAt);
+
+    expect(id).not.toContain(":");
+  });
+
+  it("gives every message of one window the same id and each author its own", () => {
+    const supplierId = orderMessageFollowUpJobId({ shipmentId, author: "supplier" }, runAt);
+    const sameWindowId = orderMessageFollowUpJobId({ shipmentId, author: "supplier" }, runAt);
+    const resellerId = orderMessageFollowUpJobId({ shipmentId, author: "reseller" }, runAt);
+
+    expect(sameWindowId).toBe(supplierId);
+    expect(resellerId).not.toBe(supplierId);
   });
 });
