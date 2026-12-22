@@ -13,6 +13,7 @@ import {
   resolveHostWithDns,
   withoutMetadata,
 } from "@sellbridge/marketplaces";
+import { COVER_TOO_SIMILAR_BELOW } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
@@ -27,7 +28,6 @@ import {
 } from "../lib/listing-ai-provider.ts";
 import {
   COVER_RETRY_ANGLES,
-  COVER_TOO_SIMILAR_BELOW,
   type PhotoReference,
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,

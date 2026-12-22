@@ -7,12 +7,6 @@ import {
 } from "../lib/listing-ai-provider.ts";
 
 /**
- * Below this difference (0 = same picture, 1 = opposite) an AI cover still repeats the supplier's
- * photo. Measured on 04/12/2026 on test photos: the same photo re-saved or resized scored up to
- * 0.03, one turned 10 degrees about 0.05; recalibrate from the `listing_ai.photo_similarity` logs.
- */
-export const COVER_TOO_SIMILAR_BELOW = 0.05;
-/**
  * Below this difference a photo that keeps its scene repeats the other one. Measured on 05/12/2026
  * on real AI photos: the same request made twice scored 0.009 to 0.029, the same scene from
  * another angle 0.040 to 0.070.
