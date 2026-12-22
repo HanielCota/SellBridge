@@ -8,6 +8,7 @@ import {
   coverState,
   type CoverState,
   coverToChoose,
+  MAX_LISTING_PHOTOS,
 } from "@/features/listing-ai/cover";
 import type { ListingAiSlot } from "@/features/listing-ai/draft-summary";
 import {
@@ -315,8 +316,9 @@ export function PhotosStep({
   cover: ListingCover;
 }) {
   const [openPosition, setOpenPosition] = useState(COVER_POSITION);
-  const stageCover = coverOnStage(cover, supplierImages[COVER_POSITION] ?? null);
-  const openImage = supplierImages[openPosition];
+  const listingImages = supplierImages.slice(0, MAX_LISTING_PHOTOS);
+  const stageCover = coverOnStage(cover, listingImages[COVER_POSITION] ?? null);
+  const openImage = listingImages[openPosition];
 
   if (openImage === undefined) {
     return (
@@ -330,7 +332,7 @@ export function PhotosStep({
   return (
     <div className="@container space-y-4">
       <PhotoStrip
-        photos={supplierImages.map((source, position) => ({
+        photos={listingImages.map((source, position) => ({
           position,
           name: photoName(position),
           src: position === COVER_POSITION ? stageCover.source : source,

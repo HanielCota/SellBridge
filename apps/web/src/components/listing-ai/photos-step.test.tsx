@@ -27,7 +27,7 @@ const idle: ListingAiSlot = {
 };
 const automatic = { draftId: automaticId, attempt: 0, description: null, title: null };
 
-function Step({ chosenDraftId }: { chosenDraftId: string | null }) {
+function Step({ chosenDraftId, images }: { chosenDraftId: string | null; images: string[] }) {
   const cover = useListingCover({
     productId,
     hasSupplierPhoto: true,
@@ -37,12 +37,12 @@ function Step({ chosenDraftId }: { chosenDraftId: string | null }) {
   return (
     <>
       <p>{photosStepSubtitle(cover)}</p>
-      <PhotosStep supplierImages={supplierImages} cover={cover} />
+      <PhotosStep supplierImages={images} cover={cover} />
     </>
   );
 }
 
-function render(cover: ListingAiSlot, chosenDraftId: string | null) {
+function render(cover: ListingAiSlot, chosenDraftId: string | null, images = supplierImages) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["listing-ai", productId], {
     description: idle,
@@ -51,7 +51,7 @@ function render(cover: ListingAiSlot, chosenDraftId: string | null) {
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <Step chosenDraftId={chosenDraftId} />
+      <Step chosenDraftId={chosenDraftId} images={images} />
     </QueryClientProvider>,
   );
 }
@@ -89,6 +89,18 @@ describe("PhotosStep", () => {
     expect(html).toContain("A IA está fazendo a capa… leva até 1 minuto");
     expect(html).toContain("o anúncio vai ao ar sozinho quando ela ficar pronta");
     expect(html).not.toContain("Fazer outra");
+  });
+
+  it("leaves out the photos past the most a store takes, which never go out", () => {
+    const images = Array.from(
+      { length: 12 },
+      (_, index) => `https://media.example.com/photo-${index}.png`,
+    );
+
+    const html = render({ ...idle, versions: [automatic] }, automaticId, images);
+
+    expect(html).toContain("Foto 9");
+    expect(html).not.toContain("Foto 10");
   });
 
   it("closes the button once the three attempts are used", () => {
