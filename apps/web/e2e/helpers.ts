@@ -41,19 +41,13 @@ export function controlsOwnedByReact(): boolean {
 const LISTING_AI_SETTLE_TIMEOUT_MS = 30_000;
 
 /**
- * Waits until the publish screen has no AI run left. The test site has no AI keys, so a run ends
- * as "A IA está desligada"; that notice proves the runs started, and then none may still be on.
+ * Waits until the publish screen has no AI run left. The test site has no AI keys: only a run that
+ * started and ended as switched off takes away what the screen says the AI is doing or will do.
  */
 export async function waitForListingAi(page: Page): Promise<void> {
   await expect(
-    page
-      .getByText(/^A IA está desligada no momento/)
-      .filter({ visible: true })
-      .first(),
-  ).toBeVisible({ timeout: LISTING_AI_SETTLE_TIMEOUT_MS });
-  await expect(page.getByText(/^A IA está (fazendo|escrevendo|terminando)/)).toHaveCount(0, {
-    timeout: LISTING_AI_SETTLE_TIMEOUT_MS,
-  });
+    page.getByText(/^A IA (está (fazendo|escrevendo|terminando)|ainda não|troca)/),
+  ).toHaveCount(0, { timeout: LISTING_AI_SETTLE_TIMEOUT_MS });
 }
 
 /** Publish screen, photos to text: "Continuar" from the first step. */

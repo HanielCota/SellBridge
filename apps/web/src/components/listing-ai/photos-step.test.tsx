@@ -28,7 +28,12 @@ const idle: ListingAiSlot = {
 const automatic = { draftId: automaticId, attempt: 0, description: null, title: null };
 
 function Step({ chosenDraftId }: { chosenDraftId: string | null }) {
-  const cover = useListingCover({ productId, chosenDraftId, onChoose: () => undefined });
+  const cover = useListingCover({
+    productId,
+    hasSupplierPhoto: true,
+    chosenDraftId,
+    onChoose: () => undefined,
+  });
   return (
     <>
       <p>{photosStepSubtitle(cover)}</p>

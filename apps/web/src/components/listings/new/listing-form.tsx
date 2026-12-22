@@ -11,7 +11,11 @@ import {
 import { ShopeeQuestionsSection } from "@/components/listings/shopee-questions";
 import { Card, CardContent } from "@/components/ui/card";
 import { COVER_POSITION } from "@/features/listing-ai/cover";
-import { type ListingStore, type NewListingData } from "@/features/listings/listing-form-schema";
+import {
+  type ListingProduct,
+  type ListingStore,
+  type NewListingData,
+} from "@/features/listings/listing-form-schema";
 import { useProductMercadoLivreRates } from "@/features/listings/mercado-livre-rates.queries";
 import { saleChannelsOf } from "@/features/listings/profit";
 import { type PublishStep } from "@/features/listings/publish-steps";
@@ -64,10 +68,11 @@ function StepSection({
 }
 
 /** The cover in the form (`aiPhotos` holds it alone) and what the AI is doing with it. */
-function useFormCover(form: ListingFormApi, productId: string) {
+function useFormCover(form: ListingFormApi, product: ListingProduct) {
   const aiPhotos = useStore(form.store, (state) => state.values.aiPhotos);
   return useListingCover({
-    productId,
+    productId: product.id,
+    hasSupplierPhoto: product.imageUrls.length > 0,
     chosenDraftId: aiPhotos.find(({ position }) => position === COVER_POSITION)?.draftId ?? null,
     onChoose: (draftId) => form.setFieldValue("aiPhotos", [{ position: COVER_POSITION, draftId }]),
   });
@@ -106,7 +111,7 @@ export function ListingForm({
     queue,
     showStep: steps.goTo,
   });
-  const cover = useFormCover(form, product.id);
+  const cover = useFormCover(form, product);
 
   if (published !== null) {
     return (

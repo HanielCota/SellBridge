@@ -33,6 +33,7 @@ describe("coverToChoose", () => {
 describe("coverState", () => {
   it("is ready as soon as a cover is chosen, even while another one is being made", () => {
     const state = coverState({
+      hasSupplierPhoto: true,
       slot: { ...idle, running: true },
       chosenDraftId: "automatic",
       starting: false,
@@ -42,21 +43,40 @@ describe("coverState", () => {
   });
 
   it("is being made before the first answer arrives and while the AI runs", () => {
-    expect(coverState({ slot: idle, chosenDraftId: null, starting: true })).toBe("making");
     expect(
-      coverState({ slot: { ...idle, running: true }, chosenDraftId: null, starting: false }),
+      coverState({ hasSupplierPhoto: true, slot: idle, chosenDraftId: null, starting: true }),
+    ).toBe("making");
+    expect(
+      coverState({
+        hasSupplierPhoto: true,
+        slot: { ...idle, running: true },
+        chosenDraftId: null,
+        starting: false,
+      }),
     ).toBe("making");
   });
 
   it("is late when the AI failed, since the supplier's photo never goes out", () => {
     const slot = { ...idle, failure: "generation_failed" as const };
 
-    expect(coverState({ slot, chosenDraftId: null, starting: false })).toBe("late");
+    expect(coverState({ hasSupplierPhoto: true, slot, chosenDraftId: null, starting: false })).toBe(
+      "late",
+    );
   });
 
   it("is the supplier's photo only when the AI is switched off", () => {
     const slot = { ...idle, failure: "not_configured" as const };
 
-    expect(coverState({ slot, chosenDraftId: null, starting: false })).toBe("supplier");
+    expect(coverState({ hasSupplierPhoto: true, slot, chosenDraftId: null, starting: false })).toBe(
+      "supplier",
+    );
+  });
+
+  it("promises no cover for a product the supplier left without photos", () => {
+    const states = [true, false].map((starting) =>
+      coverState({ hasSupplierPhoto: false, slot: idle, chosenDraftId: null, starting }),
+    );
+
+    expect(states).toEqual(["no_photo", "no_photo"]);
   });
 });

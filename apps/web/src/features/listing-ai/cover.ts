@@ -12,21 +12,28 @@ export function coverToChoose(slot: Pick<ListingAiSlot, "versions">): string | n
 
 /**
  * What the screen can say about the cover: `ready` (one is chosen), `making` (the AI is on it),
- * `late` (the AI failed and tries again after publishing) or `supplier` (the AI is switched off,
- * so the supplier's photo is the one that goes out).
+ * `late` (the AI failed and tries again after publishing), `supplier` (the AI is switched off, so
+ * the supplier's photo is the one that goes out) or `no_photo` (the supplier sent none, so there is
+ * no cover to make).
  */
-export type CoverState = "ready" | "making" | "late" | "supplier";
+export type CoverState = "ready" | "making" | "late" | "supplier" | "no_photo";
 
 export function coverState({
+  hasSupplierPhoto,
   slot,
   chosenDraftId,
   starting,
 }: {
+  readonly hasSupplierPhoto: boolean;
   readonly slot: ListingAiSlot;
   readonly chosenDraftId: string | null;
   /** The first answer about the AI drafts has not arrived yet. */
   readonly starting: boolean;
 }): CoverState {
+  if (!hasSupplierPhoto) {
+    return "no_photo";
+  }
+
   if (chosenDraftId !== null) {
     return "ready";
   }

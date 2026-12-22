@@ -82,7 +82,7 @@ function useAnotherCover(
   return request;
 }
 
-const STAGE_TEXTS: Record<Exclude<CoverState, "ready" | "supplier">, string> = {
+const STAGE_TEXTS: Record<Extract<CoverState, "making" | "late">, string> = {
   making: "A IA está fazendo a capa… leva até 1 minuto",
   late: "A capa ainda não está pronta",
 };
@@ -211,6 +211,7 @@ const SUBTITLES: Record<CoverState, string> = {
     "A IA está terminando a capa. Pode continuar: o anúncio vai ao ar sozinho quando ela ficar pronta.",
   late: "A IA ainda não conseguiu fazer a capa. Pode continuar: ela tenta de novo, e o anúncio só vai ao ar com a capa pronta.",
   supplier: "Veja como as fotos vão sair no anúncio.",
+  no_photo: "Este produto ainda está sem foto.",
 };
 
 function photoName(position: number): string {
@@ -220,10 +221,12 @@ function photoName(position: number): string {
 /** The listing's cover: the AI drafts of the product, the one in use and how to get another. */
 export function useListingCover({
   productId,
+  hasSupplierPhoto,
   chosenDraftId,
   onChoose,
 }: {
   readonly productId: string;
+  readonly hasSupplierPhoto: boolean;
   readonly chosenDraftId: string | null;
   readonly onChoose: (draftId: string) => void;
 }) {
@@ -242,6 +245,7 @@ export function useListingCover({
   }, [firstChoice, onChoose]);
 
   const state = coverState({
+    hasSupplierPhoto,
     slot,
     chosenDraftId,
     starting: query.isPending || !automatic.settled,
