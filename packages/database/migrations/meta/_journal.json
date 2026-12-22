@@ -1121,6 +1121,13 @@
       "when": 1797608364980,
       "tag": "0159_store_setup_discount",
       "breakpoints": true
+    },
+    {
+      "idx": 160,
+      "version": "7",
+      "when": 1797878089212,
+      "tag": "0160_stop_held_ai_cover_retries",
+      "breakpoints": true
     }
   ]
 }

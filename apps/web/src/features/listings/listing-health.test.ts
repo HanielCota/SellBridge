@@ -1,5 +1,6 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { unavailableListingMessage } from "@sellbridge/shared/catalog-availability";
+import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
 import { SHOPEE_NO_CATEGORY_REFUSAL } from "@sellbridge/shared/shopee-attributes";
 import { describe, expect, it } from "vitest";
 import {
@@ -128,6 +129,26 @@ describe("listingHealth", () => {
     const health = listingHealth(row);
 
     expect(health.reason).toBe(SHOPEE_NO_CATEGORY_REFUSAL);
+  });
+
+  it("shows a stopped AI cover as waiting for the cover, with what to tap", () => {
+    const row = listing([store("Shopee", "error", COVER_CHOICE_NEEDED_REASON)]);
+
+    expect(listingHealth(row)).toEqual({
+      tone: "error",
+      label: "Esperando a capa",
+      reason: COVER_CHOICE_NEEDED_REASON,
+    });
+  });
+
+  it("says the cover is being made while the AI retries it by itself", () => {
+    const row = listing([store("Shopee", "pending", AI_COVER_WAITING_REASON)]);
+
+    expect(listingHealth(row)).toEqual({
+      tone: "busy",
+      label: "Fazendo a capa",
+      reason: AI_COVER_WAITING_REASON,
+    });
   });
 
   it("warns about missing stock before work in progress or pauses", () => {

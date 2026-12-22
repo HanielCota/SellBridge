@@ -2,6 +2,7 @@ import { createHash, randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { removeEmojis } from "@sellbridge/shared/emoji";
+import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
 import { loadRootEnvironmentFile } from "@sellbridge/shared/environment-file";
 import { drizzle } from "drizzle-orm/postgres-js";
 import { migrate } from "drizzle-orm/postgres-js/migrator";
@@ -721,6 +722,62 @@ describe("migrations", { timeout: MIGRATION_TEST_TIMEOUT }, () => {
       { externalOrderId: "SH-2", slot: null },
       { externalOrderId: "SH-3", slot: 1 },
       { externalOrderId: "SH-4", slot: null },
+    ]);
+  });
+  it("stop_held_ai_cover_retries leaves only publications held for the AI cover waiting for the reseller", async () => {
+    const migration = journal.entries.find((entry) =>
+      entry.tag.endsWith("_stop_held_ai_cover_retries"),
+    );
+    if (migration === undefined) throw new Error("stop_held_ai_cover_retries migration missing");
+    const url = await throwawayDatabase();
+    await applyMigrationsUpTo(url, migration.idx - 1);
+    const store = "00000000-0000-4000-8000-000000000701";
+    const supplier = "00000000-0000-4000-8000-000000000702";
+    const product = "00000000-0000-4000-8000-000000000703";
+    const targets = [
+      { id: "1", status: "pending", reason: AI_COVER_WAITING_REASON },
+      { id: "2", status: "pending", reason: null },
+      { id: "3", status: "error", reason: "A Shopee recusou o título." },
+      { id: "4", status: "published", reason: null },
+    ];
+    await withClient(url, async (sql) => {
+      await sql`
+        insert into organization (id, name, slug, created_at)
+        values ('org-cover', 'Loja', 'loja-cover', now())`;
+      await sql`
+        insert into store_connections (id, tenant_id, marketplace, external_shop_id, shop_name, connected_at)
+        values (${store}, 'org-cover', 'shopee', 'shop-cover', 'Loja', now())`;
+      await sql`
+        insert into suppliers (id, name, niche, state, city)
+        values (${supplier}, 'Fornecedor', 'Teste', 'SP', 'Franca')`;
+      await sql`
+        insert into supplier_products (id, supplier_id, sku, title, cost_cents, suggested_price_cents, image_urls)
+        values (${product}, ${supplier}, 'SKU-1', 'Produto', 1000, 2000, '{}')`;
+      for (const target of targets) {
+        // One listing per target: a listing has one target per store.
+        const listing = `00000000-0000-4000-8000-00000000071${target.id}`;
+        await sql`
+          insert into listings (id, tenant_id, supplier_product_id, title, description, price_cents)
+          values (${listing}, 'org-cover', ${product}, 'Produto', 'Descrição', 2000)`;
+        await sql`
+          insert into listing_targets (id, tenant_id, listing_id, store_connection_id, status, error_reason, idempotency_key)
+          values (${`00000000-0000-4000-8000-00000000080${target.id}`}, 'org-cover', ${listing}, ${store},
+            ${target.status}, ${target.reason}, ${`key-${target.id}`})`;
+      }
+    });
+
+    await runMigrator(url);
+
+    const rows = await withClient(
+      url,
+      (sql) => sql<{ status: string; reason: string | null }[]>`
+        select status, error_reason as reason from listing_targets order by id`,
+    );
+    expect(rows).toEqual([
+      { status: "error", reason: COVER_CHOICE_NEEDED_REASON },
+      { status: "pending", reason: null },
+      { status: "error", reason: "A Shopee recusou o título." },
+      { status: "published", reason: null },
     ]);
   });
 });

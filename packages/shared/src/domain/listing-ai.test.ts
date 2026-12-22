@@ -1,8 +1,12 @@
 import { describe, expect, it } from "vitest";
 import {
+  COVER_CHOICE_NEEDED_REASON,
+  isCoverChoiceNeeded,
   latestCoverFailure,
+  nextAutomaticCoverStep,
   nextPublishCoverStep,
   PUBLISH_COVER_RETRY_AFTER_IN_MS,
+  PUBLISH_COVER_TRIES_WITHOUT_CREDIT,
 } from "./listing-ai.ts";
 
 const NOW = new Date("2026-12-07T15:00:00Z");
@@ -50,6 +54,52 @@ describe("nextPublishCoverStep", () => {
     ];
 
     expect(nextPublishCoverStep(failures, NOW)).toBe("try_now");
+  });
+});
+
+function withoutCredit(count: number) {
+  return Array.from({ length: count }, (_, index) =>
+    failedAgo(index % 2 === 0 ? "out_of_credit" : "not_configured", (index + 1) * LONG_AGO_IN_MS),
+  );
+}
+
+describe("nextAutomaticCoverStep", () => {
+  it("keeps trying while the credit has failed fewer times than the limit", () => {
+    const failures = withoutCredit(PUBLISH_COVER_TRIES_WITHOUT_CREDIT - 1);
+
+    expect(nextAutomaticCoverStep(failures, NOW)).toBe("try_now");
+  });
+
+  it("stops once the credit failed as many times as the limit", () => {
+    const failures = withoutCredit(PUBLISH_COVER_TRIES_WITHOUT_CREDIT);
+
+    expect(nextAutomaticCoverStep(failures, NOW)).toBe("give_up");
+  });
+
+  it("keeps waiting out a rate limit however many times it happened", () => {
+    const failures = Array.from({ length: 10 }, (_, index) =>
+      failedAgo("rate_limited", (index + 1) * LONG_AGO_IN_MS),
+    );
+
+    expect(nextAutomaticCoverStep(failures, NOW)).toBe("try_now");
+  });
+
+  it("still gives up after three failures of the photo itself", () => {
+    const failures = [
+      failedAgo("generation_failed", 3 * LONG_AGO_IN_MS),
+      failedAgo("generation_failed", 2 * LONG_AGO_IN_MS),
+      failedAgo("generation_failed", LONG_AGO_IN_MS),
+    ];
+
+    expect(nextAutomaticCoverStep(failures, NOW)).toBe("give_up");
+  });
+});
+
+describe("isCoverChoiceNeeded", () => {
+  it("tells the stopped cover apart from any other refusal", () => {
+    expect(isCoverChoiceNeeded(COVER_CHOICE_NEEDED_REASON)).toBe(true);
+    expect(isCoverChoiceNeeded("A Shopee recusou o título.")).toBe(false);
+    expect(isCoverChoiceNeeded(null)).toBe(false);
   });
 });
 

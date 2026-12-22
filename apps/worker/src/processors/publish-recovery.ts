@@ -7,7 +7,7 @@ import {
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import type { PublishListingJob } from "@sellbridge/shared/queues";
-import { AI_COVER_WAITING_REASON } from "./listing-ai-cover.ts";
+import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "./listing-ai-cover.ts";
 
 /** Longer than every retry backoff of a publish job (5 + 10 + 20 + 40 s), with room to spare. */
 const STALE_PENDING_MILLISECONDS = 10 * 60 * 1000;
@@ -99,15 +99,15 @@ function heldListings(held: number): string {
  * the count is in the message, which Problemas keeps up to date on its single row.
  */
 async function reportListingsHeldWithoutCredit(database: Database): Promise<number> {
-  const { creditRanOut, held } = await findListingsHeldWithoutAiCredit(
-    database,
+  const { creditRanOut, held } = await findListingsHeldWithoutAiCredit(database, [
     AI_COVER_WAITING_REASON,
-  );
+    COVER_CHOICE_NEEDED_REASON,
+  ]);
 
   if (creditRanOut && held > 0) {
     logger.error("listing_ai.listings_held_without_credit", {
       held,
-      reason: `IA sem crédito: ${heldListings(held)} esperando a foto da capa. Recarregue a conta da IA de imagem; eles saem sozinhos depois.`,
+      reason: `IA sem crédito: ${heldListings(held)} esperando a foto da capa. Depois de recarregar a conta da IA de imagem, cada revendedora toca em Gerar com a IA.`,
     });
   }
 
