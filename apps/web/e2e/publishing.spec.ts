@@ -403,6 +403,7 @@ test("publicar sem lojas conectadas leva à conexão de loja", async ({ page }) 
     page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
   ).toBeVisible();
   await expect(page.getByRole("button", { name: "Publicar", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Publicar", exact: true })).toHaveCount(0);
   // An old link to the publish form still points to connecting a store.
   await gotoHydrated(page, `/publicacoes/nova?productId=${await inStockProductId()}`);
   await expect(
