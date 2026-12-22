@@ -29,6 +29,7 @@ const OTHER_RESELLER_TITLE = "Jogo com 10 Panos de Prato Floral Feminino Algodã
 const KEYS = { deepSeekApiKey: "test-key", openAiApiKey: "test-key" };
 const cleanups: (() => Promise<void>)[] = [];
 let tenantId = "";
+let otherTenantId = "";
 let productId = "";
 
 beforeAll(async () => {
@@ -42,12 +43,13 @@ beforeAll(async () => {
     .update(schema.supplierProducts)
     .set({ description: "Panos de prato de algodão." })
     .where(eq(schema.supplierProducts.id, product.productId));
-  const [, otherTenantId] = tenants.ids;
+  const [, secondTenantId] = tenants.ids;
 
-  if (otherTenantId === undefined) {
+  if (secondTenantId === undefined) {
     throw new Error("second tenant not created");
   }
 
+  otherTenantId = secondTenantId;
   tenantId = tenants.first;
   productId = product.productId;
   const otherStore = await createTestStore(environment, otherTenantId);
@@ -231,6 +233,27 @@ describe("writeListingTitle", () => {
     const body = fetchImplementation.mock.calls[1]?.[1]?.body;
     const retry = typeof body === "string" ? JSON.parse(body) : null;
     expect(retry.messages[0].content).toContain("had the wrong length");
+  });
+
+  it("picks another title when the best one is a ready draft of a reseller not published yet", async () => {
+    const taken = "Panos de Copa Estampa Floral 10 Feminino Algodão 40x60cm";
+    const free = "Panos de Cozinha Floral 10 Peças Feminino Algodão 40x60cm";
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION);
+    await database.insert(schema.listingAiDrafts).values({
+      tenantId: otherTenantId,
+      supplierProductId: productId,
+      kind: "title",
+      photoPosition: PRODUCT_TITLE_POSITION,
+      attempt: 0,
+      status: "ready",
+      title: taken,
+      model: LISTING_AI_DESCRIPTION_MODEL,
+    });
+    const provider = createListingAiProvider(KEYS, aiAnswering(`${taken}\n${free}`));
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    expect(outcome).toMatchObject({ kind: "ready", result: { title: free } });
   });
 
   it("refuses a title another reseller already uses for the product", async () => {

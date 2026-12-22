@@ -5,6 +5,7 @@ import {
   type ListingAiDraftFailure,
   type ListingAiDraftResult,
   type ListingAiDraftUsage,
+  listAcceptedAiTitles,
   listOtherResellersTitles,
   listOwnAiTitles,
 } from "@sellbridge/database/repositories";
@@ -108,8 +109,9 @@ export async function writeListingTitle(
   }
 
   const scope = { tenantId: draft.tenantId, supplierProductId: draft.supplierProductId };
-  const [otherResellers, ownEarlier] = await Promise.all([
+  const [otherResellers, accepted, ownEarlier] = await Promise.all([
     listOtherResellersTitles(database, scope),
+    listAcceptedAiTitles(database, draft.supplierProductId),
     listOwnAiTitles(database, {
       ...scope,
       photoPosition: draft.photoPosition,
@@ -121,7 +123,7 @@ export async function writeListingTitle(
   const pool: TitlePool = {
     sourceTitle,
     brand,
-    takenTitles: [...otherResellers, ...ownEarlier],
+    takenTitles: [...new Set([...otherResellers, ...accepted, ...ownEarlier])],
     recentTitles: otherResellers.slice(0, COMPARED_RECENT_TITLES),
   };
   const request: TitleRequest = {
@@ -158,7 +160,7 @@ export async function writeListingTitle(
 interface TitlePool {
   readonly sourceTitle: string;
   readonly brand: string | null;
-  /** The titles the new one may not repeat word for word: the newest of other resellers and her own. */
+  /** Not to be repeated word for word: the newest listings, accepted AI titles and her own. */
   readonly takenTitles: readonly string[];
   readonly recentTitles: readonly string[];
 }

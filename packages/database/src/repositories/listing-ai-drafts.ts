@@ -484,6 +484,30 @@ export async function listOtherResellersTitles(
   );
 }
 
+/**
+ * The newest AI titles accepted for the product, newest first, published or not. A new title may
+ * not repeat them either: {@link completeListingAiDraft} would refuse it.
+ */
+export async function listAcceptedAiTitles(
+  database: DatabaseExecutor,
+  supplierProductId: string,
+): Promise<string[]> {
+  const rows = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, supplierProductId),
+        eq(drafts.kind, "title"),
+        eq(drafts.status, "ready"),
+        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt), desc(drafts.id))
+    .limit(DISTINCT_FROM_RECENT_TITLES);
+  return rows.flatMap(({ title }) => (title === null ? [] : [title]));
+}
+
 async function hasMatchingListingTitle(
   database: DatabaseExecutor,
   scope: TitleScope,
@@ -496,20 +520,8 @@ async function hasMatchingListingTitle(
     return true;
   }
 
-  const accepted = await database
-    .select({ title: drafts.title })
-    .from(drafts)
-    .where(
-      and(
-        eq(drafts.supplierProductId, scope.supplierProductId),
-        eq(drafts.kind, "title"),
-        eq(drafts.status, "ready"),
-        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
-      ),
-    )
-    .orderBy(desc(drafts.createdAt), desc(drafts.id))
-    .limit(DISTINCT_FROM_RECENT_TITLES);
-  return accepted.some(({ title }) => matches(title));
+  const accepted = await listAcceptedAiTitles(database, scope.supplierProductId);
+  return accepted.some(matches);
 }
 
 /** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */
