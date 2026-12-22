@@ -95,7 +95,7 @@ function PriceField({
       </div>
       <PriceProblem problem={problem} isEmpty={estimate === null} />
       {estimate === null || estimate.profitCents < 0 ? null : (
-        <p className="rounded-xl bg-brand/10 px-4 py-3 text-lg font-bold text-brand-text">
+        <p className="rounded-xl bg-brand/10 px-4 py-3 font-semibold text-brand-text">
           {earningsNote(estimate.profitCents, isApproximate)}
         </p>
       )}
