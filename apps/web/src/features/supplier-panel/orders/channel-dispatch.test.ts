@@ -1,6 +1,6 @@
 import { shipmentUpdateSchema } from "@sellbridge/shared/schemas";
 import { describe, expect, it } from "vitest";
-import { channelDispatch } from "./channel-dispatch";
+import { channelCodeLookup, channelDispatch } from "./channel-dispatch";
 
 const parcel = {
   marketplace: "mercado_livre",
@@ -10,6 +10,28 @@ const parcel = {
   labelFromChannel: true,
   lookup: null,
 };
+
+describe("channelCodeLookup", () => {
+  it("keeps the code already read when a later read fails", () => {
+    const lookup = channelCodeLookup("shopee", { code: "BR001", failure: "Sem conexão." });
+
+    expect(lookup).toEqual({ kind: "found", trackingCode: "BR001" });
+  });
+
+  it("is searching until the first answer", () => {
+    expect(channelCodeLookup("shopee", { code: undefined, failure: null })).toEqual({
+      kind: "searching",
+    });
+  });
+
+  it("tells a failed read from a marketplace that has no code yet", () => {
+    const failed = channelCodeLookup("shopee", { code: undefined, failure: "Sem conexão." });
+    const none = channelCodeLookup("shopee", { code: null, failure: null });
+
+    expect(failed).toMatchObject({ reason: expect.stringContaining("Sem conexão.") });
+    expect(none).toMatchObject({ reason: expect.stringContaining("ainda não liberou") });
+  });
+});
 
 describe("channelDispatch", () => {
   it("lets a Mercado Livre parcel ship with the channel's code when the channel named no carrier", () => {

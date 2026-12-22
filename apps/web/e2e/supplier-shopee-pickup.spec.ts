@@ -391,3 +391,47 @@ test("sem código na Shopee, o campo diz o motivo, o pacote não sai vazio e dá
     .poll(() => savedParcel(orderNumber))
     .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });
 });
+
+test("o motivo da recusa some quando o código da Shopee chega sozinho", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const parcel = await openParcel(page, orderNumber);
+  await parcel.ship.click();
+  const refusal = parcel.dialog.getByRole("alert").filter({ hasText: "ainda não liberou" });
+  await expect(refusal).toBeVisible();
+
+  const [order] = await database
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.externalOrderId, orderNumber));
+  if (order === undefined) throw new Error("Order missing");
+  await database
+    .update(orderShipments)
+    .set({ trackingCode: E2E_SHOPEE_TRACKING_CODE })
+    .where(eq(orderShipments.orderId, order.id));
+
+  // The open panel reads the parcel again every 15 seconds.
+  await expect(parcel.code).toHaveValue(E2E_SHOPEE_TRACKING_CODE, { timeout: 25_000 });
+  await expect(refusal).toBeHidden();
+});
+
+test("a recusa que chega com a janela já fechada ainda é avisada", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("ainda não liberou")).toBeVisible();
+  const supplier = new EventEmitter();
+  const closed = once(supplier, "closed");
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() === "POST") {
+      await closed;
+    }
+    await route.continue();
+  });
+
+  await parcel.ship.click();
+  await expect(parcel.ship).toBeDisabled();
+  await page.keyboard.press("Escape");
+  await expect(parcel.dialog).toBeHidden();
+  supplier.emit("closed");
+
+  await expect(page.getByText("ainda não liberou o código de rastreio")).toBeVisible();
+});

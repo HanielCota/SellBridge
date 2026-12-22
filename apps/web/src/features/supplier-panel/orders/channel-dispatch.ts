@@ -1,10 +1,34 @@
 import { channelSource } from "./channel-labels";
+import { trackingNotReadyMessage, trackingReadFailedMessage } from "./marketplace-dispatch";
 
 /** Where the read of the code stands, on a parcel whose marketplace is asked for it. */
 export type ChannelCodeLookup =
   | { kind: "searching" }
   | { kind: "found"; trackingCode: string }
   | { kind: "missing"; reason: string };
+
+/**
+ * Where the read stands, from its last answer. A code already read stays when a later read of it
+ * fails: the field was filled with it.
+ *
+ * @param read - `code` is undefined before the first answer and null when the marketplace has none;
+ * `failure` is why the last read failed, null when it did not.
+ */
+export function channelCodeLookup(
+  marketplace: string,
+  read: { code: string | null | undefined; failure: string | null },
+): ChannelCodeLookup {
+  if (typeof read.code === "string") {
+    return { kind: "found", trackingCode: read.code };
+  }
+  if (read.failure !== null) {
+    return { kind: "missing", reason: trackingReadFailedMessage(read.failure) };
+  }
+  if (read.code === null) {
+    return { kind: "missing", reason: trackingNotReadyMessage(marketplace) };
+  }
+  return { kind: "searching" };
+}
 
 /** What the channel already gives the dispatch form of a parcel still with the supplier. */
 export interface ChannelDispatch {

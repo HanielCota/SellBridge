@@ -14,7 +14,7 @@ import {
   type ShipmentOperator,
 } from "@sellbridge/shared/schemas";
 import { SHIPMENT_DELAY_LABELS, type ShipmentDelay } from "@sellbridge/shared/shipment-delay";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DotTimeline, DotTimelineItem } from "@/components/data/dot-timeline";
@@ -229,6 +229,18 @@ function useDispatchFieldValues(shipment: ShipmentView) {
   };
 }
 
+/** Whether the panel is still open when an answer arrives: closed, its fields say nothing. */
+function useIsOpen(): () => boolean {
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  return () => open.current;
+}
+
 const NO_DISPATCH_FIELD_ERRORS: DispatchFieldErrors = { carrier: null, trackingCode: null };
 
 /** What dispatch needs: carrier and tracking, each with what is missing right under it. */
@@ -244,11 +256,14 @@ function DispatchFields({
   onEdit: (field: keyof DispatchFieldErrors) => void;
   trackingHint: string | null;
 }) {
+  // What is typed after the request left would be lost without a word.
+  const sending = update.mutation.isPending;
   return (
     <div className="grid items-start gap-3 sm:grid-cols-2">
       <Field
         label="Transportadora"
         value={update.carrier}
+        readOnly={sending}
         error={errors.carrier}
         onChange={(value) => {
           update.setCarrier(value);
@@ -259,6 +274,7 @@ function DispatchFields({
       <Field
         label="Código de rastreio"
         value={update.trackingCode}
+        readOnly={sending}
         error={errors.trackingCode}
         hint={trackingHint}
         onChange={(value) => {
@@ -273,6 +289,7 @@ function DispatchFields({
         <Field
           label="Link de rastreio (opcional)"
           value={update.trackingUrl}
+          readOnly={sending}
           onChange={update.setTrackingUrl}
           type="url"
           inputMode="url"
@@ -569,7 +586,8 @@ function useShipmentUpdate(
 ) {
   const fields = useDispatchFieldValues(shipment);
   const { carrier, trackingCode, trackingUrl } = fields;
-  // Why the marketplace gave no code when shipping; it stays under the field until it is edited.
+  const isOpen = useIsOpen();
+  // Why the marketplace gave no code when shipping; it stays under the field while it is empty.
   const [codeError, setCodeError] = useState<string | null>(null);
   const [note, setNote] = useState("");
   const readsCode = (next: FulfillmentStatus) =>
@@ -599,7 +617,7 @@ function useShipmentUpdate(
       toast.success("Envio atualizado");
     },
     onError: (error, change) => {
-      if (marketplaceDispatch !== null && readsCode(change.status)) {
+      if (marketplaceDispatch !== null && readsCode(change.status) && isOpen()) {
         setCodeError(errorMessage(error));
         return;
       }
@@ -612,7 +630,8 @@ function useShipmentUpdate(
     setNote,
     mutation,
     marketplaceDispatch,
-    codeError,
+    // The code may arrive by itself (label just printed) after the refusal.
+    codeError: trackingCode.trim() === "" ? codeError : null,
     setCodeError,
   };
 }

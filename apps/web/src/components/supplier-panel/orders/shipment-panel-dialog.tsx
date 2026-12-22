@@ -33,14 +33,11 @@ import { PreparationHoldAlert } from "./preparation-hold-alert";
 import { displayBuyerName } from "@/features/orders/buyer-name";
 import {
   type ChannelCodeLookup,
+  channelCodeLookup,
   channelDispatch,
 } from "@/features/supplier-panel/orders/channel-dispatch";
 import { channelLabel } from "@/features/supplier-panel/orders/channel-labels";
-import {
-  dispatchesFromMarketplace,
-  trackingNotReadyMessage,
-  trackingReadFailedMessage,
-} from "@/features/supplier-panel/orders/marketplace-dispatch";
+import { dispatchesFromMarketplace } from "@/features/supplier-panel/orders/marketplace-dispatch";
 import { dispatchInvoiceReminder } from "@/features/supplier-panel/orders/dispatch-invoice-reminder";
 import { orderSteps } from "@/features/supplier-panel/orders/order-steps";
 import { receivableText } from "@/features/supplier-panel/orders/receivable-text";
@@ -302,16 +299,10 @@ function useChannelCode(
   if (!asks) {
     return null;
   }
-  if (query.isPending) {
-    return { kind: "searching" };
-  }
-  if (query.isError) {
-    return { kind: "missing", reason: trackingReadFailedMessage(errorMessage(query.error)) };
-  }
-  if (query.data === null) {
-    return { kind: "missing", reason: trackingNotReadyMessage(shipment.marketplace) };
-  }
-  return { kind: "found", trackingCode: query.data };
+  return channelCodeLookup(shipment.marketplace, {
+    code: query.data,
+    failure: query.isError ? errorMessage(query.error) : null,
+  });
 }
 
 /** Before dispatch only the marketplace writes the tracking: people type it when shipping. */
