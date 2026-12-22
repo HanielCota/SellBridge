@@ -422,10 +422,13 @@ function AddedSupplier({ data }: { data: CatalogData }) {
   if (!isHydrated || !wasAdded || store === undefined) {
     return null;
   }
+  const isConnected = data.stores.some((option) => option.id === store.id);
+  // Going back or reloading brings the notice again, maybe with the product already published.
+  const hasUnpublished = data.products.items.some((product) => !product.published);
   return (
     <SupplierAddedNotice
       storeName={store.shopName}
-      canPublish={data.stores.some((option) => option.id === store.id)}
+      canPublish={isConnected && hasUnpublished}
       onShowAll={() => updateSearch({ query: undefined })}
     />
   );

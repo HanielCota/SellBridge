@@ -12,7 +12,7 @@ export function SupplierAddedNotice({
   onShowAll,
 }: {
   storeName: string;
-  /** The store is connected; one waiting to reconnect cannot publish yet. */
+  /** The store is connected (one waiting to reconnect cannot publish) and the product is not in it. */
   canPublish: boolean;
   onShowAll: () => void;
 }) {

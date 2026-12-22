@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { expect, test, type Page } from "@playwright/test";
 import { upsertStoreConnection } from "@sellbridge/database/repositories";
 import {
+  listings,
   member,
   storeSuppliers,
   supplierProducts,
@@ -11,6 +12,7 @@ import {
 import { and, eq } from "drizzle-orm";
 import {
   createTestSupplierProduct,
+  publishTestProduct,
   testStoreInput,
 } from "../../../packages/database/src/testing/fixtures";
 import { e2eDatabase } from "./database";
@@ -43,11 +45,13 @@ test.beforeAll(async () => {
 });
 
 test.afterAll(async () => {
+  // A listed product cannot be deleted, and the supplier goes with its products.
+  await database.delete(listings).where(eq(listings.supplierProductId, supplier.productId));
   await supplier.cleanup();
   await database.$client.end();
 });
 
-async function addStore(email: string, shopName: string): Promise<string> {
+async function addStore(email: string, shopName: string) {
   const [account] = await database
     .select({ tenantId: member.organizationId })
     .from(user)
@@ -59,7 +63,7 @@ async function addStore(email: string, shopName: string): Promise<string> {
     marketplace: "shopee",
     shopName,
   });
-  return store.id;
+  return { tenantId: account.tenantId, storeId: store.id };
 }
 
 async function setSupplierActive(active: boolean) {
@@ -101,7 +105,7 @@ test("o cartão abre os detalhes e o botão verde leva ao Catálogo no produto",
   const email = await signUp(page, "Revendedora Clica no Produto");
   await completeOnboarding(page);
   await addStore(email, "Loja Um");
-  const secondStoreId = await addStore(email, "Loja Dois");
+  const { storeId: secondStoreId } = await addStore(email, "Loja Dois");
   await openSupplier(page);
   await expect(publishControls(page)).toHaveCount(0);
 
@@ -205,4 +209,20 @@ test("sem internet, a janela avisa na hora e o aviso some ao escolher outra loja
   await page.evaluate(() => window.dispatchEvent(new Event("online")));
   await confirm.click();
   await expect(page.getByText("Fornecedor adicionado a Loja Dois.")).toBeVisible();
+});
+
+test("depois de publicado, o Catálogo não manda mais publicar o produto", async ({ page }) => {
+  test.setTimeout(120_000);
+  const email = await signUp(page, "Revendedora Já Publicou");
+  await completeOnboarding(page);
+  const seller = await addStore(email, "Loja Única");
+  const question = await askStoreForHairband(page);
+  await question.getByRole("button", { name: "Adicionar e ver no Catálogo" }).click();
+  await expect(page.getByText("Agora é só publicar o produto.")).toBeVisible();
+
+  await publishTestProduct(database, supplier.productId, [seller]);
+  await page.reload();
+
+  await expect(page.getByText("Fornecedor adicionado a Loja Única.")).toBeVisible();
+  await expect(page.getByText("Agora é só publicar o produto.")).toHaveCount(0);
 });
