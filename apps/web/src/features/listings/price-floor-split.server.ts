@@ -1,7 +1,7 @@
 import type { LosingListing, ResumeCandidate } from "@sellbridge/database/repositories";
 import { feeChannelOf } from "@sellbridge/shared/channel-fees";
 import { priceFloorProblemOnChannels } from "@sellbridge/shared/fee-model";
-import { feeScheduleFrom } from "@/features/reports/fee-schedule";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { environment } from "@/lib/server/environment";
 import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
 import { readMercadoLivreRates } from "./mercado-livre-rates.server";

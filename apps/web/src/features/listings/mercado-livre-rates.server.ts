@@ -8,7 +8,7 @@ import {
   createMercadoLivreRatesReader,
   type MercadoLivreRatesReader,
 } from "@sellbridge/marketplaces";
-import { feeScheduleFrom } from "@/features/reports/fee-schedule";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { mercadoLivreApiConfig, tokenCipher } from "@/lib/server/marketplaces";
