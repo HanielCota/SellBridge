@@ -50,6 +50,9 @@ const GENDER_STEMS = ["masculin", "feminin", "infantil", "unissex", "menino", "m
 /** Symbols Shopee may refuse (`error_title_character_forbidden`) and that read as spam. */
 const FORBIDDEN_SYMBOLS = /[@#$*!?|<>{}[\]~^_=\\]/u;
 
+/** Spaces and the symbols above: "40*60cm" is two words, since a title may not carry the "*". */
+const WORD_BREAKS = /[\s@#$*!?|<>{}[\]~^_=\\]+/u;
+
 const CONNECTOR_WORDS: ReadonlySet<string> = new Set([
   "a",
   "o",
@@ -200,7 +203,7 @@ function refusalOfMeaning(candidate: AiTitleCandidate): AiTitleRefusal | null {
  * Checks a title the AI wrote before it can reach a marketplace (decision of 07/12/2026: the
  * reseller's title says the same as the supplier's in other words). It must fit every
  * marketplace, keep the facts and search words, promise nothing, and differ from the supplier's
- * title and from every other reseller's title of the product (reordering the same words does not
+ * title and from the other titles it is given (reordering the same words does not
  * count as different).
  *
  * @returns Why the title is refused, or null when it may be used.
@@ -231,8 +234,7 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
 export function requiredTitleWords(sourceTitle: string, brand: string | null): string[] {
   const main = mainWord(sourceTitle);
   const factWords = sourceTitle
-    .trim()
-    .split(/\s+/u)
+    .split(WORD_BREAKS)
     .filter((word) => /\d/u.test(word) || gendersIn(word) !== "" || foldedText(word) === main);
   const brandInTitle =
     brand !== null &&
@@ -244,10 +246,17 @@ export function requiredTitleWords(sourceTitle: string, brand: string | null): s
 
 /**
  * Fits an AI title into the marketplace limit at a whole word and drops the connectors a cut
- * leaves at the end ("... Calça Pantalona e"), which read as a broken title.
+ * leaves at the end ("... Calça Pantalona e"), which read as a broken title. A title that already
+ * fits keeps its last word, since in "Sérum com Vitamina E" the "E" is not a connector.
  */
 export function fitAiTitle(title: string): string {
-  const words = fitListingTitle(title).split(" ");
+  const fitted = fitListingTitle(title);
+
+  if (title.trim().length <= LISTING_TITLE_MAX_LENGTH) {
+    return fitted;
+  }
+
+  const words = fitted.split(" ");
   const lastContentIndex = words.findLastIndex((word) => !CONNECTOR_WORDS.has(foldedText(word)));
   return words.slice(0, lastContentIndex + 1).join(" ");
 }

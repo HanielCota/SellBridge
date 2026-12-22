@@ -165,6 +165,14 @@ describe("requiredTitleWords", () => {
     expect(requiredTitleWords(source, "Xiaomi")).toEqual(["Fone", "5.3", "LP40"]);
   });
 
+  it("splits a measure at a symbol no title may carry", () => {
+    expect(requiredTitleWords("Tapete Antiderrapante 40*60cm", null)).toEqual([
+      "Tapete",
+      "40",
+      "60cm",
+    ]);
+  });
+
   it("asks for no brand when it is only 'Sem marca'", () => {
     expect(requiredTitleWords("Caneca Porcelana 300ml Sem Marca", "Sem marca")).toEqual([
       "Caneca",
@@ -178,6 +186,12 @@ describe("fitAiTitle", () => {
     const title = "Conjunto Feminino Alfaiataria Linho Calça Pantalona e Sobretudo";
 
     expect(fitAiTitle(title)).toBe("Conjunto Feminino Alfaiataria Linho Calça Pantalona");
+  });
+
+  it("keeps the last letter of a title that already fits", () => {
+    const title = "Sérum Facial Hidratante com Vitamina E";
+
+    expect(fitAiTitle(title)).toBe(title);
   });
 
   it("keeps a title that already fits", () => {
