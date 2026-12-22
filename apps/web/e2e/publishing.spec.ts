@@ -408,6 +408,9 @@ test("recusa no servidor publicar um produto sem estoque", async ({ page }) => {
   await expect(
     page.getByText(/Este produto está sem estoque/).filter({ visible: true }),
   ).toBeVisible();
+  // The refusal was about the listing as it was: a change takes it away.
+  await page.getByLabel("Por quanto você quer vender?").fill("999,90");
+  await expect(page.getByText(/Este produto está sem estoque/)).toHaveCount(0);
 });
 
 test("publicar sem lojas conectadas leva à conexão de loja", async ({ page }) => {
