@@ -116,7 +116,15 @@ const NARROW_CARD_ICON = "max-sm:hidden";
 const NOTICE_BUTTON =
   "w-full sm:w-auto sm:min-h-8 sm:h-8 bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
-function RetryButton({ listingId, className }: { listingId: string; className?: string }) {
+function RetryButton({
+  listingId,
+  className,
+  label = "Tentar de novo",
+}: {
+  listingId: string;
+  className?: string;
+  label?: string;
+}) {
   const { retry } = useBulkListingActions();
   return (
     <Button
@@ -136,7 +144,7 @@ function RetryButton({ listingId, className }: { listingId: string; className?: 
         )}
         aria-hidden="true"
       />
-      Tentar de novo
+      {label}
     </Button>
   );
 }
@@ -230,6 +238,11 @@ function FailedActions({
   }
   if (fix.kind === "retry") {
     return <RetryButton listingId={row.listingId} className={noticeButton} />;
+  }
+  if (fix.kind === "cover") {
+    return (
+      <RetryButton listingId={row.listingId} className={noticeButton} label="Gerar com a IA" />
+    );
   }
   if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
     return (
@@ -326,7 +339,7 @@ export function StatusFooter({
   const state = listingRunState(row);
   // A pause only alarms when it needs the reseller: a price that no longer pays.
   const losesMoney = row.stores.some(({ pauseReason }) => pauseReason === "price_below_floor");
-  const calmReason = health.tone === "paused" && !losesMoney;
+  const calmReason = (health.tone === "paused" && !losesMoney) || health.tone === "busy";
   if (health.tone === "error" && health.reason !== null) {
     return (
       <div className="space-y-2 border-t border-border pt-3">
