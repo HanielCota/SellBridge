@@ -7,6 +7,7 @@ import {
   orderItems,
   orders,
   orderShipments,
+  shipmentEvents,
   organization,
   storeConnections,
   supplierProducts,
@@ -434,4 +435,37 @@ test("a recusa que chega com a janela já fechada ainda é avisada", async ({ pa
   supplier.emit("closed");
 
   await expect(page.getByText("ainda não liberou o código de rastreio")).toBeVisible();
+});
+
+test("tentar de novo depois da conexão cair não envia o pacote duas vezes", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+  let droppedAnswers = 0;
+  await page.route(/_serverFn/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const isDispatch = route.request().method() === "POST" && body.includes("statusChanged");
+    if (body.includes(E2E_SHOPEE_TRACKING_CODE) || (isDispatch && droppedAnswers === 0)) {
+      droppedAnswers += isDispatch ? 1 : 0;
+      await route.abort();
+      return;
+    }
+    await route.fulfill({ response, body });
+  });
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("Sem conexão")).toBeVisible();
+  await parcel.dialog.getByLabel("Observação da etapa (opcional)").fill("Deixei na agência");
+
+  await parcel.ship.click();
+  await expect(parcel.dialog.getByRole("alert").filter({ hasText: "Sem conexão" })).toBeVisible();
+  await parcel.ship.click();
+
+  await expect(page.getByText("Envio atualizado")).toBeVisible();
+  const steps = await database
+    .select({ note: shipmentEvents.note })
+    .from(shipmentEvents)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentEvents.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(eq(orders.externalOrderId, orderNumber));
+  expect(steps).toEqual([{ note: "Deixei na agência" }]);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });

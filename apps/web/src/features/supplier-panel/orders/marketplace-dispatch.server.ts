@@ -1,10 +1,10 @@
 import { readShopeeTrackingNumber } from "@sellbridge/marketplaces";
 import { findSupplierDispatchParcel } from "@sellbridge/database/repositories";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
-import { shipmentUpdateSchema } from "@sellbridge/shared/schemas";
+import { DISPATCHED_FULFILLMENT_STATUSES, shipmentUpdateSchema } from "@sellbridge/shared/schemas";
 import { labelAccess } from "@/features/fulfillment/label-access.server";
 import { loadMarketplaceShipping } from "@/features/fulfillment/marketplace.server";
-import { writeShipmentUpdate } from "@/features/fulfillment/shipments.server";
+import { shipParcelOnce } from "@/features/fulfillment/shipments.server";
 import { database } from "@/lib/server/database";
 import { shopeeApiConfig } from "@/lib/server/marketplaces";
 import {
@@ -15,7 +15,7 @@ import {
 
 type DispatchParcel = NonNullable<Awaited<ReturnType<typeof findSupplierDispatchParcel>>>;
 
-/** The code the marketplace gave the order now; the label access checks (store, notes) apply. */
+/** The code the marketplace gave the order now; on Shopee the label's own checks apply too. */
 async function codeFromMarketplace(parcel: DispatchParcel): Promise<string | null> {
   if (parcel.marketplace === "mercado_livre") {
     const shipping = await loadMarketplaceShipping(parcel.tenantId, parcel.orderId);
@@ -52,16 +52,23 @@ export async function loadDispatchTrackingCode(input: {
 }): Promise<string | null> {
   const parcel = await labelParcel(input);
   const stored = marketplaceDispatchFields(parcel, null);
-  const fields = stored ?? marketplaceDispatchFields(parcel, await codeFromMarketplace(parcel));
-  return fields?.trackingCode ?? null;
+  if (stored !== null) {
+    return stored.trackingCode;
+  }
+  // Only a parcel about to ship is worth a call to the marketplace.
+  if (parcel.status !== "ready") {
+    return null;
+  }
+  return marketplaceDispatchFields(parcel, await codeFromMarketplace(parcel))?.trackingCode ?? null;
 }
 
 /**
  * Marks a parcel that travels on the marketplace label as shipped when the form has no code: the
- * last try at reading it. A carrier the supplier typed is kept.
+ * last try at reading it. A carrier the supplier typed is kept, and a parcel that already left
+ * (a repeated request, a code typed meanwhile) stays as it is.
  *
  * @throws {AppError} NOT_FOUND when the supplier has no such parcel; CONFLICT when the parcel
- * does not ship on a marketplace label, or the marketplace has no tracking code for it yet.
+ * does not ship on a marketplace label or is not ready, or the marketplace has no code for it yet.
  */
 export async function dispatchFromMarketplace(input: {
   supplierId: string;
@@ -70,6 +77,14 @@ export async function dispatchFromMarketplace(input: {
   note: string;
 }) {
   const found = await labelParcel(input);
+  if (DISPATCHED_FULFILLMENT_STATUSES.includes(found.status)) {
+    return { statusChanged: false };
+  }
+  if (found.status !== "ready") {
+    throw conflictError(
+      "Este pacote não está pronto para envio. Atualize a página e confira a etapa do pedido.",
+    );
+  }
   const parcel = { ...found, carrier: input.carrier === "" ? found.carrier : input.carrier };
   const stored = marketplaceDispatchFields(parcel, null);
   const fields = stored ?? marketplaceDispatchFields(parcel, await codeFromMarketplace(parcel));
@@ -83,5 +98,5 @@ export async function dispatchFromMarketplace(input: {
     trackingUrl: "",
     note: input.note,
   });
-  return await writeShipmentUpdate(update, { supplierId: input.supplierId });
+  return await shipParcelOnce(update, { supplierId: input.supplierId });
 }
