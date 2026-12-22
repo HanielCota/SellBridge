@@ -1,8 +1,10 @@
+import { disconnectStore, upsertStoreConnection } from "@sellbridge/database/repositories";
 import { supplierProducts } from "@sellbridge/database/schema";
 import {
   createTestDatabase,
   createTestSupplierProduct,
   createTestTenants,
+  testStoreInput,
 } from "@sellbridge/database/testing";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import { loadSupplierCatalog } from "./supplier-catalog.server";
@@ -46,7 +48,7 @@ function supplierPage(tenantId: string, costRange: { minCost?: number; maxCost?:
 }
 
 beforeAll(async () => {
-  tenants = await createTestTenants(database, 1);
+  tenants = await createTestTenants(database, 2);
   const suffix = tenants.ids[0] ?? "";
   supplier = await createTestSupplierProduct(database, {
     sku: `TIARA-${suffix}`,
@@ -81,5 +83,21 @@ describe("loadSupplierCatalog", () => {
 
     expect(page.products.total).toBe(1);
     expect(page.products.items[0]?.looseGroup?.productIds.toSorted()).toEqual(bagIds.toSorted());
+  });
+
+  it("offers only the live stores of the account to start selling the supplier", async () => {
+    const [tenantId = "", otherTenantId = ""] = tenants.ids;
+    const own = await upsertStoreConnection(database, testStoreInput(tenantId, `own-${tenantId}`));
+    const left = await upsertStoreConnection(
+      database,
+      testStoreInput(tenantId, `left-${tenantId}`),
+    );
+    await disconnectStore(database, tenantId, left.id);
+    await upsertStoreConnection(database, testStoreInput(otherTenantId, `other-${otherTenantId}`));
+
+    const page = await supplierPage(tenantId);
+
+    expect(page.accountStores.map((store) => store.id)).toEqual([own.id]);
+    expect(page.canPublish).toBe(false);
   });
 });

@@ -134,7 +134,8 @@ test("cada loja vende os fornecedores escolhidos, adicionados e tirados depois",
   await expect(
     page.getByText("Para publicar, adicione este fornecedor a uma das suas lojas."),
   ).toBeVisible();
-  await expect(page.getByRole("button", { name: "Publicar" }).first()).toBeDisabled();
+  await expect(page.getByRole("button", { name: "Publicar", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("link", { name: "Publicar", exact: true })).toHaveCount(0);
   await page.getByRole("link", { name: "Vender os produtos dele" }).click();
 
   // The shops already connected can start selling it right there.
