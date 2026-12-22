@@ -197,11 +197,12 @@ export async function reserveAutomaticListingAiRetry(
  * Whether the AI photos are stopped by a lack of credit (the newest photo run failed for it), and
  * how many publications wait for their cover meanwhile, for the team's notice in Problemas.
  *
- * @param waitingReason - The reason a publication waiting for its AI cover carries.
+ * @param coverReasons - The reasons a publication waiting for its AI cover carries: still retrying
+ * by itself, or stopped until the reseller asks again.
  */
 export async function findListingsHeldWithoutAiCredit(
   database: Database,
-  waitingReason: string,
+  coverReasons: readonly string[],
 ): Promise<{ creditRanOut: boolean; held: number }> {
   const [newest] = await database
     .select({ status: drafts.status, failureReason: drafts.failureReason })
@@ -216,7 +217,10 @@ export async function findListingsHeldWithoutAiCredit(
       .select({ held: sql<number>`count(*)`.mapWith(Number) })
       .from(listingTargets)
       .where(
-        and(eq(listingTargets.status, "pending"), eq(listingTargets.errorReason, waitingReason)),
+        and(
+          inArray(listingTargets.status, ["pending", "error"]),
+          inArray(listingTargets.errorReason, [...coverReasons]),
+        ),
       );
     return { creditRanOut, held: waiting?.held ?? 0 };
   }

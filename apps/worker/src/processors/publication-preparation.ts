@@ -1,9 +1,10 @@
 import { getShopeeGroupTargets, type TargetForPublishing } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import { UnrecoverableError } from "bullmq";
+import { isFailureWithoutCredit } from "@sellbridge/shared/listing-ai";
 import {
-  AI_COVER_HELD_REASON,
   AI_COVER_WAITING_REASON,
+  COVER_CHOICE_NEEDED_REASON,
   prepareAiCover,
 } from "./listing-ai-cover.ts";
 import { holdUntilAiText } from "./listing-ai-text.ts";
@@ -55,8 +56,25 @@ async function groupCoverGate(
 
 /**
  * Keeps a publication back until its AI cover exists (decision of 07/12/2026): it stays pending,
- * so the publish recovery sweep runs it again, and it is logged once when it starts waiting.
+ * so the publish recovery sweep runs it again, and it is logged once when it starts waiting. Once
+ * the AI gave up it stops as "Esperando a capa" until the reseller asks again (21/12/2026).
  */
+/** A lack of credit is already one alert for the team; only the AI failing on a photo is a problem. */
+function logCoverStopped(context: { readonly cause: string | null } & Record<string, unknown>) {
+  if (isFailureWithoutCredit(context.cause)) {
+    logger.warn("listing_ai.cover_stopped_without_credit", {
+      ...context,
+      reason: "A IA ficou sem crédito por horas; o anúncio espera a revendedora pedir de novo.",
+    });
+    return;
+  }
+
+  logger.error("listing_ai.cover_gave_up", {
+    ...context,
+    reason: "A IA falhou várias vezes na foto da capa; o anúncio não foi publicado.",
+  });
+}
+
 async function holdForCover(
   dependencies: PublishDependencies,
   row: TargetForPublishing,
@@ -71,12 +89,9 @@ async function holdForCover(
   };
 
   if (gate.kind === "held") {
-    logger.error("listing_ai.cover_gave_up", {
-      ...context,
-      reason: "A IA falhou várias vezes na foto da capa; o anúncio não foi publicado.",
-    });
-    await recordPreparationFailure(dependencies.database, rows, AI_COVER_HELD_REASON, true);
-    throw new UnrecoverableError(AI_COVER_HELD_REASON);
+    logCoverStopped(context);
+    await recordPreparationFailure(dependencies.database, rows, COVER_CHOICE_NEEDED_REASON, true);
+    throw new UnrecoverableError(COVER_CHOICE_NEEDED_REASON);
   }
 
   if (row.target.errorReason !== AI_COVER_WAITING_REASON) {
