@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { logger } from "@sellbridge/shared/logger";
 import {
   hasMarketplaceCause,
+  isRetryableError,
   LABEL_NOT_READY_CAUSE,
   LABEL_WAIT_STEP_CAUSES,
   marketplaceIssues,
@@ -361,6 +362,54 @@ describe("Shopee tracking number when the parcel ships", () => {
     expect(code).toBe("BR001");
     const asked = calls.find((call) => call.path.endsWith("/get_tracking_number"));
     expect(asked?.query.get("package_number")).toBe(PACKAGE);
+  });
+
+  it("asks for the code of one package when Shopee split the order, instead of the first one's", async () => {
+    const { config, calls } = setup({
+      "GET /api/v2/order/get_order_detail": () =>
+        success({
+          order_list: [
+            {
+              order_sn: SERIAL,
+              order_status: "PROCESSED",
+              package_list: [{ package_number: PACKAGE }, { package_number: "OFG-SECOND" }],
+            },
+          ],
+        }),
+    });
+
+    const read = readShopeeTrackingNumber(config, STORE, SERIAL);
+
+    await expect(read).rejects.toThrow(/dividiu este pedido em vários volumes/);
+    expect(calls.some((call) => call.path.endsWith("/get_tracking_number"))).toBe(false);
+  });
+
+  it("says Shopee did not answer instead of that the order has no code", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config } = setup({
+      "GET /api/v2/logistics/get_tracking_number": () => jsonResponse({}, 503),
+    });
+
+    const failure = await readShopeeTrackingNumber(config, STORE, SERIAL).catch(
+      (error: unknown) => error,
+    );
+
+    expect(isRetryableError(failure)).toBe(true);
+    expect(failure).toBeInstanceOf(Error);
+    vi.restoreAllMocks();
+  });
+
+  it("has no code when Shopee refuses it for an order without a label", async () => {
+    vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    const { config } = setup({
+      "GET /api/v2/logistics/get_tracking_number": () =>
+        refusal("logistics.package_not_exist", "Package does not exist."),
+    });
+
+    const code = await readShopeeTrackingNumber(config, STORE, SERIAL);
+
+    expect(code).toBeNull();
+    vi.restoreAllMocks();
   });
 
   it("has no code while Shopee has none for the order", async () => {

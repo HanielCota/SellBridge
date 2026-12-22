@@ -4,6 +4,7 @@ import {
   LABEL_NOT_READY_CAUSE,
   LABEL_WAIT_STEP_CAUSES,
   hasMarketplaceCause,
+  isRetryableError,
   marketplaceError,
 } from "../errors.ts";
 import type { StoreCredentials } from "../types.ts";
@@ -600,21 +601,25 @@ async function requestDocument(request: LabelRequest): Promise<string> {
   return tracking.tracking_number;
 }
 
+async function parcelTrackingNumber(request: LabelRequest): Promise<string | null> {
+  const tracking = await callLogistics(request, {
+    method: "GET",
+    path: "/api/v2/logistics/get_tracking_number",
+    payload: "response",
+    schema: trackingSchema,
+    query: request.parcel,
+  });
+  const code = tracking.tracking_number?.trim() ?? "";
+  return code === "" ? null : code;
+}
+
 /**
  * The tracking number of a parcel whose document is ready, to keep on the order so a scan of the
  * label finds it. Never fails the label: without it, the label still prints.
  */
 async function labelTrackingNumber(request: LabelRequest): Promise<string | null> {
   try {
-    const tracking = await callLogistics(request, {
-      method: "GET",
-      path: "/api/v2/logistics/get_tracking_number",
-      payload: "response",
-      schema: trackingSchema,
-      query: request.parcel,
-    });
-    const code = tracking.tracking_number?.trim() ?? "";
-    return code === "" ? null : code;
+    return await parcelTrackingNumber(request);
   } catch (error) {
     logger.warn("shopee.label_tracking_unread", { orderSn: request.parcel.order_sn, error });
     return null;
@@ -624,6 +629,9 @@ async function labelTrackingNumber(request: LabelRequest): Promise<string | null
 /**
  * The tracking number Shopee gave the order, read when the supplier marks it as shipped and the
  * label left no code on the order. Null when Shopee has none yet (no label emitted).
+ *
+ * @throws {AppError} EXTERNAL_PROVIDER when Shopee split the order into packages, each with its own
+ * code, or did not answer: neither means the order has no code yet.
  */
 export async function readShopeeTrackingNumber(
   context: ShopeeContext,
@@ -631,15 +639,31 @@ export async function readShopeeTrackingNumber(
   orderId: string,
 ): Promise<string | null> {
   const order = await readOrderPackages(context, store, orderId);
+  if (isSplitIntoPackages(order)) {
+    throw marketplaceError(
+      "A Shopee dividiu este pedido em vários volumes, cada um com o seu código. Escreva o código de um dos volumes.",
+      { retryable: false },
+    );
+  }
   const item = order.package_list?.[0];
-  return await labelTrackingNumber({
-    context,
-    store,
-    parcel: {
-      order_sn: order.order_sn,
-      ...(item ? { package_number: item.package_number } : {}),
-    },
-  });
+  const parcel = {
+    order_sn: order.order_sn,
+    ...(item ? { package_number: item.package_number } : {}),
+  };
+  try {
+    return await parcelTrackingNumber({ context, store, parcel });
+  } catch (error) {
+    if (isRetryableError(error) && !hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE)) {
+      throw error;
+    }
+    logger.warn("shopee.dispatch_tracking_unread", { orderSn: order.order_sn, error });
+    return null;
+  }
+}
+
+/** Shopee gives each package its own label and code, so the order has no single one. */
+function isSplitIntoPackages(order: Awaited<ReturnType<typeof readOrderPackages>>): boolean {
+  return order.split_up === true || (order.package_list?.length ?? 0) > 1;
 }
 
 /** One PDF with the READY documents of these parcels: Shopee takes up to 50, of one carrier. */
@@ -663,7 +687,7 @@ export async function downloadDocuments(
 
 async function labelOrder(context: ShopeeContext, store: StoreCredentials, orderId: string) {
   const order = await readOrderPackages(context, store, orderId);
-  if (order.split_up || (order.package_list?.length ?? 0) > 1) {
+  if (isSplitIntoPackages(order)) {
     throw marketplaceError(
       "A Shopee dividiu este pedido em vários volumes. Imprima as etiquetas de cada volume na Central do Vendedor.",
       {
