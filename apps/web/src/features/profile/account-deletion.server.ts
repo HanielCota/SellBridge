@@ -24,6 +24,7 @@ import {
   CHECKOUT_REFERENCE,
   SUBSCRIPTION_REFERENCE,
 } from "@/features/billing/pending-reference";
+import { ownCoverFolder } from "@/features/own-cover/own-cover-key";
 import { avatarStorageKey } from "@/features/profile/avatar-key";
 import { disconnectStoreForTenant } from "@/features/stores/disconnect-store.server";
 import { assertNothingLeftToResolve } from "@/features/profile/account-deletion-blockers.server";
@@ -182,6 +183,16 @@ async function deleteFiles(keys: readonly string[]): Promise<void> {
   }
 }
 
+/** The covers a workspace sent for its listings; unreadable folders are logged, as in deleteFiles. */
+async function ownCoverKeys(tenantId: string): Promise<string[]> {
+  try {
+    return (await fileStorage.list(ownCoverFolder(tenantId))).map((file) => file.key);
+  } catch (error) {
+    logger.warn("account.own_covers_unlisted", { tenantId, error });
+    return [];
+  }
+}
+
 /**
  * Runs before Better Auth deletes the user (whose memberships, sessions and logins cascade).
  * Workspaces the user owns alone go with the account: billing first, then stores, then the
@@ -211,7 +222,9 @@ export async function prepareAccountDeletion(account: DeletingAccount): Promise<
     // A deleted supplier's store is closed now: its resellers' listings get zero stock right away.
     await requestStockSync("account.deletion_stock_sync_deferred");
   }
-  await deleteFiles(avatarKey === null ? attachmentKeys : [...attachmentKeys, avatarKey]);
+  const coverKeys = (await Promise.all(tenantIds.map(ownCoverKeys))).flat();
+  const avatarKeys = avatarKey === null ? [] : [avatarKey];
+  await deleteFiles([...attachmentKeys, ...coverKeys, ...avatarKeys]);
   logger.info("account.deletion_prepared", { userId: account.id, workspaces: tenantIds.length });
 }
 
