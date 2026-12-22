@@ -89,6 +89,16 @@ describe("nextAutomaticCoverStep", () => {
     expect(nextAutomaticCoverStep([failedAgo(reason, halfAnHourInMs)], NOW)).toBe("try_now");
   });
 
+  it("stops after three paid tries, even when a rate limit or the credit ended each one", () => {
+    const failures = ["rate_limited", "out_of_credit", "rate_limited"].map((reason, index) => ({
+      ...failedAgo(reason, (index + 1) * PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS),
+      wasPaid: true,
+    }));
+
+    expect(nextAutomaticCoverStep(failures.slice(1), NOW)).toBe("try_now");
+    expect(nextAutomaticCoverStep(failures, NOW)).toBe("give_up");
+  });
+
   it("keeps waiting out a rate limit however many times it happened", () => {
     const failures = Array.from({ length: 10 }, (_, index) =>
       failedAgo("rate_limited", (index + 1) * LONG_AGO_IN_MS),

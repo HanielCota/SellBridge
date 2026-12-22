@@ -105,6 +105,16 @@ function aiThatFails(reason: ListingAiDraftFailure) {
   });
 }
 
+/** The photo was paid for, then the product check hit a rate limit. */
+function aiThatIsPaidAndRateLimited() {
+  return vi.fn<(draftId: string) => Promise<void>>(async (draftId) => {
+    await failListingAiDraft(database, draftId, {
+      reason: "rate_limited",
+      usage: { costUsdNanos: 26_820_000 },
+    });
+  });
+}
+
 function later(inMs: number): Date {
   return new Date(Date.now() + inMs);
 }
@@ -217,6 +227,22 @@ describe("prepareAiCover", () => {
       { kind: "waiting", cause: "generation_failed" },
       { kind: "held", cause: "generation_failed" },
     ]);
+    expect(runDraft).toHaveBeenCalledTimes(3);
+  });
+
+  it("stops paying for new photos after three paid runs the rate limit cut short", async () => {
+    const publication = await newPublication();
+    const runDraft = aiThatIsPaidAndRateLimited();
+    const outcomes = [];
+
+    for (const pass of [0, 1, 2, 3]) {
+      const now = () => later(pass * (PUBLISH_COVER_RETRY_AFTER_IN_MS + 1));
+      outcomes.push(
+        await prepareAiCover({ database, appUrl: APP_URL, runDraft, now }, publication),
+      );
+    }
+
+    expect(outcomes.map(({ kind }) => kind)).toEqual(["waiting", "waiting", "held", "held"]);
     expect(runDraft).toHaveBeenCalledTimes(3);
   });
 

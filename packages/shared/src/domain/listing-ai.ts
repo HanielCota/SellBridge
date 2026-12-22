@@ -24,27 +24,29 @@ export const PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP = 3;
 export interface CoverFailure {
   readonly reason: string | null;
   readonly failedAt: Date;
+  /** Whether the run spent AI credit before it failed; leaving it out means it did not. */
+  readonly wasPaid?: boolean;
 }
 
 export type PublishCoverStep = "try_now" | "wait" | "give_up";
 
-function isFailureOfThePhoto(reason: string | null): boolean {
-  if (reason === null) {
+/**
+ * A run that paid for a photo counts whatever stopped it afterwards: a rate limit that only hits
+ * the product check would otherwise buy a new photo every half hour, forever.
+ */
+function isFailureOfThePhoto({ reason, wasPaid = false }: CoverFailure): boolean {
+  if (reason === null || wasPaid) {
     return true;
   }
 
-  if (FAILURES_THE_COVER_WAITS_OUT.has(reason)) {
-    return false;
-  }
-
-  return true;
+  return !FAILURES_THE_COVER_WAITS_OUT.has(reason);
 }
 
 /**
  * What a publication still waiting for its AI cover does next (decision of 07/12/2026: hold the
  * listing until the cover exists, retrying by itself). A lack of credit, a missing key or a rate
- * limit is waited out for as long as it lasts; the AI failing on the photo itself gives up after
- * {@link PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP} tries.
+ * limit is waited out for as long as it lasts; the AI failing on the photo itself, or after it was
+ * paid, gives up after {@link PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP} tries.
  *
  * @param failures - The failed automatic cover runs of this reseller and product.
  */
@@ -52,7 +54,7 @@ export function nextPublishCoverStep(
   failures: readonly CoverFailure[],
   now: Date,
 ): PublishCoverStep {
-  const photoFailures = failures.filter(({ reason }) => isFailureOfThePhoto(reason));
+  const photoFailures = failures.filter(isFailureOfThePhoto);
 
   if (photoFailures.length >= PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP) {
     return "give_up";

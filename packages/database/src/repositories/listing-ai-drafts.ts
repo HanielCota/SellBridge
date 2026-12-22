@@ -349,6 +349,7 @@ export async function listListingAiDrafts(
       failureReason: drafts.failureReason,
       description: drafts.description,
       title: drafts.title,
+      costUsdNanos: drafts.costUsdNanos,
       createdAt: drafts.createdAt,
     })
     .from(drafts)
