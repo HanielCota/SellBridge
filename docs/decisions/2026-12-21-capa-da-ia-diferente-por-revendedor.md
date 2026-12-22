@@ -1,0 +1,19 @@
+# 2026-12-21: Capa da IA diferente para cada revendedor, sem mudar o produto
+
+**Quem decidiu:** Guilherme. Pedido do cliente: "Promete cada revendedor uma imagem diferente e titulo". Em 21/12: "focarmos no da IA o problema aqui maior por hora é a IA gerar corretamente. Tipo ficar diferente mas n deixar o produto em si diferente com outro logo caracteristica cor ou afins", "n é pra passar a qualquer custo" e "faz o que for melhor".
+
+**O que foi decidido:**
+
+- A capa continua em fundo branco puro. Muda só a foto: ângulo da câmera, luz e sombra (pela IA) e tamanho e posição do produto (pelo nosso código, sem custo).
+- O sistema guarda a impressão digital de cada capa aceita (64 bits) e escolhe, para cada revendedor, o tamanho e a posição mais distantes das capas de todos os outros revendedores do mesmo produto e da foto do fornecedor.
+- Toda capa é conferida por uma IA de visão contra a foto do fornecedor. Texto, logo, cor, estampa ou peça diferente reprova a capa, e capa reprovada ou não conferida nunca é publicada.
+- São até 3 tentativas por pedido, cada uma com outro ângulo e outra luz. Se o produto não se mantiver em nenhuma, a publicação espera, como já acontecia. Se as três ficarem parecidas com outra capa, vale a menos parecida.
+- No máximo 100 capas pagas por hora, somando todos os revendedores. Passando disso, a publicação espera sem gastar.
+
+**Por quê:** o ângulo era o mesmo para todos, então as capas do mesmo produto saíam quase iguais, e os marketplaces tratam anúncios iguais como duplicados. Medido em 51 capas reais de 6 produtos: sem o ajuste, a capa mais parecida chegava a diferir em 0 a 7 dos 64 bits; com ele, quase sempre em 8 ou mais.
+
+**Limites conhecidos:** a Shopee não publica como compara fotos, então isto reduz o risco e não garante. A busca por imagem reconhece o mesmo produto em qualquer foto e não é critério. Com centenas de revendedores no mesmo produto, as capas voltam a se aproximar.
+
+**Descartado:** fundo claro ou ambientado só na Shopee (pediria uma segunda imagem para quem também vende onde o branco é obrigatório); espelhar o produto ou mudar detalhes dele para parecer diferente.
+
+**Em aberto:** calibrar com os modelos do SellBridge depois da recarga da conta da IA; confirmar a regra de fundo do Mercado Livre para roupa.

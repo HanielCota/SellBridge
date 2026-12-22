@@ -1,9 +1,13 @@
 import { randomUUID } from "node:crypto";
-import { crc32 } from "node:zlib";
+import { crc32, deflateSync } from "node:zlib";
 import { schema } from "@sellbridge/database";
-import { completeListingAiDraft, reserveListingAiDraft } from "@sellbridge/database/repositories";
+import {
+  completeListingAiDraft,
+  listCoverFingerprints,
+  reserveListingAiDraft,
+} from "@sellbridge/database/repositories";
 import type { downloadPublicImage } from "@sellbridge/marketplaces";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -14,7 +18,8 @@ import {
 import {
   createListingAiDraftProcessor,
   descriptionApproachFor,
-  photoRequestFor,
+  galleryAngleFor,
+  MAX_COVERS_PER_HOUR,
 } from "./listing-ai-draft.ts";
 
 const { database } = createWorkerTestEnvironment();
@@ -39,6 +44,49 @@ const GREY_PHOTO = Buffer.from(
   "iVBORw0KGgoAAAANSUhEUgAAAAIAAAACCAIAAAD91JpzAAAACXBIWXMAAAPoAAAD6AG1e1JrAAAADklEQVQImWNoAAMGCAUAKg4GAeLeQoEAAAAASUVORK5CYII=",
   "base64",
 );
+/** A photo of flat grey rectangles drawn in memory, so the cover can be measured and moved. */
+function drawnPhoto(
+  isProduct: (column: number, row: number) => boolean,
+  background: number,
+): Buffer {
+  const side = 96;
+  const rows = Array.from({ length: side }, (_line, row) =>
+    Buffer.from([
+      0,
+      ...Array.from({ length: side }, (_pixel, column) =>
+        isProduct(column, row) ? 40 : background,
+      ),
+    ]),
+  );
+  const header = Buffer.alloc(13);
+  header.writeUInt32BE(side, 0);
+  header.writeUInt32BE(side, 4);
+  header.set([8, 0, 0, 0, 0], 8);
+  return Buffer.concat([
+    PNG.subarray(0, 8),
+    pngChunk("IHDR", header),
+    pngChunk("IDAT", deflateSync(Buffer.concat(rows))),
+    pngChunk("IEND", Buffer.alloc(0)),
+  ]);
+}
+
+function pngChunk(type: string, data: Buffer): Buffer {
+  const length = Buffer.alloc(4);
+  length.writeUInt32BE(data.length);
+  const typeAndData = Buffer.concat([Buffer.from(type, "latin1"), data]);
+  const checksum = Buffer.alloc(4);
+  checksum.writeUInt32BE(crc32(typeAndData));
+  return Buffer.concat([length, typeAndData, checksum]);
+}
+
+/** An L-shaped product on white, as the image AI makes it. */
+const PRODUCT_ON_WHITE = drawnPhoto(
+  (column, row) =>
+    (column > 24 && column < 42 && row > 14 && row < 80) ||
+    (column >= 42 && column < 70 && row > 60 && row < 80),
+  254,
+);
+const SUPPLIER_PHOTO = drawnPhoto((column, row) => column > 60 && row < 40, 120);
 const cleanups: (() => Promise<void>)[] = [];
 let tenantId = "";
 let productId = "";
@@ -67,9 +115,13 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-async function reserve(kind: "photo" | "description" | "title", photoPosition: number) {
+async function reserve(
+  kind: "photo" | "description" | "title",
+  photoPosition: number,
+  owner = tenantId,
+) {
   const reservation = await reserveListingAiDraft(database, {
-    tenantId,
+    tenantId: owner,
     supplierProductId: productId,
     kind,
     photoPosition,
@@ -109,18 +161,10 @@ const AI_TEXT_CHUNK = "Software\0image-ai";
 
 /** A real photo the way the image AI sends it: with a text chunk written into the file. */
 function withTextChunk(png: Buffer): Buffer {
-  const chunkData = Buffer.from(AI_TEXT_CHUNK, "latin1");
-  const length = Buffer.alloc(4);
-  length.writeUInt32BE(chunkData.length);
-  const typeAndData = Buffer.concat([Buffer.from("tEXt", "latin1"), chunkData]);
-  const checksum = Buffer.alloc(4);
-  checksum.writeUInt32BE(crc32(typeAndData));
   const afterHeader = 33;
   return Buffer.concat([
     png.subarray(0, afterHeader),
-    length,
-    typeAndData,
-    checksum,
+    pngChunk("tEXt", Buffer.from(AI_TEXT_CHUNK, "latin1")),
     png.subarray(afterHeader),
   ]);
 }
@@ -145,33 +189,44 @@ describe("descriptionApproachFor", () => {
   });
 });
 
-describe("photoRequestFor", () => {
-  it("always puts the cover on white from a turned angle, never straight-on", () => {
-    expect([0, 1, 3].map((attempt) => photoRequestFor(0, attempt))).toEqual([
-      { angle: "threeQuarter", whiteBackground: true },
-      { angle: "threeQuarter", whiteBackground: true },
-      { angle: "threeQuarter", whiteBackground: true },
-    ]);
-  });
-
-  it("tries another angle on each new attempt of a gallery photo, keeping its scene", () => {
-    expect([1, 2, 3].map((attempt) => photoRequestFor(2, attempt))).toEqual([
-      { angle: "front", whiteBackground: false },
-      { angle: "threeQuarter", whiteBackground: false },
-      { angle: "topDown", whiteBackground: false },
-    ]);
+describe("galleryAngleFor", () => {
+  it("tries another angle on each new attempt of a gallery photo", () => {
+    expect([1, 2, 3].map(galleryAngleFor)).toEqual(["front", "threeQuarter", "topDown"]);
   });
 });
+
+/** Answers the photo request with this photo and the product check with this verdict. */
+function openAiAnswering(photo: Buffer, sameProduct: boolean) {
+  return vi.fn<typeof fetch>(async (address) => {
+    if (address === "https://api.openai.com/v1/images/edits") {
+      return openAiPhoto(photo);
+    }
+
+    const text = JSON.stringify({ sameProduct, differences: sameProduct ? [] : ["logo missing"] });
+    return Response.json({
+      status: "completed",
+      output: [{ type: "message", content: [{ type: "output_text", text }] }],
+      usage: { input_tokens: 3_000, output_tokens: 100 },
+    });
+  });
+}
+
+const PHOTO_COST = 26_820_000;
+const CHECK_COST = 3_500_000;
+
+function supplierPhotoDownload() {
+  return vi.fn<PhotoDownload>(async () => ({
+    status: 200,
+    contentType: "image/png",
+    bytes: new Uint8Array(SUPPLIER_PHOTO),
+  }));
+}
 
 describe("createListingAiDraftProcessor", () => {
   it("saves the new cover made from the supplier photo", async () => {
     const id = await reserve("photo", 0);
-    const fetchImplementation = vi.fn<typeof fetch>(async () => openAiPhoto());
-    const downloadImage = vi.fn<PhotoDownload>(async () => ({
-      status: 200,
-      contentType: "image/png",
-      bytes: new Uint8Array(PNG),
-    }));
+    const fetchImplementation = openAiAnswering(withTextChunk(PRODUCT_ON_WHITE), true);
+    const downloadImage = supplierPhotoDownload();
     const process = createListingAiDraftProcessor({
       database,
       keys: KEYS,
@@ -184,9 +239,86 @@ describe("createListingAiDraftProcessor", () => {
     expect(outcome).toBe("ready");
     expect(downloadImage).toHaveBeenCalledWith(new URL(COVER));
     const row = await draftRow(id);
-    expect(row).toMatchObject({ status: "ready", costUsdNanos: 26_820_000 });
+    expect(row).toMatchObject({ status: "ready", costUsdNanos: PHOTO_COST + CHECK_COST });
     expect(row?.image?.subarray(0, 8)).toEqual(PNG.subarray(0, 8));
     expect(row?.image?.includes(Buffer.from(AI_TEXT_CHUNK, "latin1"))).toBe(false);
+  });
+
+  it("gives another reseller of the product a cover unlike the first one", async () => {
+    const secondTenants = await createTestTenants(database, 1);
+    cleanups.unshift(secondTenants.cleanup);
+    const id = await reserve("photo", 0, secondTenants.first);
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation: openAiAnswering(PRODUCT_ON_WHITE, true),
+      downloadImage: supplierPhotoDownload(),
+    });
+
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    const fingerprints = await listCoverFingerprints(database, productId);
+    expect(fingerprints).toHaveLength(2);
+    expect(new Set(fingerprints).size).toBe(2);
+  });
+
+  it("never saves a cover whose product changed and keeps what the three tries cost", async () => {
+    const id = await reserve("photo", 0);
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation: openAiAnswering(PRODUCT_ON_WHITE, false),
+      downloadImage: supplierPhotoDownload(),
+    });
+
+    const outcome = await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    expect(outcome).toBe("failed");
+    expect(await draftRow(id)).toMatchObject({
+      failureReason: "generation_failed",
+      image: null,
+      costUsdNanos: 3 * (PHOTO_COST + CHECK_COST),
+    });
+  });
+
+  it("makes no cover, and pays nothing, past the hourly limit", async () => {
+    const paid = await database
+      .insert(schema.listingAiDrafts)
+      .values(
+        Array.from({ length: MAX_COVERS_PER_HOUR }, () => ({
+          tenantId,
+          supplierProductId: productId,
+          kind: "photo" as const,
+          photoPosition: 0,
+          attempt: 0,
+          status: "failed" as const,
+          model: "test-model",
+          costUsdNanos: 1,
+        })),
+      )
+      .returning({ id: schema.listingAiDrafts.id });
+    const id = await reserve("photo", 0);
+    const fetchImplementation = openAiAnswering(PRODUCT_ON_WHITE, true);
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation,
+      downloadImage: supplierPhotoDownload(),
+    });
+
+    try {
+      await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+      expect(fetchImplementation).not.toHaveBeenCalled();
+      expect(await draftRow(id)).toMatchObject({ failureReason: "rate_limited" });
+    } finally {
+      await database.delete(schema.listingAiDrafts).where(
+        inArray(
+          schema.listingAiDrafts.id,
+          paid.map((row) => row.id),
+        ),
+      );
+    }
   });
 
   it("keeps what the AI photo cost when its metadata cannot be removed", async () => {
