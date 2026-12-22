@@ -4,6 +4,7 @@ import {
   listStoreConnections,
   listSupplierCategories,
 } from "@sellbridge/database/repositories";
+import { MARKETPLACE_LABELS } from "@sellbridge/marketplaces";
 import type { CatalogSearch } from "@sellbridge/shared/schemas";
 import { database } from "@/lib/server/database";
 import { withCatalogResellerPrices } from "@/features/catalog/catalog-prices.server";
@@ -44,6 +45,13 @@ export async function loadSupplierCatalog(
     categories,
     // The directory stays open (coordinator decision, function 1); publishing needs a store of it.
     canPublish: canPublishSupplier(stores, supplier.id),
+    // Every store that still counts can start selling the supplier, as Lojas offers.
+    accountStores: stores.map((store) => ({
+      id: store.id,
+      shopName: store.shopName,
+      marketplace: store.marketplace,
+      marketplaceLabel: MARKETPLACE_LABELS[store.marketplace],
+    })),
     // Publishing goes only to connected stores, as in the Catálogo.
     stores: stores
       .filter((store) => store.status === "connected")
