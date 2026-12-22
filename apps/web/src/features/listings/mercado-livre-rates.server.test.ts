@@ -152,6 +152,7 @@ describe("readMercadoLivreRates", () => {
       liveShipping: false,
       readAt: null,
       mercadoEnviosOff: false,
+      incomplete: true,
     });
     expect(mocks.warn).toHaveBeenCalledWith(
       "mercado_livre.fee_quote_failed",

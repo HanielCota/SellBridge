@@ -5,7 +5,7 @@ import {
   QUOTE_FRESH_MILLISECONDS,
   readQuotes,
   REFUSAL_REST_MILLISECONDS,
-} from "./quote-cache";
+} from "./quote-cache.ts";
 
 const now = new Date("2026-11-16T12:00:00Z");
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
