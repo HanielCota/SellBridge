@@ -1,7 +1,7 @@
 import { DEFAULT_FEE_SCHEDULE } from "@sellbridge/shared/fee-model";
 import { parseBrlToCents } from "@sellbridge/shared/money";
 import { describe, expect, it } from "vitest";
-import { lossWarning, priceNote } from "./price-guidance";
+import { earningsNote, lossWarning, priceNote } from "./price-guidance";
 import { DEFAULT_SALE_CHANNELS, estimateProfit } from "./profit";
 
 /** `Intl` separates the symbol with a no-break space. */
@@ -28,6 +28,13 @@ describe("priceNote", () => {
     expect(plain(priceNote({ ...prices, recommendedCents: null, priceCents: null }))).toBe(
       "O fornecedor sugere R$ 79,90.",
     );
+  });
+});
+
+describe("earningsNote", () => {
+  it("says what she earns, and that it is approximate while the fees are an estimate", () => {
+    expect(plain(earningsNote(2_748, false))).toBe("Você ganha R$ 27,48 em cada venda");
+    expect(plain(earningsNote(2_748, true))).toBe("Você ganha cerca de R$ 27,48 em cada venda");
   });
 });
 

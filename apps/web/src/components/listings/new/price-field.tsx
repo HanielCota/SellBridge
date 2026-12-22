@@ -2,14 +2,13 @@ import { formatCents, formatCentsForInput, parseBrlToCents } from "@sellbridge/s
 import { firstErrorMessage } from "@/components/form/form-field";
 import { Label } from "@/components/ui/label";
 import { type ListingProduct } from "@/features/listings/listing-form-schema";
-import type { RatesSource } from "@/features/listings/mercado-livre-rates-note";
+import { missingWeightNote, type RatesSource } from "@/features/listings/mercado-livre-rates-note";
 import { type PriceChoice, readyPrices } from "@/features/listings/opening-price";
-import { lossWarning, priceNote } from "@/features/listings/price-guidance";
+import { earningsNote, lossWarning, priceNote } from "@/features/listings/price-guidance";
 import { estimateProfit, type SaleChannels } from "@/features/listings/profit";
 import { type ListingFormApi } from "@/features/listings/use-listing-form";
 import { useFollowChoice, usePriceCheck } from "@/features/listings/use-listing-price";
 import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
-import { ProfitBill } from "./profit-bill";
 
 interface Pricing {
   readonly product: ListingProduct;
@@ -44,7 +43,8 @@ export function ListingPriceField({
 
 /**
  * The one price control: it opens on the price that leaves 30% (decision of 04/12/2026), open to
- * typing, with the supplier's price as information and the whole sum in view.
+ * typing, with the supplier's price as information and only what she earns: the sum behind it is
+ * not explained (decision of 22/12/2026).
  */
 function PriceField({
   product,
@@ -72,6 +72,7 @@ function PriceField({
   const estimate = estimateProfit(priceCents, product, schedule, channels);
   const priceProblem = usePriceProblem(priceCents, product, channels);
   const problem = firstErrorMessage(errors) ?? priceProblem;
+  const isApproximate = ratesSource === null || missingWeightNote(product.weightGrams) !== null;
   return (
     <div className="grid gap-4">
       <div>
@@ -93,13 +94,10 @@ function PriceField({
         />
       </div>
       <PriceProblem problem={problem} isEmpty={estimate === null} />
-      {estimate === null || priceCents === null ? null : (
-        <ProfitBill
-          product={product}
-          estimate={estimate}
-          priceCents={priceCents}
-          ratesSource={ratesSource}
-        />
+      {estimate === null || estimate.profitCents < 0 ? null : (
+        <p className="rounded-xl bg-brand/10 px-4 py-3 text-lg font-bold text-brand-text">
+          {earningsNote(estimate.profitCents, isApproximate)}
+        </p>
       )}
     </div>
   );

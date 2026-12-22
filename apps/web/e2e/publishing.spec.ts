@@ -65,13 +65,20 @@ async function connectMockStore(page: Page, shopName: string) {
   ).toBeVisible();
 }
 
-/** The unit cost shown on the publish form, plus one cent, in the field's format. */
+/** The supplier's cost of the product on the publish form, plus one cent, in the field's format. */
 async function centAboveCost(page: Page): Promise<string> {
-  const hint = await page.locator("#price-bill div").nth(1).innerText();
-  const match = /R\$\s*([\d.]+),(\d{2})/.exec(hint);
-  if (!match) throw new Error(`Unit cost not found in: ${hint}`);
-  const cents = Number(`${match[1]?.replaceAll(".", "")}${match[2]}`) + 1;
-  return `${Math.floor(cents / 100)},${String(cents % 100).padStart(2, "0")}`;
+  const productId = new URL(page.url()).searchParams.get("productId") ?? "";
+  const database = e2eDatabase();
+  try {
+    const [row] = await database
+      .select({ costCents: supplierProducts.costCents })
+      .from(supplierProducts)
+      .where(eq(supplierProducts.id, productId));
+    if (!row) throw new Error(`Product on the publish form not found: ${page.url()}`);
+    return formatCentsForInput(row.costCents + 1);
+  } finally {
+    await database.$client.end();
+  }
 }
 
 async function openPublishFormForFirstProduct(page: Page) {
@@ -108,7 +115,7 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await openPublishFormForFirstProduct(page);
   await writeTitleAndContinue(page, "Produto publicado pelo teste E2E");
   await expectRecommendedPrice(page);
-  await expect(page.getByText("Você ganha", { exact: true })).toBeVisible();
+  await expect(page.getByText(/^Você ganha (cerca de )?R\$\s[\d.,]+ em cada venda$/)).toBeVisible();
   await publishAndSeeListings(page);
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),

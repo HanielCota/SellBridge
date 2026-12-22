@@ -102,7 +102,7 @@ export function ProfitSplitLine({
  * The marketplace line: its commission and fixed fee together with the shipping the seller pays,
  * named after the channel the estimate is for.
  */
-export function marketplaceFeeLabel(estimate: ProfitEstimate | null): string {
+function marketplaceFeeLabel(estimate: ProfitEstimate | null): string {
   if (estimate === null) {
     return "Taxas e frete do marketplace";
   }

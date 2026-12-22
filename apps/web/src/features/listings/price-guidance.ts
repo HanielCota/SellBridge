@@ -19,6 +19,11 @@ export function priceNote({
     : supplier;
 }
 
+/** What she earns on each sale; "cerca de" while the fees or the shipping are an estimate. */
+export function earningsNote(profitCents: number, isApproximate: boolean): string {
+  return `Você ganha ${isApproximate ? "cerca de " : ""}${formatCents(profitCents)} em cada venda`;
+}
+
 /** The lowest price that pays on every chosen channel, in words; null when no price does. */
 export function lossWarning(
   product: ProductCost,
