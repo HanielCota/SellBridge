@@ -71,12 +71,15 @@ export function nextPublishCoverStep(
   return "try_now";
 }
 
-/** The failure a waiting publication reports: the newest one, so the team sees what holds it. */
-export function latestCoverFailure(failures: readonly CoverFailure[]): string | null {
-  const newest = failures.toSorted(
+function newestFailure(failures: readonly CoverFailure[]): CoverFailure | undefined {
+  return failures.toSorted(
     (first, second) => second.failedAt.getTime() - first.failedAt.getTime(),
   )[0];
-  return newest?.reason ?? null;
+}
+
+/** The failure a waiting publication reports: the newest one, so the team sees what holds it. */
+export function latestCoverFailure(failures: readonly CoverFailure[]): string | null {
+  return newestFailure(failures)?.reason ?? null;
 }
 
 /**
@@ -94,17 +97,22 @@ const FAILURES_WITHOUT_CREDIT: ReadonlySet<string> = new Set(["out_of_credit", "
 export function isFailureWithoutCredit(reason: string | null): boolean {
   return reason !== null && FAILURES_WITHOUT_CREDIT.has(reason);
 }
+
+/** Time between two automatic cover tries while the AI has no credit (decision of 22/12/2026). */
+export const PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS = 60 * 60 * 1000;
 /**
  * Automatic cover tries a publication makes while the AI has no credit (one each
- * {@link PUBLISH_COVER_RETRY_AFTER_IN_MS}, so about 3 hours) before it stops and waits for the
- * reseller (decision of 21/12/2026).
+ * {@link PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS}, so about 2 hours) before it stops and
+ * waits for the reseller (decision of 22/12/2026).
  */
-export const PUBLISH_COVER_TRIES_WITHOUT_CREDIT = 6;
+export const PUBLISH_COVER_TRIES_WITHOUT_CREDIT = 3;
 
 /**
  * What a publication waiting for its automatic cover does next: {@link nextPublishCoverStep},
- * except that a lack of credit or key stops it after {@link PUBLISH_COVER_TRIES_WITHOUT_CREDIT}
- * tries instead of holding it forever. A rate limit is still waited out.
+ * except that a lack of credit or key is tried again only after
+ * {@link PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS} and stops it after
+ * {@link PUBLISH_COVER_TRIES_WITHOUT_CREDIT} tries instead of holding it forever. A rate limit is
+ * still waited out.
  *
  * @param failures - The failed automatic cover runs of this reseller and product since the last
  * "Gerar com a IA".
@@ -119,7 +127,15 @@ export function nextAutomaticCoverStep(
     return "give_up";
   }
 
-  return nextPublishCoverStep(failures, now);
+  const step = nextPublishCoverStep(failures, now);
+  const newest = newestFailure(failures);
+
+  if (step !== "try_now" || newest === undefined || !isFailureWithoutCredit(newest.reason)) {
+    return step;
+  }
+
+  const waitedInMs = now.getTime() - newest.failedAt.getTime();
+  return waitedInMs < PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS ? "wait" : "try_now";
 }
 
 /**

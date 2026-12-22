@@ -7,7 +7,10 @@ import {
   type ListingAiDraftFailure,
   reserveAutomaticListingAiDraft,
 } from "@sellbridge/database/repositories";
-import { PUBLISH_COVER_RETRY_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
+import {
+  PUBLISH_COVER_RETRY_AFTER_IN_MS,
+  PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS,
+} from "@sellbridge/shared/listing-ai";
 import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -177,23 +180,24 @@ describe("prepareAiCover", () => {
     expect(runDraft).not.toHaveBeenCalled();
   });
 
-  it("stops the publication after six tries without credit instead of holding it forever", async () => {
+  it("stops the publication after three tries without credit instead of holding it forever", async () => {
     const publication = await newPublication();
     const runDraft = aiThatFails("out_of_credit");
     const outcomes = [];
 
-    for (const pass of [0, 1, 2, 3, 4, 5]) {
-      const now = () => later(pass * (PUBLISH_COVER_RETRY_AFTER_IN_MS + 1));
+    for (const pass of [0, 1, 2]) {
+      const now = () => later(pass * (PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS + 1));
       outcomes.push(
         await prepareAiCover({ database, appUrl: APP_URL, runDraft, now }, publication),
       );
     }
 
-    expect(outcomes.slice(0, 5)).toEqual(
-      Array.from({ length: 5 }, () => ({ kind: "waiting", cause: "out_of_credit" })),
-    );
-    expect(outcomes[5]).toEqual({ kind: "held", cause: "out_of_credit" });
-    expect(runDraft).toHaveBeenCalledTimes(6);
+    expect(outcomes).toEqual([
+      { kind: "waiting", cause: "out_of_credit" },
+      { kind: "waiting", cause: "out_of_credit" },
+      { kind: "held", cause: "out_of_credit" },
+    ]);
+    expect(runDraft).toHaveBeenCalledTimes(3);
   });
 
   it("stops the publication after the AI failed three times on the photo itself", async () => {

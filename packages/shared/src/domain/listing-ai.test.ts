@@ -6,7 +6,7 @@ import {
   nextAutomaticCoverStep,
   nextPublishCoverStep,
   PUBLISH_COVER_RETRY_AFTER_IN_MS,
-  PUBLISH_COVER_TRIES_WITHOUT_CREDIT,
+  PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS,
 } from "./listing-ai.ts";
 
 const NOW = new Date("2026-12-07T15:00:00Z");
@@ -59,21 +59,34 @@ describe("nextPublishCoverStep", () => {
 
 function withoutCredit(count: number) {
   return Array.from({ length: count }, (_, index) =>
-    failedAgo(index % 2 === 0 ? "out_of_credit" : "not_configured", (index + 1) * LONG_AGO_IN_MS),
+    failedAgo(
+      index % 2 === 0 ? "out_of_credit" : "not_configured",
+      (index + 1) * PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS,
+    ),
   );
 }
 
 describe("nextAutomaticCoverStep", () => {
-  it("keeps trying while the credit has failed fewer times than the limit", () => {
-    const failures = withoutCredit(PUBLISH_COVER_TRIES_WITHOUT_CREDIT - 1);
-
-    expect(nextAutomaticCoverStep(failures, NOW)).toBe("try_now");
+  it("tries a third time after two failures without credit", () => {
+    expect(nextAutomaticCoverStep(withoutCredit(2), NOW)).toBe("try_now");
   });
 
-  it("stops once the credit failed as many times as the limit", () => {
-    const failures = withoutCredit(PUBLISH_COVER_TRIES_WITHOUT_CREDIT);
+  it("stops at the third failure without credit", () => {
+    expect(nextAutomaticCoverStep(withoutCredit(3), NOW)).toBe("give_up");
+  });
 
-    expect(nextAutomaticCoverStep(failures, NOW)).toBe("give_up");
+  it.each(["out_of_credit", "not_configured"])("waits a whole hour after %s", (reason) => {
+    const oneHourInMs = 60 * 60 * 1000;
+
+    expect(nextAutomaticCoverStep([failedAgo(reason, oneHourInMs - 1)], NOW)).toBe("wait");
+    expect(nextAutomaticCoverStep([failedAgo(reason, oneHourInMs)], NOW)).toBe("try_now");
+  });
+
+  it.each(["rate_limited", "generation_failed"])("tries again 30 minutes after %s", (reason) => {
+    const halfAnHourInMs = 30 * 60 * 1000;
+
+    expect(nextAutomaticCoverStep([failedAgo(reason, halfAnHourInMs - 1)], NOW)).toBe("wait");
+    expect(nextAutomaticCoverStep([failedAgo(reason, halfAnHourInMs)], NOW)).toBe("try_now");
   });
 
   it("keeps waiting out a rate limit however many times it happened", () => {
