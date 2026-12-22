@@ -382,7 +382,7 @@ export function orderMessageFollowUpJobId(job: OrderMessageFollowUpJob, runAt: D
  * database, and leaves Redis with the job (`DELETED_STORE_PAUSE_JOB_OPTIONS`).
  */
 export const deletedStorePauseJobSchema = z.object({
-  tenantId: z.uuid(),
+  tenantId: z.string().min(1),
   storeConnectionId: z.uuid(),
   marketplace: z.enum([...MARKETPLACES, "mock"]),
   externalShopId: z.string().min(1),
