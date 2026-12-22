@@ -196,11 +196,12 @@ export async function reserveAutomaticListingAiRetry(
  * Whether the AI photos are stopped by a lack of credit (the newest photo run failed for it), and
  * how many publications wait for their cover meanwhile, for the team's notice in Problemas.
  *
- * @param waitingReason - The reason a publication waiting for its AI cover carries.
+ * @param coverReasons - The reasons a publication waiting for its AI cover carries: still retrying
+ * by itself, or stopped until the reseller asks again.
  */
 export async function findListingsHeldWithoutAiCredit(
   database: Database,
-  waitingReason: string,
+  coverReasons: readonly string[],
 ): Promise<{ creditRanOut: boolean; held: number }> {
   const [newest] = await database
     .select({ status: drafts.status, failureReason: drafts.failureReason })
@@ -215,7 +216,10 @@ export async function findListingsHeldWithoutAiCredit(
       .select({ held: sql<number>`count(*)`.mapWith(Number) })
       .from(listingTargets)
       .where(
-        and(eq(listingTargets.status, "pending"), eq(listingTargets.errorReason, waitingReason)),
+        and(
+          inArray(listingTargets.status, ["pending", "error"]),
+          inArray(listingTargets.errorReason, [...coverReasons]),
+        ),
       );
     return { creditRanOut, held: waiting?.held ?? 0 };
   }
@@ -280,7 +284,7 @@ async function saveReadyDraft(
   return updated === undefined ? "gone" : "ready";
 }
 
-/** Recheck the generated words against existing listings and ready drafts under one lock. */
+/** Recheck the generated words against the newest listings and ready drafts under one lock. */
 export async function completeListingAiDraft(
   database: Database,
   id: string,
@@ -442,9 +446,13 @@ export function listingAiDraftCostsByReseller(database: Database, since: Date, t
     .orderBy(sql`coalesce(sum(${drafts.costUsdNanos}), 0) desc`, drafts.tenantId);
 }
 
-const MAX_OTHER_TITLES = 50;
-
 type TitleScope = { tenantId: string; supplierProductId: string };
+
+/**
+ * Other resellers' titles a new AI title may not repeat word for word: only the newest ones, so
+ * a product with thousands of resellers never runs out of titles (decision of 21/12/2026).
+ */
+const DISTINCT_FROM_RECENT_TITLES = 50;
 
 function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
   return database
@@ -459,15 +467,45 @@ function otherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
     );
 }
 
-/** A bounded sample of existing titles to keep the generation prompt small. */
+function recentOtherResellerTitleRows(database: DatabaseExecutor, scope: TitleScope) {
+  return otherResellerTitleRows(database, scope)
+    .orderBy(desc(listings.createdAt), desc(listings.id))
+    .limit(DISTINCT_FROM_RECENT_TITLES);
+}
+
+/** The newest titles other resellers use for the product, newest first: the new one must differ. */
 export async function listOtherResellersTitles(
   database: Database,
   scope: TitleScope,
 ): Promise<string[]> {
-  const rows = await otherResellerTitleRows(database, scope).limit(MAX_OTHER_TITLES);
+  const rows = await recentOtherResellerTitleRows(database, scope);
   return rows.flatMap(({ title, familyName }) =>
     familyName === null ? [title] : [title, familyName],
   );
+}
+
+/**
+ * The newest AI titles accepted for the product, newest first, published or not. A new title may
+ * not repeat them either: {@link completeListingAiDraft} would refuse it.
+ */
+export async function listAcceptedAiTitles(
+  database: DatabaseExecutor,
+  supplierProductId: string,
+): Promise<string[]> {
+  const rows = await database
+    .select({ title: drafts.title })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, supplierProductId),
+        eq(drafts.kind, "title"),
+        eq(drafts.status, "ready"),
+        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt), desc(drafts.id))
+    .limit(DISTINCT_FROM_RECENT_TITLES);
+  return rows.flatMap(({ title }) => (title === null ? [] : [title]));
 }
 
 async function hasMatchingListingTitle(
@@ -477,23 +515,13 @@ async function hasMatchingListingTitle(
 ): Promise<boolean> {
   const matches = (title: string | null) =>
     title !== null && listingTitleWordKey(title) === wordKey;
-  const existing = await otherResellerTitleRows(database, scope);
+  const existing = await recentOtherResellerTitleRows(database, scope);
   if (existing.some(({ title, familyName }) => matches(title) || matches(familyName))) {
     return true;
   }
 
-  const accepted = await database
-    .select({ title: drafts.title })
-    .from(drafts)
-    .where(
-      and(
-        eq(drafts.supplierProductId, scope.supplierProductId),
-        eq(drafts.kind, "title"),
-        eq(drafts.status, "ready"),
-        or(ne(drafts.photoPosition, 1), isNotNull(drafts.familyId)),
-      ),
-    );
-  return accepted.some(({ title }) => matches(title));
+  const accepted = await listAcceptedAiTitles(database, scope.supplierProductId);
+  return accepted.some(matches);
 }
 
 /** The AI titles a reseller already has for one title slot, so a rewrite says it another way. */

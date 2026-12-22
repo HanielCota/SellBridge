@@ -1,5 +1,13 @@
 import { describe, expect, it } from "vitest";
-import { type AiTitleCandidate, aiTitleRefusal, isSupplierText } from "./listing-ai-title.ts";
+import {
+  type AiTitleCandidate,
+  aiTitleRefusal,
+  changedWordCount,
+  fewestChangedWords,
+  fitAiTitle,
+  isSupplierText,
+  requiredTitleWords,
+} from "./listing-ai-title.ts";
 
 const SOURCE = "Kit 10 Panos de Prato Algodão Feminino Floral 40x60cm";
 
@@ -107,5 +115,86 @@ describe("isSupplierText", () => {
 
   it("keeps a title the reseller or the AI wrote", () => {
     expect(isSupplierText("Panos de Prato Floral Kit 10", SOURCE)).toBe(false);
+  });
+});
+
+describe("changedWordCount", () => {
+  it("counts one when a single word is replaced", () => {
+    const count = changedWordCount(
+      "Vestido Midi Feminino Canelado",
+      "Vestido Longo Feminino Canelado",
+    );
+
+    expect(count).toBe(1);
+  });
+
+  it("ignores connectors, order, case and accents", () => {
+    const count = changedWordCount("Calça de Linho Feminina", "feminina calca com linho");
+
+    expect(count).toBe(0);
+  });
+
+  it("counts on the side with more new words", () => {
+    const count = changedWordCount("Garrafa Térmica 1L", "Garrafa Térmica Inox 1L Café Chá");
+
+    expect(count).toBe(3);
+  });
+});
+
+describe("fewestChangedWords", () => {
+  it("returns the closest title's count", () => {
+    const others = ["Bolsa Infantil Menina Rosa", "Bolsa Infantil Menina Azul Glitter"];
+
+    expect(fewestChangedWords("Bolsa Infantil Menina Lilás", others)).toBe(1);
+  });
+
+  it("is endless when there is nothing to compare with", () => {
+    expect(fewestChangedWords("Bolsa Infantil Menina Lilás", [])).toBe(Infinity);
+  });
+});
+
+describe("requiredTitleWords", () => {
+  it("names the product type, numbers and gender words as the supplier wrote them", () => {
+    expect(requiredTitleWords(SOURCE, null)).toEqual(["10", "Panos", "Feminino", "40x60cm"]);
+  });
+
+  it("adds the brand only when the supplier's title has it", () => {
+    const source = "Fone Bluetooth 5.3 Lenovo LP40";
+
+    expect(requiredTitleWords(source, "Lenovo")).toEqual(["Fone", "5.3", "LP40", "Lenovo"]);
+    expect(requiredTitleWords(source, "Xiaomi")).toEqual(["Fone", "5.3", "LP40"]);
+  });
+
+  it("splits a measure at a symbol no title may carry", () => {
+    expect(requiredTitleWords("Tapete Antiderrapante 40*60cm", null)).toEqual([
+      "Tapete",
+      "40",
+      "60cm",
+    ]);
+  });
+
+  it("asks for no brand when it is only 'Sem marca'", () => {
+    expect(requiredTitleWords("Caneca Porcelana 300ml Sem Marca", "Sem marca")).toEqual([
+      "Caneca",
+      "300ml",
+    ]);
+  });
+});
+
+describe("fitAiTitle", () => {
+  it("cuts a long title at a whole word without a connector left at the end", () => {
+    const title = "Conjunto Feminino Alfaiataria Linho Calça Pantalona e Sobretudo";
+
+    expect(fitAiTitle(title)).toBe("Conjunto Feminino Alfaiataria Linho Calça Pantalona");
+  });
+
+  it("keeps the last letter of a title that already fits", () => {
+    const title = "Sérum Facial Hidratante com Vitamina E";
+
+    expect(fitAiTitle(title)).toBe(title);
+  });
+
+  it("keeps a title that already fits", () => {
+    expect(fitAiTitle("Bolsa Infantil Menina Unicórnio")).toBe("Bolsa Infantil Menina Unicórnio");
   });
 });
