@@ -138,34 +138,47 @@ describe("title draft acceptance", () => {
     ).toEqual([expect.objectContaining({ failureReason: "unsupported_claims", title: null })]);
   });
 
-  it("checks existing titles outside the bounded prompt sample", async () => {
-    const titles = Array.from({ length: 51 }, (_, index) => "Tenis de Corrida Serie " + index);
+  it("refuses only the words of the 50 newest titles, so a product never runs out of titles", async () => {
+    const now = Date.now();
+    const titles = Array.from({ length: 51 }, (_, index) => "Tenis de Corrida Linha " + index);
     await database.insert(listings).values(
-      titles.map((title) => ({
+      titles.map((title, index) => ({
         title,
         tenantId: tenantB,
         supplierProductId: productId,
         description: "Tenis leve para corredores",
         priceCents: 12_990,
+        createdAt: new Date(now - (titles.length - index) * 60_000),
       })),
     );
+    const [oldest] = titles;
+    const newest = titles.at(-1);
+    const request = { ...coverRequest(tenantA), kind: "title" as const, sourceImageUrl: null };
+    const repeatingNewest = await reserveListingAiDraft(database, request);
+    if (oldest === undefined || newest === undefined || repeatingNewest.outcome !== "reserved") {
+      throw new Error("Expected titles and a reserved draft");
+    }
+
     const sample = await listOtherResellersTitles(database, {
       tenantId: tenantA,
       supplierProductId: productId,
     });
-    const outsideSample = titles.find((title) => !sample.includes(title));
-    const draft = await reserveListingAiDraft(database, {
-      ...coverRequest(tenantA),
-      kind: "title",
-      sourceImageUrl: null,
+    const newestOutcome = await completeListingAiDraft(database, repeatingNewest.id, {
+      title: newest,
     });
-    if (outsideSample === undefined || draft.outcome !== "reserved") {
-      throw new Error("Expected an unsampled title and a reserved draft");
+    const repeatingOldest = await reserveListingAiDraft(database, request);
+    if (repeatingOldest.outcome !== "reserved") {
+      throw new Error("Expected a second reserved draft");
     }
+    const oldestOutcome = await completeListingAiDraft(database, repeatingOldest.id, {
+      title: oldest,
+    });
 
-    await expect(
-      completeListingAiDraft(database, draft.id, { title: outsideSample }),
-    ).resolves.toBe("failed");
+    expect(sample).toHaveLength(50);
+    expect(sample[0]).toBe(newest);
+    expect(sample).not.toContain(oldest);
+    expect(newestOutcome).toBe("failed");
+    expect(oldestOutcome).toBe("ready");
   });
 });
 
