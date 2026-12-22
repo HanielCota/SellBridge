@@ -362,6 +362,7 @@ test("o código digitado pelo fornecedor vale mais que o da Shopee", async ({ pa
   await expect(parcel.dialog.getByText("Buscando o código...")).toBeVisible();
   await parcel.code.fill("BR123456789XX");
   supplier.emit("typed");
+  await page.unrouteAll({ behavior: "wait" });
   await expect(parcel.dialog.getByText("Buscando o código...")).toBeHidden();
 
   await expect(parcel.code).toHaveValue("BR123456789XX");
