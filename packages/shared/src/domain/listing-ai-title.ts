@@ -1,4 +1,8 @@
-import { LISTING_TITLE_MAX_LENGTH, LISTING_TITLE_MIN_LENGTH } from "../schemas/stores.ts";
+import {
+  fitListingTitle,
+  LISTING_TITLE_MAX_LENGTH,
+  LISTING_TITLE_MIN_LENGTH,
+} from "../schemas/stores.ts";
 import { findContactDetails } from "./contact-detection.ts";
 import { hasEmoji, removeEmojis } from "./emoji.ts";
 import { isNoBrand } from "./product-brand.ts";
@@ -45,6 +49,9 @@ const GENDER_STEMS = ["masculin", "feminin", "infantil", "unissex", "menino", "m
 
 /** Symbols Shopee may refuse (`error_title_character_forbidden`) and that read as spam. */
 const FORBIDDEN_SYMBOLS = /[@#$*!?|<>{}[\]~^_=\\]/u;
+
+/** Spaces and the symbols above: "40*60cm" is two words, since a title may not carry the "*". */
+const WORD_BREAKS = /[\s@#$*!?|<>{}[\]~^_=\\]+/u;
 
 const CONNECTOR_WORDS: ReadonlySet<string> = new Set([
   "a",
@@ -196,7 +203,7 @@ function refusalOfMeaning(candidate: AiTitleCandidate): AiTitleRefusal | null {
  * Checks a title the AI wrote before it can reach a marketplace (decision of 07/12/2026: the
  * reseller's title says the same as the supplier's in other words). It must fit every
  * marketplace, keep the facts and search words, promise nothing, and differ from the supplier's
- * title and from every other reseller's title of the product (reordering the same words does not
+ * title and from the other titles it is given (reordering the same words does not
  * count as different).
  *
  * @returns Why the title is refused, or null when it may be used.
@@ -217,6 +224,62 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
   }
 
   return refusalOfMeaning(candidate);
+}
+
+/**
+ * Words a title must keep for the facts check: the product type, the brand and every word with a
+ * number or a gender, as the supplier wrote them. The AI gets them named, since a title that
+ * drops one is refused.
+ */
+export function requiredTitleWords(sourceTitle: string, brand: string | null): string[] {
+  const main = mainWord(sourceTitle);
+  const factWords = sourceTitle
+    .split(WORD_BREAKS)
+    .filter((word) => /\d/u.test(word) || gendersIn(word) !== "" || foldedText(word) === main);
+  const brandInTitle =
+    brand !== null &&
+    !isNoBrand(brand) &&
+    foldedText(brand) !== "" &&
+    foldedText(sourceTitle).includes(foldedText(brand));
+  return [...new Set(brandInTitle ? [...factWords, brand.trim()] : factWords)];
+}
+
+/**
+ * Fits an AI title into the marketplace limit at a whole word and drops the connectors a cut
+ * leaves at the end ("... Calça Pantalona e"), which read as a broken title. A title that already
+ * fits keeps its last word, since in "Sérum com Vitamina E" the "E" is not a connector.
+ */
+export function fitAiTitle(title: string): string {
+  const fitted = fitListingTitle(title);
+
+  if (title.trim().length <= LISTING_TITLE_MAX_LENGTH) {
+    return fitted;
+  }
+
+  const words = fitted.split(" ");
+  const lastContentIndex = words.findLastIndex((word) => !CONNECTOR_WORDS.has(foldedText(word)));
+  return words.slice(0, lastContentIndex + 1).join(" ");
+}
+
+function contentWords(title: string): Set<string> {
+  return new Set(foldedWords(title).filter((word) => !CONNECTOR_WORDS.has(word)));
+}
+
+/**
+ * How many words one title has that the other lacks, counted on the side with more and ignoring
+ * connectors such as "de" and "com": replacing one word gives 1, replacing two gives 2.
+ */
+export function changedWordCount(first: string, second: string): number {
+  const firstWords = contentWords(first);
+  const secondWords = contentWords(second);
+  const onlyInFirst = [...firstWords].filter((word) => !secondWords.has(word)).length;
+  const onlyInSecond = [...secondWords].filter((word) => !firstWords.has(word)).length;
+  return Math.max(onlyInFirst, onlyInSecond);
+}
+
+/** The fewest words a title changed against any of the others; Infinity when there are none. */
+export function fewestChangedWords(title: string, others: readonly string[]): number {
+  return Math.min(...others.map((other) => changedWordCount(title, other)));
 }
 
 /** Emoji-free, single-spaced text, so a listing reads the same as its source after the publish forms. */
