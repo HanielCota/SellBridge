@@ -117,7 +117,10 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await writeTitleAndContinue(page, "Produto publicado pelo teste E2E");
   await expectRecommendedPrice(page);
   await expect(page.getByText(/^Você ganha (cerca de )?R\$\s[\d.,]+ em cada venda$/)).toBeVisible();
-  await publishAndSeeListings(page);
+  await page.getByRole("button", { name: "Publicar" }).click();
+  // A screen reader lands on what happened, not on the button that left the screen.
+  await expect(page.getByRole("heading", { name: "Pronto!" })).toBeFocused();
+  await page.getByRole("link", { name: "Ver minhas publicações" }).click();
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),
   ).toBeVisible();
