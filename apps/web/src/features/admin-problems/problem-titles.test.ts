@@ -24,7 +24,7 @@ describe("problemTitle", () => {
   it("says plainly that no new cover is accepted while the cover check is down", () => {
     const title = problemTitle({ event: "listing_ai.cover_check_unavailable", message: "" });
 
-    expect(title).toBe("A IA que confere as capas falhou: nenhuma capa nova é aceita");
+    expect(title).toBe("A IA que confere as capas falhou: sem ela, nenhuma capa nova é aceita");
   });
 
   it("falls back to the logged message for an unknown event", () => {
