@@ -98,6 +98,7 @@ export * from "./billing.ts";
 export * from "./loja-pronta.ts";
 export * from "./fulfillment.ts";
 export * from "./order-label-parcels.ts";
+export * from "./shipment-label-files.ts";
 export * from "./shipment-labels.ts";
 export * from "./shipment-tracking.ts";
 export * from "./shipment-history.ts";

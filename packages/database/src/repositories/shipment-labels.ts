@@ -9,6 +9,7 @@ import {
   storeConnections,
   suppliers,
 } from "../schema/index.ts";
+import { resellerLabelFormatSql } from "./shipment-label-files.ts";
 import { preparationHold } from "./shipment-timing.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
@@ -54,10 +55,11 @@ async function moveLabeledParcelToReady(
   });
 }
 
-/** An order whose marketplace label was emitted, with the shipment id its barcode carries. */
+/** An order whose label was emitted, with the shipment id a marketplace's barcode carries. */
 export interface PrintedLabelRecord {
   orderId: string;
-  marketplaceShipmentId: string;
+  /** Left out for the reseller's own file: nothing in it is read. */
+  marketplaceShipmentId?: string | undefined;
   /** The authorized parcel when the supplier prints its label. */
   supplierShipmentId?: string | undefined;
   /** The tracking code printed on the label (Shopee's barcode), when the marketplace gave one. */
@@ -108,7 +110,9 @@ export async function recordLabelsPrinted(
           labelPrintedAt: now,
           labelPrintCount: sql`${orderShipments.labelPrintCount} + 1`,
           labelWaitingSince: null,
-          marketplaceShipmentId: label.marketplaceShipmentId,
+          ...(label.marketplaceShipmentId === undefined
+            ? {}
+            : { marketplaceShipmentId: label.marketplaceShipmentId }),
           ...trackingCodeUpdate(label),
         })
         .where(
@@ -168,6 +172,7 @@ export async function supplierLabelShipments(
       shopName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
       manualSale: storeConnections.manual,
+      resellerLabelFormat: resellerLabelFormatSql,
       preparationHold,
     })
     .from(orderShipments)

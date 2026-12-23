@@ -3,6 +3,7 @@ import { loadRootEnvironmentFile } from "@sellbridge/shared/environment-file";
 import { eq, inArray } from "drizzle-orm";
 import { createDatabase, type Database } from "../client.ts";
 import { createListingWithTargets, markTargetPublished } from "../repositories/listings.ts";
+import type { ResellerLabelUpload } from "../repositories/shipment-label-files.ts";
 import {
   billingAccounts,
   organization,
@@ -193,4 +194,13 @@ export function testCpf(): string {
   const first = cpfCheckDigit(base);
   const second = cpfCheckDigit([...base, first]);
   return [...base, first, second].join("");
+}
+
+/** A label file as the web app hands it over, "sealed" readably so tests can compare it. */
+export function testLabelUpload(content = "%PDF-label"): ResellerLabelUpload {
+  return {
+    format: content.startsWith("^XA") ? "zpl" : "pdf",
+    sizeBytes: content.length,
+    seal: (shipmentId) => Buffer.from(`${shipmentId}:${content}`),
+  };
 }

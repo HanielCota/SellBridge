@@ -1,6 +1,10 @@
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
-import { isLabelMarketplace, supplierLabelState } from "@sellbridge/shared/supplier-order-labels";
+import {
+  hasPrintableLabel,
+  type LabelSource,
+  supplierLabelState,
+} from "@sellbridge/shared/supplier-order-labels";
 import { describeQueueEntry } from "@sellbridge/shared/supplier-panel-orders";
 import type { SupplierOrderSort } from "@sellbridge/shared/supplier-panel-orders-schema";
 import {
@@ -39,6 +43,7 @@ import {
   supplierScope,
   type SupplierShipmentFilters,
 } from "./supplier-panel-orders-sql.ts";
+import { resellerLabelFormatSql } from "./shipment-label-files.ts";
 import { hasUnreadStoreMessage } from "./supplier-order-messages.ts";
 import { parcelMarkedOutOfStock, parcelOutOfStock } from "./supplier-auto-accept.ts";
 
@@ -90,6 +95,7 @@ const rowColumns = {
   labelWaitingSince: orderShipments.labelWaitingSince,
   splitOrder: splitOrderSql,
   manualSale: storeConnections.manual,
+  resellerLabelFormat: resellerLabelFormatSql,
   hasUnreadStoreMessage,
   emailFailed,
   invoiceStatus,
@@ -126,19 +132,9 @@ function orderFor(tab: SupplierOrderTab, sort: SupplierOrderSort = "deadline") {
 
 type ShipmentRow = Awaited<ReturnType<ReturnType<typeof shipmentsFrom>["where"]>>[number];
 
-/** A marketplace label the system emits for this parcel and nobody printed yet. */
-function labelToPrint(row: {
-  marketplace: string;
-  splitOrder: boolean;
-  manualSale: boolean;
-  labelPrintCount: number;
-}) {
-  return (
-    isLabelMarketplace(row.marketplace) &&
-    !row.splitOrder &&
-    !row.manualSale &&
-    row.labelPrintCount === 0
-  );
+/** A label the supplier prints here for this parcel and nobody printed yet. */
+function labelToPrint(row: LabelSource & { labelPrintCount: number }) {
+  return hasPrintableLabel(row) && row.labelPrintCount === 0;
 }
 
 /** The row with its deadline-first reading and its problems, both from the shared domain. */

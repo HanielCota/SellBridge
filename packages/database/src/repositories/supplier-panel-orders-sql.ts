@@ -38,6 +38,7 @@ import {
   preparationHold,
   supplierClockStartedAt,
 } from "./shipment-timing.ts";
+import { resellerLabelFormatSql } from "./shipment-label-files.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
@@ -168,10 +169,15 @@ export const splitOrderSql = sql<boolean>`exists (
 /** SQL twin of `supplierLabelState` (shared/domain/supplier-order-labels.ts). */
 export function labelFilter(state: SupplierLabelState, now: Date): SQL | undefined {
   const hasLabel = and(
-    inArray(storeConnections.marketplace, [...LABEL_MARKETPLACES]),
     inArray(orderShipments.status, [...LABEL_STATUSES]),
-    not(splitOrderSql),
-    eq(storeConnections.manual, false),
+    or(
+      and(
+        inArray(storeConnections.marketplace, [...LABEL_MARKETPLACES]),
+        not(splitOrderSql),
+        eq(storeConnections.manual, false),
+      ),
+      isNotNull(resellerLabelFormatSql),
+    ),
   );
   if (state === "printed") {
     return and(hasLabel, gt(orderShipments.labelPrintCount, 0));

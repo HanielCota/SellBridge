@@ -18,6 +18,7 @@ import {
   grantTestPlan,
   publishTestProduct,
   testAddress,
+  testLabelUpload,
   testStoreInput,
 } from "../testing/fixtures.ts";
 import {
@@ -662,7 +663,12 @@ it(
         freeSaleSlot: null,
       });
       const forward = (id: string) =>
-        forwardOrder(database, tenantId, { orderId: id, address: testAddress, notes: "" });
+        forwardOrder(database, tenantId, {
+          orderId: id,
+          address: testAddress,
+          notes: "",
+          label: testLabelUpload(),
+        });
       if (admitted === undefined) {
         throw new Error("Missing final free order");
       }
