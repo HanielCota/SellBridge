@@ -44,6 +44,7 @@ import { useTabProfileLink } from "@/lib/tab-profile";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
 import { blockedOrderMessage } from "@/features/fulfillment/shipment-timeline";
 import { ShipmentActionHint, ShipmentActionIcon } from "./shipment-hints";
+import { ResellerLabelCard } from "./reseller-label/reseller-label-card";
 import { SplitOrderNotice } from "./split-order-notice";
 
 type Detail = Awaited<
@@ -126,6 +127,26 @@ function invoiceCards(
     </>
   );
 }
+/** Under the parcel's buttons: the label file of a sale typed by hand, then the invoices. */
+function parcelCards(
+  order: Detail["order"],
+  shipment: Detail["shipments"][number],
+  refresh: () => Promise<void>,
+) {
+  return (
+    <>
+      {order.manualSale && shipment.catalogKind !== "seller" ? (
+        <ResellerLabelCard
+          orderId={order.id}
+          orderStatus={order.status}
+          parcel={shipment}
+          onChanged={refresh}
+        />
+      ) : null}
+      {invoiceCards(order, shipment, refresh)}
+    </>
+  );
+}
 /** The supplier parcels the reseller still has to pay, read from the payment blocks' own queries. */
 function useDueParcelIds(shipments: Detail["shipments"]): ReadonlySet<string> {
   const supplierParcels = shipments.filter((shipment) => shipment.catalogKind !== "seller");
@@ -175,7 +196,7 @@ function ShipmentList({
       blocked={blocked || shipment.preparationHold !== null}
       payment={paymentLine(shipment)}
       cancelNote={cancelNoteFor(shipment)}
-      invoice={invoiceCards(detail.order, shipment, refresh)}
+      invoice={parcelCards(detail.order, shipment, refresh)}
       onUpdate={async (input) => {
         await updateShipmentFn({ data: input });
         await refresh();
@@ -556,6 +577,11 @@ function MarketplaceTools({
   detail: Detail;
   onRefresh: () => Promise<void>;
 }) {
+  // No connected store to ask: the label is the file the reseller sends with each parcel.
+  if (detail.order.manualSale) {
+    return null;
+  }
+
   if (detail.order.marketplace === "mercado_livre") {
     return <MarketplaceActions orderId={detail.order.id} onRefresh={onRefresh} />;
   }

@@ -271,7 +271,7 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
       /** The file the reseller sent for a sale typed by hand; null while there is none. */
       resellerLabelFormat: resellerLabelFormatSql,
-      resellerLabelReplacedAt: resellerLabelReplacedAtSql,
+      labelPrintCount: orderShipments.labelPrintCount,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))

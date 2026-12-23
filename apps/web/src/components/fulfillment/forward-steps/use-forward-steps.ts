@@ -1,6 +1,7 @@
 import { type SetStateAction, useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { forwardOrderSchemaFor, type DeliveryAddress } from "@sellbridge/shared/schemas";
+import { RESELLER_LABEL_REQUIRED } from "@sellbridge/shared/reseller-label-file";
 import { toast } from "sonner";
 import type { CepAddress } from "@/features/cities/cep-lookup";
 import { addressImportNeeded } from "@/features/fulfillment/address-import-needed";
@@ -26,7 +27,14 @@ import { forwardOrderFn } from "@/features/fulfillment/fulfillment.functions";
 import { hasSupplierItem } from "@/features/fulfillment/shopee-label-maker";
 import { getMarketplaceShippingFn } from "@/features/fulfillment/marketplace.functions";
 import { errorMessage } from "@/lib/errors";
+import { fileToBase64 } from "@/features/supplier-panel/import/import-file";
+import type { PickedLabel } from "@/features/fulfillment/picked-label";
+import {
+  type ForwardLabelSource,
+  forwardLabelSource,
+} from "@/features/fulfillment/typed-sale-label";
 import { FORWARD_FIELD_ID_PREFIX } from "./address-step";
+import { FORWARD_LABEL_BUTTON_ID } from "./typed-sale-label-step";
 
 type Detail = Awaited<
   ReturnType<typeof import("@/features/fulfillment/fulfillment.functions").getFulfillmentFn>
@@ -49,12 +57,7 @@ const LOOKUP_FAILED_NOTE =
 
 /** The forward window's state: the address being checked, the step on screen, and sending. */
 export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) => Promise<void>) {
-  // Fixed on opening: tying the products must not reorder the steps under the reseller.
-  const [openingSteps] = useState(() =>
-    forwardSteps(detail.order.marketplace, hasProductsToLink(detail)),
-  );
-  const supplierMakesLabel = supplierMakesShopeeLabel(detail);
-  const steps = shownForwardSteps(openingSteps, supplierMakesLabel);
+  const { steps, supplierMakesLabel } = useStepList(detail);
   const [address, setAddress] = useState<DeliveryAddress>(
     () => detail.order.marketplaceAddress ?? emptyAddress(detail.order.buyerName),
   );
@@ -62,6 +65,7 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     initialForwardStep(steps, address, detail.order.marketplace),
   );
   const editing = useAddressEditing(setAddress);
+  const sentLabel = useSentLabel(forwardLabelSource(detail), () => setStep("label"));
   const lookupNote = useAutomaticAddressLookup(detail, editing.importAddress);
   const send = useSend({
     orderId: detail.order.id,
@@ -70,6 +74,7 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
     editing,
     onForwarded,
     onProblem: showStepOf,
+    sentLabel,
   });
   /** A problem found on sending takes the reseller back to the step where it is. */
   function showStepOf(field: ForwardField) {
@@ -86,20 +91,23 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
       setStep(target);
     }
   }
+  /** Points out what the step on screen still needs; whether there was anything. */
+  const stepProblems: Partial<Record<ForwardStepId, () => boolean>> = {
+    label: sentLabel.isMissing,
+    recipient: () => showProblems(["recipient"]),
+    address: () => showProblems(ADDRESS_FIELDS),
+  };
   function next() {
-    if (step === "recipient" && showProblems(["recipient"])) {
-      return;
+    if (stepProblems[step]?.() !== true) {
+      goTo(nextForwardStep(steps, step));
     }
-    if (step === "address" && showProblems(ADDRESS_FIELDS)) {
-      return;
-    }
-    goTo(nextForwardStep(steps, step));
   }
   const back = previousForwardStep(steps, step);
   return {
     steps,
     step,
     supplierMakesLabel,
+    sentLabel,
     address,
     lookupNote,
     ...editing,
@@ -110,8 +118,42 @@ export function useForwardSteps(detail: Detail, onForwarded: (links: Forwarded) 
   };
 }
 
+function useStepList(detail: Detail) {
+  // Fixed on opening: tying the products must not reorder the steps under the reseller.
+  const [openingSteps] = useState(() =>
+    forwardSteps(detail.order.marketplace, hasProductsToLink(detail)),
+  );
+  const supplierMakesLabel = supplierMakesShopeeLabel(detail);
+  return { steps: shownForwardSteps(openingSteps, supplierMakesLabel), supplierMakesLabel };
+}
+
+/** On a sale typed by hand Shopee gives the supplier no label: the reseller sends the file. */
 function supplierMakesShopeeLabel(detail: Detail): boolean {
-  return detail.order.marketplace === "shopee" && hasSupplierItem(detail.items);
+  const { marketplace, manualSale } = detail.order;
+  return marketplace === "shopee" && !manualSale && hasSupplierItem(detail.items);
+}
+
+export type SentLabelState = ReturnType<typeof useSentLabel>;
+
+/** The label file that goes along with a sale typed by hand, and the problem of not having it. */
+function useSentLabel(source: ForwardLabelSource, showStep: () => void) {
+  const [label, setLabel] = useState<PickedLabel | null>(null);
+  const [error, setError] = useState<string | null>(null);
+  function change(next: PickedLabel | null, problem: string | null) {
+    setLabel(next);
+    setError(problem);
+  }
+  /** Says so under the file button, and takes the reseller there. */
+  function isMissing(): boolean {
+    if (source !== "required" || label !== null) {
+      return false;
+    }
+    setError((previous) => previous ?? RESELLER_LABEL_REQUIRED);
+    showStep();
+    requestAnimationFrame(() => document.getElementById(FORWARD_LABEL_BUTTON_ID)?.focus());
+    return true;
+  }
+  return { source, label, error, change, isMissing };
 }
 
 function hasProductsToLink(detail: Detail): boolean {
@@ -154,6 +196,7 @@ function useSend({
   editing,
   onForwarded,
   onProblem,
+  sentLabel,
 }: {
   orderId: string;
   marketplace: string | null;
@@ -161,6 +204,7 @@ function useSend({
   editing: ReturnType<typeof useAddressEditing>;
   onForwarded: (links: Forwarded) => Promise<void>;
   onProblem: (field: ForwardField) => void;
+  sentLabel: SentLabelState;
 }) {
   const [notesChecked, setNotesChecked] = useState(false);
   const forward = useMutation({
@@ -171,14 +215,18 @@ function useSend({
         notes: editing.notes,
       });
       if (!parsed.success) throw new Error(parsed.error.issues[0]?.message ?? "Confira o endereço");
-      return forwardOrderFn({ data: parsed.data });
+      if (sentLabel.label === null) {
+        return forwardOrderFn({ data: parsed.data });
+      }
+      const labelBase64 = await fileToBase64(sentLabel.label.file);
+      return forwardOrderFn({ data: { ...parsed.data, labelBase64 } });
     },
     onSuccess: onForwarded,
     onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
   });
   function submit() {
     setNotesChecked(true);
-    if (contactWarning(editing.notes) !== null) {
+    if (sentLabel.isMissing() || contactWarning(editing.notes) !== null) {
       return;
     }
     const parsed = forwardOrderSchemaFor(marketplace).safeParse({
@@ -253,6 +301,7 @@ function useAutomaticAddressLookup(
   const asked = useRef(false);
   const needed =
     detail.order.marketplace === "mercado_livre" &&
+    !detail.order.manualSale &&
     addressImportNeeded(detail.order.marketplaceAddress);
   useEffect(() => {
     if (asked.current || !needed) {
