@@ -10,14 +10,16 @@ import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payment
 
 /**
  * In the reseller's cancel dialog: what happens to the money already paid to the supplier, and
- * whether the parcel can be re-forwarded afterwards.
+ * whether the parcel can be re-forwarded afterwards (never, when the whole sale is cancelled).
  */
 export function CancelMoneyNote({
   shipmentId,
   parcelStatus,
+  wholeSale = false,
 }: {
   shipmentId: string;
   parcelStatus: FulfillmentStatus;
+  wholeSale?: boolean;
 }) {
   const query = useQuery(resellerSupplierPaymentQueryOptions(shipmentId));
   if (query.data === undefined) {
@@ -42,7 +44,7 @@ export function CancelMoneyNote({
           </span>
         </p>
       )}
-      <p className="text-sm text-muted-foreground">{reforward}</p>
+      {wholeSale ? null : <p className="text-sm text-muted-foreground">{reforward}</p>}
     </>
   );
 }

@@ -22,7 +22,12 @@ import { reconciledOrderStatus } from "./fulfillment-status.ts";
 import { recordApiEvent } from "./api-events.ts";
 import { assertBillingSaleAccess, lockBillingTenant, nextFreeSaleSlot } from "./billing.ts";
 import { syncMarketplaceRefund } from "./marketplace-refunds.ts";
-import { findOrderBySaleNumber, lockSaleNumber, type SaleNumber } from "./order-number.ts";
+import {
+  findOrderBySaleNumber,
+  freeCancelledSaleNumber,
+  lockSaleNumber,
+  type SaleNumber,
+} from "./order-number.ts";
 import { recordOrderStatusChange } from "./order-status-changes.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
 import { applyStockMoves, reserveShortItems } from "./stock-reservations.ts";
@@ -698,6 +703,7 @@ export async function recordManualOrder(
     };
     await lockSaleNumber(transaction, saleNumberOf(write));
     await assertSaleNotRecorded(write);
+    await freeCancelledSaleNumber(transaction, incoming.externalOrderId, storeConnectionId);
     const tenantCreatedAt = await lockBillingTenant(transaction, tenantId);
     if (order.billing != null) {
       await assertBillingSaleAccess(transaction, tenantId, order.billing, tenantCreatedAt);

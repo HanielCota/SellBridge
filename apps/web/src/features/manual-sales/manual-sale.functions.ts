@@ -3,6 +3,7 @@ import { createServerFn } from "@tanstack/react-start";
 import { z } from "zod";
 import { tenantMiddleware } from "@/lib/server/middleware";
 import {
+  cancelManualSale,
   recordManualSale,
   searchManualSaleProducts,
   soldBeforeProducts,
@@ -31,3 +32,8 @@ export const recordManualSaleFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(manualSaleSchema)
   .handler(({ context, data }) => recordManualSale(context.tenantId, data));
+
+export const cancelManualSaleFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ orderId: z.uuid() }))
+  .handler(({ context, data }) => cancelManualSale(context.tenantId, data.orderId));

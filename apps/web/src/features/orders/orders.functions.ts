@@ -1,4 +1,5 @@
 import {
+  canCancelTypedSale,
   getOrderPage,
   getReviewTarget,
   listReviewableOrders,
@@ -58,9 +59,10 @@ export const getOrderPageFn = createServerFn({ method: "GET" })
   .middleware([tenantMiddleware])
   .validator(z.object({ orderId: z.uuid() }))
   .handler(async ({ context, data }) => {
-    const page = await getOrderPage(database, context.tenantId, data.orderId, {
-      now: new Date(),
-    });
+    const [page, cancellable] = await Promise.all([
+      getOrderPage(database, context.tenantId, data.orderId, { now: new Date() }),
+      canCancelTypedSale(database, context.tenantId, data.orderId),
+    ]);
     const supplierCredits =
       page.order.status === "returned"
         ? await listSupplierCredits(database, context.tenantId, [page.order.id])
@@ -70,6 +72,7 @@ export const getOrderPageFn = createServerFn({ method: "GET" })
     const order = { ...page.order, payerFeeCents: view.payerFeeCents };
     return {
       ...page,
+      cancellable,
       order: { ...order, items: view.items },
       finance: computeOrderFinance(orderFinanceInput(order)),
       supplierCredits,
