@@ -38,6 +38,13 @@ describe("failureToShow", () => {
     expect(failureToShow(refused, { ...refused.values, price: "50,00" })).toBe(failure.message);
   });
 
+  it("drops the refusal of her own photo once she sends another or goes back to the AI cover", () => {
+    const refused = { ...failure, values: { ...values, ownCoverFile: "first.jpg" } };
+
+    expect(failureToShow(refused, { ...values, ownCoverFile: "second.jpg" })).toBeNull();
+    expect(failureToShow(refused, values)).toBeNull();
+  });
+
   it("keeps the refusal when only the AI cover arrives", () => {
     const withCover = { ...values, aiPhotos: [{ position: 0, draftId: "cover" }] };
 
