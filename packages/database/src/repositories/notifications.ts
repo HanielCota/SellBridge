@@ -53,6 +53,10 @@ import {
   type OrderDeliveredEvent,
 } from "./notification-order-news-events.ts";
 import { saleUndoneEvents, type SaleUndoneEvent } from "./notification-undone-sale-events.ts";
+import {
+  supplierPaymentDueEvents,
+  type SupplierPaymentDueEvent,
+} from "./notification-supplier-payments.ts";
 
 export type {
   BuyerQuestionEvent,
@@ -197,6 +201,7 @@ export type NotificationEvent =
   | InvoiceIssuedEvent
   | OrderDeliveredEvent
   | SaleUndoneEvent
+  | SupplierPaymentDueEvent
   | SetupReminderEvent;
 
 export type { ShipmentLateEvent };
@@ -638,6 +643,7 @@ async function recentEvents(
     invoiceIssuedEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     orderDeliveredEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     saleUndoneEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
+    supplierPaymentDueEvents(database, input.tenantId),
   ]);
   return lists.flat();
 }

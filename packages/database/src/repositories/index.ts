@@ -112,6 +112,7 @@ export * from "./owner-promotion.ts";
 export * from "./notification-deliveries.ts";
 export * from "./notification-producers.ts";
 export * from "./notification-late-shipments.ts";
+export { queueSupplierPaymentReminders } from "./notification-supplier-payments.ts";
 export * from "./notification-shipment-problems.ts";
 export * from "./notification-preferences.ts";
 export * from "./email-verification.ts";
@@ -185,6 +186,7 @@ export {
 export * from "./platform-fee-checks.ts";
 export * from "./platform-revenue.ts";
 export * from "./supplier-statement.ts";
+export { sumSupplierReceivables, type SupplierReceivables } from "./supplier-payments-due.ts";
 export { listOrderStatusChanges } from "./order-status-changes.ts";
 export * from "./listing-links.ts";
 export * from "./ad-variant-match.ts";
