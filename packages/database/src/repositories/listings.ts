@@ -165,6 +165,7 @@ export async function createListingWithTargets(
           listingId: listing.id,
           storeConnectionId,
           idempotencyKey: listingIdempotencyKey(listing.id, storeConnectionId),
+          coverTriesFrom: sql`now()`,
         })),
       )
       .returning({ id: listingTargets.id });
