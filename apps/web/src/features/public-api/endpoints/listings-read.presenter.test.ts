@@ -30,6 +30,7 @@ function store(
     storeName: "Loja",
     marketplace: "mercado_livre",
     storeDisconnected: false,
+    closed: false,
     ...overrides,
   };
 }

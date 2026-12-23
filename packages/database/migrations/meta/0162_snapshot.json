@@ -1,5 +1,5 @@
 {
-  "id": "8bdedbd3-9b48-402d-9598-982f9719a2fa",
+  "id": "ccdc2014-9794-45c5-a0f0-d81c7f19704b",
   "prevId": "3ae986b7-f09e-493f-bd62-e61e5ed853e5",
   "version": "7",
   "dialect": "postgresql",
@@ -3257,6 +3257,12 @@
         },
         "cover_tries_from": {
           "name": "cover_tries_from",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
+        "closed_at": {
+          "name": "closed_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false
@@ -9505,95 +9511,6 @@
         "supplier_test_orders_step_check": {
           "name": "supplier_test_orders_step_check",
           "value": "\"supplier_test_orders\".\"step\" in ('received','accepted','label_printed','picked','shipped','delivered')"
-        }
-      },
-      "isRLSEnabled": false
-    },
-    "public.shipment_label_files": {
-      "name": "shipment_label_files",
-      "schema": "",
-      "columns": {
-        "shipment_id": {
-          "name": "shipment_id",
-          "type": "uuid",
-          "primaryKey": true,
-          "notNull": true
-        },
-        "format": {
-          "name": "format",
-          "type": "text",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "content_enc": {
-          "name": "content_enc",
-          "type": "bytea",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "size_bytes": {
-          "name": "size_bytes",
-          "type": "integer",
-          "primaryKey": false,
-          "notNull": true
-        },
-        "replaced_at": {
-          "name": "replaced_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "created_at": {
-          "name": "created_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": true,
-          "default": "now()"
-        }
-      },
-      "indexes": {
-        "shipment_label_files_created_idx": {
-          "name": "shipment_label_files_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
-      "foreignKeys": {
-        "shipment_label_files_shipment_id_order_shipments_id_fk": {
-          "name": "shipment_label_files_shipment_id_order_shipments_id_fk",
-          "tableFrom": "shipment_label_files",
-          "tableTo": "order_shipments",
-          "columnsFrom": [
-            "shipment_id"
-          ],
-          "columnsTo": [
-            "id"
-          ],
-          "onDelete": "cascade",
-          "onUpdate": "no action"
-        }
-      },
-      "compositePrimaryKeys": {},
-      "uniqueConstraints": {},
-      "policies": {},
-      "checkConstraints": {
-        "shipment_label_files_format_check": {
-          "name": "shipment_label_files_format_check",
-          "value": "\"shipment_label_files\".\"format\" in ('pdf','zpl')"
-        },
-        "shipment_label_files_size_check": {
-          "name": "shipment_label_files_size_check",
-          "value": "\"shipment_label_files\".\"size_bytes\" between 1 and 5242880"
         }
       },
       "isRLSEnabled": false
