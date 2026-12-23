@@ -1,6 +1,6 @@
 import type { ShopeeShopAddress } from "@sellbridge/marketplaces";
 import { describe, expect, it } from "vitest";
-import { shopSenderPlan } from "./shop-sender-address";
+import { shopAddressDifferences, shopSenderPlan } from "./shop-sender-address";
 import type { SupplierAddress } from "./shopee-pickup";
 
 const NEW_ADDRESS: SupplierAddress = {
@@ -94,5 +94,17 @@ describe("shopSenderPlan", () => {
     const plan = shopSenderPlan(addresses, NEW_ADDRESS);
 
     expect(plan).toEqual({ kind: "ambiguous" });
+  });
+});
+
+describe("shopAddressDifferences", () => {
+  it("names only the complement when the rest is the supplier's address", () => {
+    const supplier = { ...NEW_ADDRESS, complement: "Galpão 2" };
+
+    expect(shopAddressDifferences(place({}), supplier)).toEqual(["complement"]);
+  });
+
+  it("names every part of an address that is somewhere else", () => {
+    expect(shopAddressDifferences(OLD_PLACE, NEW_ADDRESS)).toEqual(["cep", "street", "number"]);
   });
 });
