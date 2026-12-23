@@ -75,4 +75,19 @@ describe("pickupMissingPage", () => {
     expect(page).toContain("CEP 35500-024");
     expect(page).toContain("Nenhuma etiqueta foi gerada e nenhuma coleta foi agendada.");
   });
+
+  it("sends the supplier to the reseller, never to a Shopee shop that is not theirs", () => {
+    const missing = {
+      externalOrderId: "261126E81SYYKE",
+      shopName: "Loja da Pri",
+      supplierAddress: ["Rua das Fábricas, 250"],
+    };
+
+    const absent = pickupMissingPage({ ...missing, ambiguous: false });
+    const repeated = pickupMissingPage({ ...missing, ambiguous: true });
+
+    expect(absent).toContain("Peça ao revendedor para cadastrar este endereço");
+    expect(repeated).toContain("Peça ao revendedor para deixar só um");
+    expect(absent + repeated).not.toContain("Central do Vendedor");
+  });
 });

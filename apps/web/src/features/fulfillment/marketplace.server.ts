@@ -273,7 +273,7 @@ interface RefusedLabel {
 function shopSenderRefusalError(shopName: string, refusal: SenderRefusal) {
   if (refusal.reason === "ambiguous") {
     return conflictError(
-      `A loja ${shopName} tem mais de um endereço igual ao do fornecedor na Shopee. O revendedor precisa deixar só um, marcado como coleta e devolução. Nenhuma etiqueta foi gerada.`,
+      `A loja ${shopName} tem mais de um endereço igual ao do fornecedor na Shopee. Peça ao revendedor para deixar só um, marcado como coleta e devolução. Nenhuma etiqueta foi gerada.`,
     );
   }
   return conflictError(senderToRegisterMessage(shopName, refusal.address));
