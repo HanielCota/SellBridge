@@ -25,6 +25,7 @@ function store(storeName: string, status: ListingStoreStatus["status"]): Listing
     storeName,
     marketplace: "shopee",
     storeDisconnected: false,
+    closed: false,
   };
 }
 

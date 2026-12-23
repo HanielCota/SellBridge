@@ -20,9 +20,13 @@ function plural(count: number, one: string, many: string): string {
 
 /** How many stores of the selection each bulk action would actually touch. */
 function countStores(rows: readonly ListingOverviewRow[]) {
-  const counts = { total: 0, published: 0, paused: 0, error: 0 };
+  const counts = { total: 0, published: 0, paused: 0, error: 0, closed: 0 };
   for (const store of rows.flatMap((row) => row.stores)) {
     counts.total += 1;
+    if (store.closed) {
+      counts.closed += 1;
+      continue;
+    }
     if (store.status === "published" || store.status === "paused" || store.status === "error") {
       counts[store.status] += 1;
     }
@@ -102,6 +106,9 @@ function BulkActions({
   function run(action: () => void) {
     setHeld(stores);
     action();
+  }
+  if (shown.total > 0 && shown.closed === shown.total) {
+    return <p className="px-2 text-sm text-muted-foreground">Encerrado</p>;
   }
   if (shown.published + shown.paused + shown.error === 0) {
     return <p className="px-2 text-sm text-muted-foreground">Aguardando publicação</p>;

@@ -41,6 +41,7 @@ export { countFailedListingTargets, getListingActivity } from "./active-targets.
 export * from "./listing-sync.ts";
 export * from "./listing-overview.ts";
 export * from "./listing-actions.ts";
+export * from "./closed-listings.ts";
 export * from "./listing-shopee-answers.ts";
 export * from "./shopee-product-categories.ts";
 export * from "./listing-loss-pause.ts";
@@ -51,6 +52,7 @@ export * from "./listing-batch-progress.ts";
 export * from "./publish-activity.ts";
 export * from "./webhooks.ts";
 export * from "./orders.ts";
+export * from "./typed-sale-cancellation.ts";
 export * from "./order-check.ts";
 export * from "./support.ts";
 export * from "./support-create.ts";
