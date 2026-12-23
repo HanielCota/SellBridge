@@ -377,6 +377,7 @@ async function insertFamilyListing(
         listingId: listing.id,
         storeConnectionId,
         idempotencyKey: listingIdempotencyKey(listing.id, storeConnectionId),
+        coverTriesFrom: sql`now()`,
         shopeeGroupId: shopeeGroups.get(storeConnectionId) ?? null,
       })),
     )

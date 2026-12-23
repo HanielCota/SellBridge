@@ -1,8 +1,10 @@
+import { randomUUID } from "node:crypto";
 import { expect, test } from "@playwright/test";
-import { orders } from "@sellbridge/database/schema";
+import { upsertMarketplaceOrder, upsertStoreConnection } from "@sellbridge/database/repositories";
+import { member, orders, storeConnections, user } from "@sellbridge/database/schema";
 import { formatCents } from "@sellbridge/shared/money";
 import { estimatedManualSaleFeeCents } from "@sellbridge/shared/schemas";
-import { eq } from "drizzle-orm";
+import { eq, ilike } from "drizzle-orm";
 import { forwardableProduct } from "./catalog-fixtures";
 import { e2eDatabase } from "./database";
 import {
@@ -16,6 +18,8 @@ import {
 
 const database = e2eDatabase();
 const externalOrderId = `SHOPEE-E2E-${Date.now()}`;
+let storeOrderId: string = randomUUID();
+const storeShopId = `manual-sale-e2e-${Date.now()}`;
 
 test.beforeEach(async ({ page }) => {
   await stubCepNotFound(page);
@@ -24,6 +28,8 @@ test.beforeEach(async ({ page }) => {
 // The demo's manual store stays: it is off every store list, and other runs may have sales on it.
 test.afterAll(async () => {
   await database.delete(orders).where(eq(orders.externalOrderId, externalOrderId));
+  await database.delete(orders).where(eq(orders.id, storeOrderId));
+  await database.delete(storeConnections).where(eq(storeConnections.externalShopId, storeShopId));
   await database.$client.end();
 });
 
@@ -109,6 +115,73 @@ test("registers a Shopee sale by hand and forwards it to the supplier without a 
     totalCents: product.suggestedPriceCents * 2,
     marketplaceFeeCents: 1_234,
   });
+});
+
+/** A sale the demo's own Shopee store already brought. */
+async function saleFromConnectedStore(number: string): Promise<string> {
+  const [demo] = await database
+    .select({ tenantId: member.organizationId })
+    .from(member)
+    .innerJoin(user, eq(user.id, member.userId))
+    .where(eq(user.email, DEMO_USER.email));
+  if (demo === undefined) {
+    throw new Error("Demo account missing");
+  }
+  const store = await upsertStoreConnection(database, {
+    tenantId: demo.tenantId,
+    marketplace: "shopee",
+    externalShopId: storeShopId,
+    shopName: "Loja Shopee de teste",
+    accessTokenEnc: "e2e",
+    refreshTokenEnc: "e2e",
+    expiresAt: null,
+  });
+  const sale = await upsertMarketplaceOrder(database, demo.tenantId, store.id, {
+    externalOrderId: number,
+    status: "paid",
+    totalCents: 4_990,
+    buyerName: "Maria da Silva",
+    orderedAt: new Date(),
+    items: [{ externalListingId: "e2e", title: "Bolsa", quantity: 1, unitPriceCents: 4_990 }],
+  });
+  return sale.orderId;
+}
+
+test("sends the reseller to the order when the store already brought the sale typed by hand", async ({
+  page,
+}) => {
+  const number = `26122${Date.now()}US`;
+  storeOrderId = await saleFromConnectedStore(number);
+  const product = await forwardableProduct(database);
+  if (product === undefined) {
+    throw new Error("Seed catalog missing");
+  }
+  await signIn(page, DEMO_USER);
+  await gotoHydrated(page, "/pedidos");
+  await page.getByRole("button", { name: "Registrar venda manual" }).click();
+  const dialog = page.getByRole("dialog", { name: "Registrar venda manual" });
+  await dialog.getByLabel("Número do pedido").fill(`#${number.toLowerCase()}`);
+  await dialog.getByLabel("Nome do comprador").fill("Maria da Silva");
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+  await dialog.getByLabel("Buscar produto").fill(product.title);
+  await dialog
+    .getByRole("button", { name: `Adicionar ${product.title}, código ${product.sku}` })
+    .click();
+  await dialog.getByRole("button", { name: "Continuar" }).click();
+
+  await dialog.getByRole("button", { name: "Registrar venda", exact: true }).click();
+
+  await expect(dialog.getByText("Etapa 1 de 3 · A venda")).toBeVisible();
+  await expect(dialog.getByLabel("Número do pedido")).toBeFocused();
+  await expect(dialog.getByText("Esta venda já chegou sozinha da sua loja")).toBeVisible();
+  await dialog.getByRole("link", { name: "Abrir este pedido" }).click();
+  await expect(page).toHaveURL(new RegExp(`/pedidos/${storeOrderId}`));
+  await expect(dialog).toBeHidden();
+  const sales = await database
+    .select({ id: orders.id })
+    .from(orders)
+    .where(ilike(orders.externalOrderId, `%${number}`));
+  expect(sales).toEqual([{ id: storeOrderId }]);
 });
 
 test("fits a phone screen without sideways scrolling", async ({ page }) => {

@@ -15,6 +15,7 @@ export { downloadPublicImage } from "./tiktok-shop/image-download.ts";
 export { coverFingerprint } from "./images/cover-fingerprint.ts";
 export { type PlacedCover, placedUnlike } from "./images/cover-placement.ts";
 export { photoDifference } from "./images/photo-difference.ts";
+export { publicPhotoUrl } from "./images/public-photo-url.ts";
 export { withoutMetadata } from "./images/without-metadata.ts";
 export { resolveHostWithDns } from "./tiktok-shop/images.ts";
 export type { MercadoLivreConfig } from "./mercado-livre/client.ts";

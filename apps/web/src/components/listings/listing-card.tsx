@@ -14,6 +14,7 @@ import { ProductStockLine } from "@/components/catalog/product-stock-line";
 import { unitsSoldText } from "@/features/catalog/product-heat-text";
 import { ProductVisual } from "@/components/catalog/product-visual";
 import { SoldOutBadge, SoldOutFooter } from "@/components/catalog/sold-out";
+import { SendOwnCoverButton } from "@/components/own-cover/send-own-cover-button";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import {
@@ -241,9 +242,7 @@ function FailedActions({
     return <RetryButton listingId={row.listingId} className={noticeButton} />;
   }
   if (fix.kind === "cover") {
-    return (
-      <RetryButton listingId={row.listingId} className={noticeButton} label="Gerar com a IA" />
-    );
+    return <WaitingCoverActions row={row} className={noticeButton} />;
   }
   if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
     return (
@@ -271,6 +270,24 @@ function FailedActions({
         <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
         Corrigir título
       </Button>
+    </div>
+  );
+}
+
+/** The two ways out of "Esperando a capa": the AI again, or a photo of hers. */
+function WaitingCoverActions({ row, className }: { row: ListingOverviewRow; className: string }) {
+  return (
+    <div className="grid w-full grid-cols-1 gap-2">
+      <RetryButton
+        listingId={row.listingId}
+        className={cn("w-full", className)}
+        label="Gerar com a IA"
+      />
+      <SendOwnCoverButton
+        listingId={row.listingId}
+        productId={row.productId}
+        className={cn(NARROW_CARD_BUTTON, "w-full", className)}
+      />
     </div>
   );
 }

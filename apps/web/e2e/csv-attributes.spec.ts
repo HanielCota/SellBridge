@@ -10,6 +10,9 @@ import {
   signUp,
   waitForHydration,
   waitForListingAi,
+  continueToPrice,
+  continueToText,
+  publishAndSeeListings,
   chooseConnectedStoreSupplier,
 } from "./helpers";
 import { e2eDatabase } from "./database";
@@ -108,14 +111,15 @@ test("produto importado por CSV com marca, modelo e GTIN vai ao ar sem erro de a
 
   await gotoHydrated(reseller, `/fornecedores/${supplierId}?query=${encodeURIComponent(SKU)}`);
   await reseller.getByRole("link", { name: "Publicar" }).first().click();
-  await expect(reseller.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
+  await expect(reseller.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
   await waitForListingAi(reseller);
+  await continueToText(reseller);
   await expect(reseller.getByLabel("Título")).toHaveValue(TITLE);
-  // Cost + 50% (R$ 29,90) does not pay Mercado Livre's shipping: the form opens on "Margem 30%".
-  await expect(reseller.getByRole("radio", { name: /^Margem 30%/ })).toBeChecked();
-  await reseller.getByRole("button", { name: "Publicar" }).click();
-
-  await expect(reseller).toHaveURL(/\/publicacoes(?:\?|$)/);
+  await continueToPrice(reseller);
+  // Cost + 50% (R$ 29,90) does not pay Mercado Livre's shipping: the price opens on the one
+  // that leaves 30%.
+  await expect(reseller.getByText(/^Este é o preço recomendado\./)).toBeVisible();
+  await publishAndSeeListings(reseller);
   await expect(
     reseller.getByText("No ar na Loja Atributos", { exact: true }).filter({ visible: true }),
   ).toBeVisible({ timeout: STATUS_TIMEOUT });

@@ -29,6 +29,8 @@ import {
   updateListingPriceForTenant,
 } from "./listing-commands.server";
 import { withResellerPrices } from "@/features/supplier-payments/reseller-price.server";
+import { putOwnCoverForTenant } from "@/features/own-cover/listing-own-cover.server";
+import { ownCoverFileSchema } from "@/features/own-cover/own-cover-key";
 import { resumeReconnectedStoreForTenant } from "./listing-resume.server";
 import { chooseNewListingStores } from "./new-listing-stores";
 import { enqueueTargets } from "./publish-listing.server";
@@ -65,6 +67,7 @@ export const createListing = createServerFn({ method: "POST" })
       priceCents: data.priceCents,
       storeConnectionIds: data.storeConnectionIds,
       aiPhotos: data.aiPhotos,
+      ownCoverFile: data.ownCoverFile,
       shopeeAttributeAnswers: data.shopeeAttributeAnswers,
     }),
   );
@@ -101,6 +104,15 @@ export const retryListings = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(listingIdsSchema)
   .handler(async ({ context, data }) => retryForTenant(context.tenantId, data.listingIds));
+
+/** "Enviar minha foto": the listing waiting for a cover gets the reseller's and publishes. */
+export const publishWithOwnCover = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ listingId: z.uuid(), productId: z.uuid(), fileName: ownCoverFileSchema }))
+  .handler(async ({ context, data }) => {
+    await putOwnCoverForTenant(context.tenantId, data);
+    return retryForTenant(context.tenantId, [data.listingId]);
+  });
 
 /**
  * "Corrigir título": a listing no marketplace took gets the reseller's new title and goes back

@@ -6,7 +6,7 @@ import {
   recordManualOrder,
   type ManualOrderItem,
 } from "@sellbridge/database/repositories";
-import { validationError } from "@sellbridge/shared/errors";
+import { isAppError, validationError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { ManualSale } from "@sellbridge/shared/schemas";
 import { billingRules } from "@/features/billing/billing-config.server";
@@ -90,11 +90,7 @@ async function manualOrderItems(tenantId: string, sale: ManualSale): Promise<Man
   });
 }
 
-/** Records the sale on the channel's manual store and returns the new order to forward. */
-export async function recordManualSale(
-  tenantId: string,
-  sale: ManualSale,
-): Promise<{ orderId: string }> {
+async function recordNewSale(tenantId: string, sale: ManualSale): Promise<string> {
   const items = await manualOrderItems(tenantId, sale);
   const storeConnectionId = await ensureManualStore(database, tenantId, sale.channel);
   const result = await recordManualOrder(database, tenantId, storeConnectionId, {
@@ -109,5 +105,29 @@ export async function recordManualSale(
   if (result.stockMoves > 0) {
     await requestStockSync("manual_sale.stock_sync_deferred");
   }
-  return { orderId: result.orderId };
+  return result.orderId;
+}
+
+export type RecordedManualSale =
+  | { readonly status: "recorded"; readonly orderId: string }
+  | { readonly status: "already_recorded"; readonly orderId: string; readonly message: string };
+
+/**
+ * Records the sale on the channel's manual store and returns the new order to forward, or the
+ * order the reseller already has for that number.
+ */
+export async function recordManualSale(
+  tenantId: string,
+  sale: ManualSale,
+): Promise<RecordedManualSale> {
+  try {
+    return { status: "recorded", orderId: await recordNewSale(tenantId, sale) };
+  } catch (error) {
+    if (!isAppError(error) || error.details.existingOrderId === undefined) {
+      throw error;
+    }
+    const orderId = error.details.existingOrderId;
+    logger.info("manual_sale.already_recorded", { orderId, channel: sale.channel });
+    return { status: "already_recorded", orderId, message: error.userMessage };
+  }
 }

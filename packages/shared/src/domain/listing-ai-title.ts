@@ -3,6 +3,7 @@ import {
   LISTING_TITLE_MAX_LENGTH,
   LISTING_TITLE_MIN_LENGTH,
 } from "../schemas/stores.ts";
+import { colorsIn, hasOnlyColorsOf } from "./color-words.ts";
 import { findContactDetails } from "./contact-detection.ts";
 import { hasEmoji, removeEmojis } from "./emoji.ts";
 import { isNoBrand } from "./product-brand.ts";
@@ -81,6 +82,7 @@ export type AiTitleRefusal =
   | "brand_missing"
   | "main_word_missing"
   | "gender_changed"
+  | "color_changed"
   | "forbidden_word"
   | "contact"
   | "symbol";
@@ -90,6 +92,8 @@ export interface AiTitleCandidate {
   /** The supplier's title (or the model name of a grouped listing) the AI rewrote. */
   readonly sourceTitle: string;
   readonly brand: string | null;
+  /** Colour and material of the product sheet; without the colour when the title names a group. */
+  readonly sheetFacts: readonly string[];
   /** Titles other resellers already have for the same product. */
   readonly otherTitles: readonly string[];
 }
@@ -105,12 +109,17 @@ function foldedText(text: string): string {
   return foldedWords(text).join(" ");
 }
 
-export function listingTitleWordKey(title: string): string {
-  return foldedWords(title).toSorted().join(" ");
+/**
+ * Two titles are the same when they read the same, whatever the case, accents or punctuation.
+ * Another order is another title (decision of 23/12/2026): "Tênis Feminino Casual" is the natural
+ * rewrite of "Tênis Casual Feminino", and refusing it left only odd ones for a short name.
+ */
+export function listingTitleKey(title: string): string {
+  return foldedText(title);
 }
 
-function sameWords(first: string, second: string): boolean {
-  return listingTitleWordKey(first) === listingTitleWordKey(second);
+function sameTitle(first: string, second: string): boolean {
+  return listingTitleKey(first) === listingTitleKey(second);
 }
 
 function numbersIn(text: string): string {
@@ -148,6 +157,18 @@ function keepsBrand(candidate: AiTitleCandidate): boolean {
   }
 
   return foldedText(title).includes(brandWords);
+}
+
+/**
+ * A pink shoe is never announced as blue: the colours of the supplier's title are kept, no other
+ * is added, and a title without one may only gain the colour of the product sheet.
+ */
+function keepsColors({ title, sourceTitle, sheetFacts }: AiTitleCandidate): boolean {
+  if (colorsIn(sourceTitle).size > 0) {
+    return hasOnlyColorsOf(title, sourceTitle) && hasOnlyColorsOf(sourceTitle, title);
+  }
+
+  return hasOnlyColorsOf(title, sheetFacts.join(" "));
 }
 
 /** Refused even when the supplier wrote it: the marketplace moderates the listing, not the supplier. */
@@ -192,6 +213,10 @@ function refusalOfMeaning(candidate: AiTitleCandidate): AiTitleRefusal | null {
     return "gender_changed";
   }
 
+  if (!keepsColors(candidate)) {
+    return "color_changed";
+  }
+
   if (hasForbiddenWord(title)) {
     return "forbidden_word";
   }
@@ -215,11 +240,11 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
     return formRefusal;
   }
 
-  if (sameWords(candidate.title, candidate.sourceTitle)) {
+  if (sameTitle(candidate.title, candidate.sourceTitle)) {
     return "same_as_supplier";
   }
 
-  if (candidate.otherTitles.some((other) => sameWords(candidate.title, other))) {
+  if (candidate.otherTitles.some((other) => sameTitle(candidate.title, other))) {
     return "same_as_other_reseller";
   }
 
@@ -228,14 +253,20 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
 
 /**
  * Words a title must keep for the facts check: the product type, the brand and every word with a
- * number or a gender, as the supplier wrote them. The AI gets them named, since a title that
+ * number, a gender or a colour, as the supplier wrote them. The AI gets them named, since a title that
  * drops one is refused.
  */
 export function requiredTitleWords(sourceTitle: string, brand: string | null): string[] {
   const main = mainWord(sourceTitle);
   const factWords = sourceTitle
     .split(WORD_BREAKS)
-    .filter((word) => /\d/u.test(word) || gendersIn(word) !== "" || foldedText(word) === main);
+    .filter(
+      (word) =>
+        /\d/u.test(word) ||
+        gendersIn(word) !== "" ||
+        colorsIn(word).size > 0 ||
+        foldedText(word) === main,
+    );
   const brandInTitle =
     brand !== null &&
     !isNoBrand(brand) &&

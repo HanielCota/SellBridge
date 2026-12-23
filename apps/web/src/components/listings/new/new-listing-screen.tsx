@@ -12,6 +12,7 @@ import { newListingQueryOptions } from "@/features/listings/listings.queries";
 import { errorMessage } from "@/lib/errors";
 import { type PublishQueue } from "@/features/listings/use-publish-queue";
 import { type NewListingData } from "@/features/listings/listing-form-schema";
+import { type PublishStep } from "@/features/listings/publish-steps";
 import { ListingForm } from "./listing-form";
 
 /** "Produto 2 de 5" and the way past a product she does not want to publish. */
@@ -38,7 +39,7 @@ function ProductBackLink({
   product: Awaited<ReturnType<typeof getNewListingData>>["product"];
 }) {
   return (
-    <Button asChild variant="ghost" size="sm" className="-ml-3 w-fit">
+    <Button asChild variant="ghost" size="sm" className="-my-2 -ml-3 h-11 w-fit">
       {product.catalogKind === "seller" ? (
         // Own products left the seller menu in the MVP; their old listings still open here.
         <Link to="/catalogo">
@@ -55,7 +56,15 @@ function ProductBackLink({
   );
 }
 
-export function NewListingScreen({ productId, queue }: { productId: string; queue: PublishQueue }) {
+export function NewListingScreen({
+  productId,
+  queue,
+  step,
+}: {
+  productId: string;
+  queue: PublishQueue;
+  step: PublishStep;
+}) {
   const query = useQuery(newListingQueryOptions(productId));
 
   if (query.isPending) {
@@ -66,7 +75,8 @@ export function NewListingScreen({ productId, queue }: { productId: string; queu
       </output>
     );
   }
-  if (query.isError) {
+  // A refresh that fails later keeps what she typed, and "Pronto!", on screen.
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 
@@ -80,14 +90,21 @@ export function NewListingScreen({ productId, queue }: { productId: string; queu
     );
   }
   if (stores.length > 0) {
-    // The form draws its own title (with the profit line), so the back link sits right above it.
     return (
-      <div className="space-y-3">
-        <ProductBackLink product={product} />
-        <QueueHeader queue={queue} />
-        {/* Keyed by product: the next product of a queue opens on a fresh form. */}
-        <ListingForm key={product.id} product={product} stores={stores} queue={queue} />
-      </div>
+      <ListingForm
+        // The next product of a queue opens on a fresh form.
+        key={product.id}
+        product={product}
+        stores={stores}
+        queue={queue}
+        step={step}
+        header={
+          <div className="space-y-3">
+            <ProductBackLink product={product} />
+            <QueueHeader queue={queue} />
+          </div>
+        }
+      />
     );
   }
   return (

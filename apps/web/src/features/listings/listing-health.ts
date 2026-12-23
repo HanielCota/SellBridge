@@ -3,11 +3,7 @@ import {
   unavailableListingLabel,
   unavailableListingMessage,
 } from "@sellbridge/shared/catalog-availability";
-import {
-  AI_COVER_WAITING_REASON,
-  COVER_CHOICE_NEEDED_REASON,
-  isCoverChoiceNeeded,
-} from "@sellbridge/shared/listing-ai";
+import { AI_COVER_WAITING_REASON, isCoverChoiceNeeded } from "@sellbridge/shared/listing-ai";
 import { LISTING_PAUSE_REASON_LABELS } from "@sellbridge/shared/listing-pause-reasons";
 import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
@@ -43,6 +39,9 @@ function whereLabel(stores: readonly ListingStoreStatus[]): string {
 
 /** The card status of a publication whose automatic AI cover stopped (decision of 21/12/2026). */
 export const COVER_WAITING_LABEL = "Esperando a capa";
+/** The stored reason names only the AI; the card also offers the reseller's own photo. */
+export const COVER_WAITING_REASON =
+  "A capa feita pela IA não ficou pronta, por isso o anúncio não foi ao ar. Tente de novo ou envie uma foto sua.";
 
 /** A store still waiting for its AI cover, which the worker retries by itself. */
 function isMakingCover(store: ListingStoreStatus): boolean {
@@ -152,7 +151,7 @@ function openPublicationHealth(row: ListingOverviewRow): ListingHealth {
   const failed = storesWith(row.stores, ["error"]);
   // The AI cover stopped: nothing retries until the reseller asks for it again.
   if (failed.some((store) => isCoverChoiceNeeded(store.errorReason))) {
-    return { tone: "error", label: COVER_WAITING_LABEL, reason: COVER_CHOICE_NEEDED_REASON };
+    return { tone: "error", label: COVER_WAITING_LABEL, reason: COVER_WAITING_REASON };
   }
   if (failed.length > 0) {
     const reason = currentShopeeRefusal(

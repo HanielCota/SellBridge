@@ -22,6 +22,8 @@ export interface AppErrorDetails {
   readonly issues?: readonly string[];
   /** The marketplace closed or deleted the item: it can never be updated again. */
   readonly listingEnded?: boolean;
+  /** The order the reseller already has for the sale being typed again. */
+  readonly existingOrderId?: string;
 }
 
 /**
@@ -71,8 +73,8 @@ export function forbiddenError(message = "Você não tem permissão para esta a�
   return new AppError("FORBIDDEN", message);
 }
 
-export function conflictError(message: string): AppError {
-  return new AppError("CONFLICT", message);
+export function conflictError(message: string, details: AppErrorDetails = {}): AppError {
+  return new AppError("CONFLICT", message, { details });
 }
 
 export function rateLimitedError(message: string): AppError {
