@@ -18,6 +18,7 @@ import {
   packageDimensionsOf,
   type PackageDimensions,
   readMercadoLivreCommission,
+  readMercadoLivreItemCategory,
   readMercadoLivreShippingCost,
 } from "./sale-costs.ts";
 
@@ -70,6 +71,11 @@ export interface MercadoLivreRatesDependencies {
 export interface MercadoLivreRatesRequest {
   productId: string;
   storeIds: readonly string[];
+  /**
+   * The published item on each store, by store id: its own category sets the commission instead
+   * of the product's, which may be missing or another one.
+   */
+  itemIds?: Readonly<Record<string, string>>;
   /**
    * The month's first moment, for the monthly check: asks again whatever was read before it and
    * keeps the answers to compare next month. Absent, a day-old answer still serves.
@@ -129,6 +135,7 @@ interface ProductQuotes {
   schedule: FeeSchedule;
   dimensions: PackageDimensions | null;
   readSince: Date | undefined;
+  itemIds: Readonly<Record<string, string>>;
 }
 
 function estimateFor({ profile, schedule }: ProductQuotes): MercadoLivreStoreRates {
@@ -242,6 +249,35 @@ function storeReadingFrom(
   };
 }
 
+/**
+ * The product in the category of its item on the store. Unread, it has none: the product's own may
+ * be another one, and its commission would pass for the item's.
+ */
+async function inItemCategory(
+  context: ReaderContext,
+  access: FeeAccess,
+  product: ProductQuotes,
+): Promise<ProductQuotes> {
+  const { storeConnectionId, externalShopId, accessTokenEnc } = access;
+  const itemId = product.itemIds[storeConnectionId];
+  if (itemId === undefined) {
+    return product;
+  }
+  const store = { externalShopId, accessToken: context.decrypt(accessTokenEnc) };
+  await context.waitTurn?.(storeConnectionId);
+  try {
+    const categoryId = await readMercadoLivreItemCategory(context.config, store, itemId);
+    return { ...product, profile: { ...product.profile, categoryId } };
+  } catch (error) {
+    logger.warn("mercado_livre.item_category_unread", {
+      storeConnectionId,
+      itemId,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return { ...product, profile: { ...product.profile, categoryId: null } };
+  }
+}
+
 const MONTH_SLOTS = ["month-even", "month-odd"] as const;
 
 /** Two slots taking turns: this month's answers never overwrite the ones they compare with. */
@@ -290,10 +326,11 @@ async function quotesBeforeMonth(
 async function readStore(
   context: ReaderContext,
   access: FeeAccess,
-  product: ProductQuotes,
+  requested: ProductQuotes,
   now: Date,
 ): Promise<StoreReading> {
   const { storeConnectionId } = access;
+  const product = await inItemCategory(context, access, requested);
   const askers = askersFor(context, access, product);
   const quoteKeys = [...askers.keys()];
   const saved = await context.findQuotes(storeConnectionId, quoteKeys);
@@ -380,6 +417,7 @@ async function readRates(
     schedule: context.schedule,
     dimensions: packageDimensionsOf(profile.attributes),
     readSince: request.readSince,
+    itemIds: request.itemIds ?? {},
   };
   // One store at a time: each asks up to nine values at once, never more.
   const readings: StoreReading[] = [];

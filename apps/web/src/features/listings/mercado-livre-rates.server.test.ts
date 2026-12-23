@@ -298,6 +298,43 @@ function chargeCommission(percentage: number): void {
   );
 }
 
+function keepItemIn(answer: () => Response): void {
+  mocks.fetch.mockImplementation(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    return url.pathname === "/items/MLB900" ? answer() : answerLikeMercadoLivre(input);
+  });
+}
+
+describe("a published item's category", () => {
+  const itemRequest = { ...request, itemIds: { "store-green": "MLB900" } };
+
+  it("sets the commission of a product without a category", async () => {
+    mocks.profile.mockResolvedValue({ ...packaged, categoryId: null });
+    keepItemIn(() => Response.json({ category_id: "MLB777" }));
+
+    const reading = await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(reading).toMatchObject({ liveCommission: true, incomplete: false });
+    expect(mocks.saved.get("store-green")?.has("commission:MLB777")).toBe(true);
+  });
+
+  it("wins over the product's own category", async () => {
+    keepItemIn(() => Response.json({ category_id: "MLB777" }));
+
+    await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(mocks.saved.get("store-green")?.has("commission:MLB1234")).toBe(false);
+  });
+
+  it("leaves the commission a guess when unread, whatever the product's category", async () => {
+    keepItemIn(() => Response.json({ message: "down" }, { status: 503 }));
+
+    const reading = await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(reading?.liveCommission).toBe(false);
+  });
+});
+
 async function checkOn(monthStart: Date, percentage: number) {
   vi.setSystemTime(new Date(monthStart.getTime() + 4 * 60 * 60 * 1000));
   chargeCommission(percentage);

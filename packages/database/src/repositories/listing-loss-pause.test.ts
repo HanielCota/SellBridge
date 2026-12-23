@@ -107,6 +107,14 @@ describe("listing paused at a loss", () => {
     ]);
   });
 
+  it("tells which item the listing is on each store", async () => {
+    const externalId = await publishAs(`ITEM-${randomUUID()}`);
+
+    const [live] = await findLiveListingsOfProducts(database, [catalog.productId]);
+
+    expect(live?.itemIds).toEqual({ [storeId]: externalId });
+  });
+
   it("walks every live listing page by page, in id order", async () => {
     const seen: string[] = [];
     let page = await findLiveListingsPage(database, { afterId: null, limit: 1 });

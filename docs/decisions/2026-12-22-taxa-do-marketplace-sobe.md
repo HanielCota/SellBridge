@@ -4,7 +4,7 @@
 
 **Completa** a decisão de 19/12/2026: anúncio que passa a dar prejuízo pausa sozinho e o revendedor é avisado no sino e por e-mail. Aquela tratava do custo do fornecedor; esta trata da taxa do marketplace.
 
-- **Mercado Livre:** todo dia 1º, às 4h de Brasília, o sistema relê a comissão e o frete com a conta de cada loja e confere todos os anúncios no ar. Nos dias 2 e 3 ele pergunta só o que ficou sem resposta.
+- **Mercado Livre:** todo dia 1º, às 4h de Brasília, o sistema relê a comissão e o frete com a conta de cada loja e confere todos os anúncios no ar. Nos dias 2 e 3 ele pergunta só as taxas que ficaram sem resposta. A categoria que define a comissão é lida do próprio anúncio, porque o produto pode não ter categoria (Guilherme, 23/12/2026: 22 dos 23 anúncios no ar ficariam de fora).
 - **Sem resposta, sem pausa:** se o Mercado Livre não responder, o anúncio continua no ar. Nenhum anúncio é pausado por estimativa.
 - **Shopee:** ela não informa a taxa de hoje. A conferência é a cada venda, com a taxa cobrada de verdade. Só vale a venda de um produto só, sem cupom, pelo preço atual do anúncio. A comissão de afiliados fica de fora, porque é escolha de quem vende.
 - **TikTok Shop:** a taxa não vem na venda, só no repasse. Por enquanto ele é conferido todo dia 1º pela tabela de taxas do código, e a Shopee também passa por essa tabela.

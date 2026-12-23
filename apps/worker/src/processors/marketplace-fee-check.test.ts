@@ -196,6 +196,16 @@ describe("monthly marketplace fee check", () => {
     );
   });
 
+  it("asks for the fee of the published item, not only of the product", async () => {
+    mercadoLivreAnswers(reading(1_200));
+
+    await processorWith()();
+
+    const [, asked] = readRates.mock.calls.find(([tenantId]) => tenantId === tenants.first) ?? [];
+    const [storeId = ""] = asked?.storeIds ?? [];
+    expect(asked?.itemIds).toEqual({ [storeId]: `FEE-${storeId}` });
+  });
+
   it("prices a Shopee listing on the fee table, without asking Mercado Livre", async () => {
     mercadoLivreAnswers(null);
     const shopeeTarget = await publishOn("shopee");

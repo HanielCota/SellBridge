@@ -20,6 +20,8 @@ import { productWeightGrams } from "./sql/product-weight.ts";
 /** A listing selling on some store, with what its price must pay there (see `ResumeCandidate`). */
 export interface LiveListing extends ResumeCandidate {
   tenantId: string;
+  /** The published item on each store, by store id. */
+  itemIds: Record<string, string>;
 }
 
 /** A listing whose price no longer pays, with the floor check's words for the reseller. */
@@ -85,6 +87,9 @@ function selectLiveListings(database: Database, scope: SQL | undefined) {
       weightGrams: productWeightGrams,
       storeIds: sql<string[]>`array_agg(distinct ${listingTargets.storeConnectionId}::text)`,
       marketplaces: sql<string[]>`array_agg(distinct ${storeConnections.marketplace}::text)`,
+      itemIds: sql<
+        Record<string, string>
+      >`coalesce(json_object_agg(${listingTargets.storeConnectionId}, ${listingTargets.externalId}) filter (where ${listingTargets.externalId} is not null), '{}'::json)`,
     })
     .from(listings)
     .innerJoin(supplierProducts, eq(supplierProducts.id, listings.supplierProductId))

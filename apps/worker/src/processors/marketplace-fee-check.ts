@@ -71,6 +71,7 @@ async function confirmedRates(
   const reading = await dependencies.readRates(listing.tenantId, {
     productId: listing.productId,
     storeIds: listing.storeIds,
+    itemIds: listing.itemIds,
     readSince,
   });
   if (reading === null || reading.incomplete || !reading.liveCommission) {
