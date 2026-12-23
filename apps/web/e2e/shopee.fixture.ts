@@ -18,6 +18,8 @@ import { STAND_IN_PAGE, standInLabelPdf } from "./label-pdf.fixture";
 export const E2E_SHOPEE_SHOP_ID = "880077001";
 /** A second shop with the supplier's address in its book, for the supplier-move spec. */
 export const E2E_SHOPEE_MOVING_SHOP_ID = "880077002";
+/** A shop whose reseller typed the supplier's address with the wrong street number. */
+export const E2E_SHOPEE_MISTYPED_SHOP_ID = "880077003";
 export const E2E_SHOPEE_ORDER_PREFIX = "E2ESHP";
 export const E2E_SHOPEE_NO_PICKUP_PREFIX = "E2ESHPX";
 /** Orders the seller takes to a drop-off point: Shopee asks for no pickup address. */
@@ -309,7 +311,8 @@ function catalogAnswer(url: URL): Response | null {
 /**
  * The shop's address book (v2.logistics.get_address_list and set_address_config, read on
  * 2026-12-09). `E2E_SHOPEE_SHOP_ID` and `E2E_SHOPEE_MOVING_SHOP_ID` have their own address, the
- * pickup and return one, and the supplier's, with no role yet; any other shop only has its own.
+ * pickup and return one, and the supplier's, with no role yet; `E2E_SHOPEE_MISTYPED_SHOP_ID` has
+ * the supplier's with another number; any other shop only has its own.
  */
 const shopAddressRoles = new Map<string, Map<number, string[]>>();
 
@@ -324,12 +327,22 @@ function addressBookOf(shopId: string): Map<number, string[]> {
   if (shopId === E2E_SHOPEE_SHOP_ID || shopId === E2E_SHOPEE_MOVING_SHOP_ID) {
     book.set(2_002, []);
   }
+  if (shopId === E2E_SHOPEE_MISTYPED_SHOP_ID) {
+    book.set(2_003, []);
+  }
   shopAddressRoles.set(shopId, book);
   return book;
 }
 
 function addressListOf(shopId: string): Response {
   const supplier = E2E_SHOPEE_SUPPLIER_ADDRESS;
+  const supplierPlace = {
+    address: `${supplier.street}, ${supplier.number}`,
+    district: supplier.neighborhood,
+    city: supplier.city,
+    state: supplier.state,
+    zipcode: supplier.cep.replace("-", ""),
+  };
   const lines: Record<number, object> = {
     1_001: {
       address: "Avenida Paulista, 1000",
@@ -338,13 +351,8 @@ function addressListOf(shopId: string): Response {
       state: "SP",
       zipcode: "01310100",
     },
-    2_002: {
-      address: `${supplier.street}, ${supplier.number}`,
-      district: supplier.neighborhood,
-      city: supplier.city,
-      state: supplier.state,
-      zipcode: supplier.cep.replace("-", ""),
-    },
+    2_002: supplierPlace,
+    2_003: { ...supplierPlace, address: `${supplier.street}, 12` },
   };
   const address_list = [...addressBookOf(shopId)].map(([id, roles]) => ({
     address_id: id,
