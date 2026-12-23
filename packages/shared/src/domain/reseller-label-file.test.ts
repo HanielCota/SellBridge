@@ -24,6 +24,13 @@ describe("resellerLabelFormat", () => {
     ["changes the printer's network", "^XA^FDx^FS^NS1,10.0.0.1^XZ"],
     ["sets a password", "^XA^FDx^FS^KP1234^XZ"],
     ["restarts the printer", "~JR^XA^FDx^FS^XZ"],
+    ["hides a command after a line break", "^XA^FDx^FS^\nJUS^XZ"],
+    ["sends a printer setting before the label", '! U1 setvar "a.b" "c"\n^XA^FDx^FS^XZ'],
+    ["sends a printer setting between labels", '^XA^FDx^FS^XZ{}{"a.b":"c"}^XA^FDy^FS^XZ'],
+    [
+      "sends a printer setting after a stored image",
+      '~DGR:A.GRF,00001,001,FF\n! U1 setvar "a.b" "c"\n^XA^FDx^FS^XZ',
+    ],
     ["asks for hundreds of copies", "^XA^FDx^FS^PQ500^XZ"],
   ])("refuses a thermal label that %s", (_case, label) => {
     expect(() => resellerLabelFormat(bytes(label))).toThrow("comandos que não aceitamos");

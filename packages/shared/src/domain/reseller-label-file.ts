@@ -21,8 +21,12 @@ const ZPL_START = "^XA";
 const ZPL_END = "^XZ";
 /** How many copies one file may ask the printer for (`^PQ`). */
 const MAX_ZPL_COPIES = 2;
-const ZPL_COMMAND = /[\^~]([A-Z@][A-Z0-9@]?)/gi;
+/** What follows each command mark; a mark followed by anything else is not a known command. */
+const ZPL_COMMAND = /[\^~]([\s\S]{0,2})/g;
 const ZPL_COPIES = /\^PQ\s*(\d+)/gi;
+const ZPL_LABEL = /\^XA[\s\S]*?\^XZ/gi;
+/** Outside the labels a printer also obeys plain-text settings: only stored images may be there. */
+const ONLY_STORED_IMAGES = /^\s*(?:~DG[\w:.,+/=\s]*)*$/i;
 
 /**
  * The ZPL commands that only draw a label. The file goes straight to the supplier's printer, so
@@ -37,13 +41,33 @@ const DRAWING_COMMANDS: ReadonlySet<string> = new Set(
 
 function isDrawingCommand(command: string): boolean {
   const name = command.toUpperCase();
-  return name.startsWith("A") || DRAWING_COMMANDS.has(name);
+  return /^A[A-Z0-9@]/.test(name) || DRAWING_COMMANDS.has(name);
+}
+
+/** Read one by one, never as a list: a hostile 5 MB file holds over a million of them. */
+function hasOnlyDrawingCommands(zpl: string): boolean {
+  for (const [, command = ""] of zpl.matchAll(ZPL_COMMAND)) {
+    if (!isDrawingCommand(command)) {
+      return false;
+    }
+  }
+  return true;
+}
+
+function asksForManyCopies(zpl: string): boolean {
+  for (const [, copies] of zpl.matchAll(ZPL_COPIES)) {
+    if (Number(copies) > MAX_ZPL_COPIES) {
+      return true;
+    }
+  }
+  return false;
 }
 
 function assertPrintableZpl(zpl: string): void {
-  const commands = [...zpl.matchAll(ZPL_COMMAND)].map((match) => match[1] ?? "");
-  const copies = [...zpl.matchAll(ZPL_COPIES)].map((match) => Number(match[1]));
-  if (!commands.every(isDrawingCommand) || copies.some((count) => count > MAX_ZPL_COPIES)) {
+  // The file ends with `^XZ`, so every label opened is closed and this never rescans it.
+  const outsideLabels = zpl.replace(ZPL_LABEL, "");
+  const drawsOnly = hasOnlyDrawingCommands(zpl) && ONLY_STORED_IMAGES.test(outsideLabels);
+  if (!drawsOnly || asksForManyCopies(zpl)) {
     throw validationError(UNSAFE_ZPL);
   }
 }
