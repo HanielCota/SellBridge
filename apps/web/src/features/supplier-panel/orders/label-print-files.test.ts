@@ -15,9 +15,20 @@ function file(overrides: Partial<LabelFile>): LabelFile {
     labelCount: 1,
     format: "pdf",
     contentBase64: "",
+    sentForOrder: null,
     ...overrides,
   };
 }
+
+describe("pdfGroup with files the reseller sent", () => {
+  it("keeps them together, apart from Mercado Livre's labels", () => {
+    const market = file({ storeName: "Bia" });
+    const first = file({ sentForOrder: "1" });
+    const second = file({ sentForOrder: "2" });
+
+    expect(pdfGroup([first, market, second])?.files).toEqual([first, second, market]);
+  });
+});
 
 describe("chunked", () => {
   it("splits 126 orders into calls of 10, the last one with what is left", () => {

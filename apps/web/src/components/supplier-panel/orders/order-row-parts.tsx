@@ -1,7 +1,7 @@
+import { printsInBatch } from "@/features/supplier-panel/orders/labels-to-print";
 import { SUPPLIER_HOLD_LABELS } from "@sellbridge/shared/receiving-rules";
 import { INVOICE_STATUS_LABELS, type InvoiceStatus } from "@sellbridge/shared/supplier-invoice";
 import {
-  isBatchLabelMarketplace,
   SUPPLIER_LABEL_STATE_LABELS,
   type SupplierLabelState,
 } from "@sellbridge/shared/supplier-order-labels";
@@ -252,14 +252,11 @@ export function isBatchAcceptable(row: SupplierOrderRow): boolean {
 
 /**
  * Parcels whose marketplace label can still be emitted can join a batch print: Mercado Livre and
- * Shopee print in batches; a TikTok Shop label prints from its order.
+ * Shopee print in batches, and so does a file the reseller sent; a TikTok Shop label prints from
+ * its order.
  */
 export function isLabelPrintable(row: SupplierOrderRow): boolean {
-  return (
-    row.labelState !== null &&
-    isBatchLabelMarketplace(row.marketplace) &&
-    !isPreparationStopped(row)
-  );
+  return row.labelState !== null && printsInBatch(row) && !isPreparationStopped(row);
 }
 
 /** A row with any batch action: accept, or print its label. */

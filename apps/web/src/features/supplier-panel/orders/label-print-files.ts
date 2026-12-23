@@ -10,6 +10,9 @@ export const LABEL_CHUNK_SIZE = 10;
 /** Mercado Livre's file names no carrier: its labels group under the channel's name. */
 const MERCADO_LIVRE_GROUP = "Mercado Livre";
 
+/** Files the resellers sent come together: nobody told which carrier takes them. */
+const SENT_LABEL_GROUP = "Enviadas pelo revendedor";
+
 /** The one PDF of a round: the files merged into it, carrier after carrier. */
 export interface PdfGroup {
   labelCount: number;
@@ -80,6 +83,9 @@ export async function printLabelsInChunks(
 }
 
 function carrierOf(file: LabelFile): string {
+  if (file.sentForOrder !== null) {
+    return SENT_LABEL_GROUP;
+  }
   return file.carrier ?? MERCADO_LIVRE_GROUP;
 }
 

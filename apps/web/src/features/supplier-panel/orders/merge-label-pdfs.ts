@@ -43,20 +43,75 @@ export async function mergeLabelPdfs(input: LabelPdfInput): Promise<Uint8Array<A
   }
   for (const file of input.files) {
     const bytes = bytesOf(file);
+    if (file.sentForOrder !== null) {
+      await addSentLabel(merged, bytes, file.sentForOrder, lib);
+      continue;
+    }
     const source = await lib.PDFDocument.load(bytes);
     // A turned page is read and cut in a space the library does not turn back: it prints whole.
     const sheets = source.getPages().some(isTurned)
       ? null
       : await shopeeLayout(file, bytes, input.readPageText);
     if (sheets === null) {
-      for (const [index, sourcePage] of source.getPages().entries()) {
-        await addLabelSheet(merged, source, index, sourcePage);
-      }
+      await addWholePages(merged, source);
       continue;
     }
     await addShopeeSheets(merged, source, sheets);
   }
   return await merged.save();
+}
+
+async function addWholePages(merged: PDFDocument, source: PDFDocument): Promise<void> {
+  for (const [index, sourcePage] of source.getPages().entries()) {
+    await addLabelSheet(merged, source, index, sourcePage);
+  }
+}
+
+/**
+ * A file the reseller sent, prepared apart first: one the library cannot read becomes a sheet that
+ * says so, and never takes the other orders' labels down with it.
+ */
+async function addSentLabel(
+  merged: PDFDocument,
+  bytes: Uint8Array,
+  orderNumber: string,
+  lib: typeof import("@cantoo/pdf-lib"),
+): Promise<void> {
+  try {
+    const prepared = await lib.PDFDocument.create();
+    await addWholePages(prepared, await lib.PDFDocument.load(bytes));
+    const readable = await lib.PDFDocument.load(await prepared.save());
+    for (const page of await merged.copyPages(readable, readable.getPageIndices())) {
+      merged.addPage(page);
+    }
+  } catch (error) {
+    logger.warn("supplier_labels.sent_label_unread", { error });
+    await addUnreadableSheet(merged, orderNumber, lib);
+  }
+}
+
+const NOTE_MARGIN = 60;
+const NOTE_SIZE = 16;
+
+async function addUnreadableSheet(
+  merged: PDFDocument,
+  orderNumber: string,
+  lib: typeof import("@cantoo/pdf-lib"),
+): Promise<void> {
+  const font = await merged.embedFont(lib.StandardFonts.Helvetica);
+  const page = merged.addPage([A4_SHEET.width, A4_SHEET.height]);
+  // The standard font has no glyph for every character a typed number may hold.
+  page.moveTo(NOTE_MARGIN, A4_SHEET.height - NOTE_MARGIN * 2);
+  const printableNumber = orderNumber.replace(/[^\x20-\x7e]/g, "");
+  page.drawText(
+    `A etiqueta do pedido ${printableNumber} não abriu.\nPeça ao revendedor para trocar a etiqueta na página do pedido.`,
+    {
+      size: NOTE_SIZE,
+      lineHeight: NOTE_SIZE * 2,
+      maxWidth: A4_SHEET.width - NOTE_MARGIN * 2,
+      font,
+    },
+  );
 }
 
 /** Where each label sits on Shopee's sheets; null for Mercado Livre or a layout not recognised. */
