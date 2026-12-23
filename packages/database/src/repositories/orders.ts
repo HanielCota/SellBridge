@@ -27,6 +27,7 @@ import { recordOrderStatusChange } from "./order-status-changes.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
 import { applyStockMoves, reserveShortItems } from "./stock-reservations.ts";
 import { resolveSizesOfLinkedAds, type SoldAdSize } from "./ad-size-links.ts";
+import { takeOverTypedSale } from "./typed-sale-takeover.ts";
 
 export interface IncomingOrder {
   externalOrderId: string;
@@ -409,6 +410,30 @@ function saleNumberOf(write: OrderWrite): SaleNumber {
   };
 }
 
+async function takeOverTypedOrder(write: OrderWrite): Promise<boolean> {
+  const taken = await takeOverTypedSale(write.transaction, {
+    ...saleNumberOf(write),
+    storeConnectionId: write.storeConnectionId,
+    orderedAt: write.order.orderedAt,
+    cancelled: write.order.status === "cancelled",
+    items: write.order.items.map((item) => {
+      const listing = write.listingsByExternalId.get(item.externalListingId);
+      return {
+        ...item,
+        listingTargetId: listing?.listingTargetId ?? null,
+        supplierProductId: listing?.supplierProductId ?? null,
+      };
+    }),
+  });
+  if (taken === null) {
+    return false;
+  }
+  if (taken.itemsRemoved) {
+    await insertOrderItems(write, taken.orderId);
+  }
+  return true;
+}
+
 async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
   // Locked so two syncs of the same order run one after the other: each sees the status the
   // other wrote, and a status change is recorded (and announced) once.
@@ -451,6 +476,10 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     return { ...updated, stockMoves };
   }
   await lockSaleNumber(write.transaction, saleNumberOf(write));
+  if (await takeOverTypedOrder(write)) {
+    // The typed order is this store's now: this write goes on as an update of it.
+    return writeOrder(write);
+  }
   const created = await createOrder(write);
   if (!created) {
     // Two notifications of a new order: the other one inserted it first (no row existed to lock).

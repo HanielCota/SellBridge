@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import type { Transaction } from "../client.ts";
 import { orders, storeConnections } from "../schema/index.ts";
 
@@ -33,7 +33,8 @@ export async function lockSaleNumber(transaction: Transaction, sale: SaleNumber)
 
 /**
  * The order the reseller already has for this sale, in any store of the marketplace, connected or
- * not; the one the marketplace sent wins over a typed one.
+ * not; the one the marketplace sent wins over a typed one. A typed sale the reseller cancelled no
+ * longer holds its number: it was a mistake, and the right one can still come.
  */
 export async function findOrderBySaleNumber(
   transaction: Transaction,
@@ -48,6 +49,7 @@ export async function findOrderBySaleNumber(
         eq(orders.tenantId, sale.tenantId),
         eq(storeConnections.marketplace, sale.marketplace),
         eq(STORED_COMPARABLE_NUMBER, comparableNumber(sale.externalOrderId)),
+        or(eq(storeConnections.manual, false), ne(orders.status, "cancelled")),
       ),
     )
     .orderBy(asc(storeConnections.manual), asc(orders.createdAt))

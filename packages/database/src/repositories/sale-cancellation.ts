@@ -14,6 +14,13 @@ const CHANNEL_PLACES: Readonly<Record<FeeChannel, string>> = {
   shopee: "na Shopee",
 };
 
+/** The channel as the subject of a sentence: "a Shopee", "o TikTok Shop". */
+const CHANNEL_SUBJECTS: Readonly<Record<FeeChannel, string>> = {
+  mercado_livre: "o Mercado Livre",
+  tiktok_shop: "o TikTok Shop",
+  shopee: "a Shopee",
+};
+
 function isFeeChannel(marketplace: string): marketplace is FeeChannel {
   return Object.hasOwn(CHANNEL_PLACES, marketplace);
 }
@@ -21,6 +28,10 @@ function isFeeChannel(marketplace: string): marketplace is FeeChannel {
 /** Where the sale was cancelled, or null for a channel without a name for the supplier. */
 export function channelPlaceOf(marketplace: string): string | null {
   return isFeeChannel(marketplace) ? CHANNEL_PLACES[marketplace] : null;
+}
+
+export function channelSubject(marketplace: string): string {
+  return isFeeChannel(marketplace) ? CHANNEL_SUBJECTS[marketplace] : "a loja";
 }
 
 /** The history note the supplier and the reseller read on the cancelled parcel. */
