@@ -30,10 +30,26 @@ describe("aiTitleRefusal", () => {
     expect(aiTitleRefusal(candidate(title))).toBe("length");
   });
 
-  it("refuses the supplier's own words in another order", () => {
-    const title = "Panos de Prato Kit 10 Algodão Feminino Floral 40x60cm";
+  it("accepts the supplier's words in another order, the natural rewrite of a short name", () => {
+    const refusal = aiTitleRefusal({
+      title: "Tênis Feminino Casual",
+      sourceTitle: "Tênis Casual Feminino",
+      brand: null,
+      otherTitles: [],
+    });
 
-    expect(aiTitleRefusal(candidate(title))).toBe("same_as_supplier");
+    expect(refusal).toBeNull();
+  });
+
+  it("refuses the supplier's title even with other case, accents or punctuation", () => {
+    const refusal = aiTitleRefusal({
+      title: "TENIS CASUAL - FEMININO",
+      sourceTitle: "Tênis Casual Feminino",
+      brand: null,
+      otherTitles: [],
+    });
+
+    expect(refusal).toBe("same_as_supplier");
   });
 
   it("refuses a title another reseller already uses for the product", () => {

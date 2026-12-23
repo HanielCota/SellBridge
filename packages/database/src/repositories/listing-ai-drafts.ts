@@ -13,7 +13,7 @@ import {
   or,
   sql,
 } from "drizzle-orm";
-import { listingTitleWordKey } from "@sellbridge/shared/listing-ai-title";
+import { listingTitleKey } from "@sellbridge/shared/listing-ai-title";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listingAiDrafts as drafts,
@@ -289,7 +289,7 @@ async function saveReadyDraft(
   return updated === undefined ? "gone" : "ready";
 }
 
-/** Recheck the generated words against the newest listings and ready drafts under one lock. */
+/** Recheck the generated title against the newest listings and ready drafts under one lock. */
 export async function completeListingAiDraft(
   database: Database,
   id: string,
@@ -308,10 +308,10 @@ export async function completeListingAiDraft(
       return "gone";
     }
 
-    const wordKey = listingTitleWordKey(title);
-    const lockKey = JSON.stringify(["listing-ai-title", scope.supplierProductId, wordKey]);
+    const titleKey = listingTitleKey(title);
+    const lockKey = JSON.stringify(["listing-ai-title", scope.supplierProductId, titleKey]);
     await transaction.execute(sql`select pg_advisory_xact_lock(hashtextextended(${lockKey}, 0))`);
-    if (await hasMatchingListingTitle(transaction, scope, wordKey)) {
+    if (await hasMatchingListingTitle(transaction, scope, titleKey)) {
       const [updated] = await transaction
         .update(drafts)
         .set({ ...usage, status: "failed", failureReason: "unsupported_claims" })
@@ -573,10 +573,9 @@ export async function listAcceptedAiTitles(
 async function hasMatchingListingTitle(
   database: DatabaseExecutor,
   scope: TitleScope,
-  wordKey: string,
+  titleKey: string,
 ): Promise<boolean> {
-  const matches = (title: string | null) =>
-    title !== null && listingTitleWordKey(title) === wordKey;
+  const matches = (title: string | null) => title !== null && listingTitleKey(title) === titleKey;
   const existing = await recentOtherResellerTitleRows(database, scope);
   if (existing.some(({ title, familyName }) => matches(title) || matches(familyName))) {
     return true;

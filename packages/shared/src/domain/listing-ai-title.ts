@@ -105,12 +105,17 @@ function foldedText(text: string): string {
   return foldedWords(text).join(" ");
 }
 
-export function listingTitleWordKey(title: string): string {
-  return foldedWords(title).toSorted().join(" ");
+/**
+ * Two titles are the same when they read the same, whatever the case, accents or punctuation.
+ * Another order is another title (decision of 23/12/2026): "Tênis Feminino Casual" is the natural
+ * rewrite of "Tênis Casual Feminino", and refusing it left only odd ones for a short name.
+ */
+export function listingTitleKey(title: string): string {
+  return foldedText(title);
 }
 
-function sameWords(first: string, second: string): boolean {
-  return listingTitleWordKey(first) === listingTitleWordKey(second);
+function sameTitle(first: string, second: string): boolean {
+  return listingTitleKey(first) === listingTitleKey(second);
 }
 
 function numbersIn(text: string): string {
@@ -215,11 +220,11 @@ export function aiTitleRefusal(candidate: AiTitleCandidate): AiTitleRefusal | nu
     return formRefusal;
   }
 
-  if (sameWords(candidate.title, candidate.sourceTitle)) {
+  if (sameTitle(candidate.title, candidate.sourceTitle)) {
     return "same_as_supplier";
   }
 
-  if (candidate.otherTitles.some((other) => sameWords(candidate.title, other))) {
+  if (candidate.otherTitles.some((other) => sameTitle(candidate.title, other))) {
     return "same_as_other_reseller";
   }
 

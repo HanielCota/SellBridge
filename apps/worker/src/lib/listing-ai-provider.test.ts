@@ -94,6 +94,7 @@ describe("title", () => {
       avoidTitles,
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
@@ -115,6 +116,7 @@ describe("title", () => {
       avoidTitles: [],
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
