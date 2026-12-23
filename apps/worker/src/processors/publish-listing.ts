@@ -1,5 +1,6 @@
 import {
   claimTargetForPublishing,
+  endReopenedTarget,
   getTargetForPublishing,
   markTargetFailed,
   markTargetPublished,
@@ -216,6 +217,12 @@ export function createPublishListingProcessor(dependencies: PublishDependencies)
         await reconcilePublicationStock(dependencies, { tenantId, targetId: listingTargetId });
       }
       return skipped;
+    }
+
+    if (row.target.closedAt !== null) {
+      await endReopenedTarget(dependencies.database, row.target);
+      logger.warn("listing.closed_reopened", { tenantId, listingTargetId });
+      return "not_pending";
     }
 
     const groupId = row.target.shopeeGroupId;
