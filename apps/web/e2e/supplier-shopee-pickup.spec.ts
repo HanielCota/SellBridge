@@ -430,6 +430,8 @@ test("a recusa que chega com a janela já fechada ainda é avisada", async ({ pa
 
   await parcel.ship.click();
   await expect(parcel.ship).toBeDisabled();
+  // A code typed now would not go with the request that already left.
+  await expect(parcel.code).toBeEditable({ editable: false });
   await page.keyboard.press("Escape");
   await expect(parcel.dialog).toBeHidden();
   supplier.emit("closed");
