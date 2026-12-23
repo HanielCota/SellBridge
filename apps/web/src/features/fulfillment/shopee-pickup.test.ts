@@ -3,7 +3,9 @@ import { describe, expect, it } from "vitest";
 import {
   pickupAddressLines,
   type SupplierAddress,
+  senderToRegisterMessage,
   supplierAddressLines,
+  withoutSenderAddress,
   supplierPickup,
 } from "./shopee-pickup";
 
@@ -86,6 +88,25 @@ describe("supplierPickup", () => {
     const result = supplierPickup([choice({ addressId: 3_003 }), choice()], SUPPLIER);
 
     expect(result).toEqual({ kind: "ambiguous" });
+  });
+});
+
+describe("the refusal of a shop without the supplier's address", () => {
+  it("shows the address to copy and keeps it out of the logs", () => {
+    const shown = senderToRegisterMessage("Loja Centro", SUPPLIER);
+
+    const logged = withoutSenderAddress(shown);
+
+    expect(shown).toContain("Rua das Fábricas, 250 - Galpão 2 · Centro, Divinópolis - MG");
+    expect(logged).toBe(
+      "A loja Loja Centro ainda não tem o endereço atual do fornecedor cadastrado na Shopee. O revendedor precisa cadastrar e marcar como coleta e devolução. Nenhuma etiqueta foi gerada.",
+    );
+  });
+
+  it("keeps any other refusal as it is", () => {
+    expect(withoutSenderAddress("Pedido sem liberação para envio")).toBe(
+      "Pedido sem liberação para envio",
+    );
   });
 });
 

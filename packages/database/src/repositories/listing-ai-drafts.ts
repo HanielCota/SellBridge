@@ -26,8 +26,12 @@ import {
 
 /** Attempts per photo (and for the description); a failed attempt does not count. */
 export const LISTING_AI_MAX_ATTEMPTS = 3;
-/** A generation still pending after this long died with its worker; it frees its attempt. */
-const STALE_PENDING_IN_MS = 10 * 60 * 1000;
+/**
+ * A generation still pending after this long died with its worker; it frees its attempt. A cover
+ * may take 9 minutes (three photos of up to 2 minutes and their checks of up to 1) plus its wait
+ * in the queue: freeing one that still runs would pay for it twice.
+ */
+const STALE_PENDING_IN_MS = 15 * 60 * 1000;
 
 type Draft = typeof drafts.$inferInsert;
 export type ListingAiDraftKind = NonNullable<Draft["kind"]>;
@@ -42,6 +46,7 @@ export type ListingAiDraftResult = Pick<
   | "title"
   | "image"
   | "imageMimeType"
+  | "coverFingerprint"
   | "inputTokens"
   | "textOutputTokens"
   | "imageOutputTokens"
@@ -348,6 +353,7 @@ export async function listListingAiDrafts(
       failureReason: drafts.failureReason,
       description: drafts.description,
       title: drafts.title,
+      costUsdNanos: drafts.costUsdNanos,
       createdAt: drafts.createdAt,
     })
     .from(drafts)
@@ -401,6 +407,62 @@ export function listEarlierListingAiPhotos(
     )
     .orderBy(desc(drafts.createdAt))
     .limit(MAX_EARLIER_PHOTOS);
+}
+
+/** Enough to keep a very popular product apart without loading its whole history. */
+const MAX_COMPARED_COVERS = 5_000;
+
+/** Fingerprints of the covers any reseller already has for the product, newest first. */
+export async function listCoverFingerprints(
+  database: Database,
+  supplierProductId: string,
+): Promise<string[]> {
+  const rows = await database
+    .select({ fingerprint: drafts.coverFingerprint })
+    .from(drafts)
+    .where(
+      and(
+        eq(drafts.supplierProductId, supplierProductId),
+        eq(drafts.status, "ready"),
+        isNotNull(drafts.coverFingerprint),
+      ),
+    )
+    .orderBy(desc(drafts.createdAt))
+    .limit(MAX_COMPARED_COVERS);
+  return rows.flatMap(({ fingerprint }) => (fingerprint === null ? [] : [fingerprint]));
+}
+
+/**
+ * Covers of all resellers that spend the same hourly limit as this one: the ones paid since then,
+ * the ones that may have been (a timeout, or a worker that died before saving the cost) and the
+ * ones reserved before it that still run. Each run counts only the ones ahead of it, so several
+ * workers starting together never go past the limit, and none is refused for a later one.
+ */
+export async function countCoversPaidOrAhead(
+  database: Database,
+  { draftId, since }: { draftId: string; since: Date },
+): Promise<number> {
+  const own = database
+    .select({ createdAt: drafts.createdAt, id: drafts.id })
+    .from(drafts)
+    .where(eq(drafts.id, draftId));
+  const [spent] = await database
+    .select({ covers: sql<number>`count(*)`.mapWith(Number) })
+    .from(drafts)
+    .where(
+      and(
+        gte(drafts.createdAt, since),
+        eq(drafts.kind, "photo"),
+        eq(drafts.photoPosition, 0),
+        or(
+          isNotNull(drafts.costUsdNanos),
+          eq(drafts.status, "ready"),
+          eq(drafts.failureReason, "generation_failed"),
+          and(eq(drafts.status, "pending"), sql`(${drafts.createdAt}, ${drafts.id}) < (${own})`),
+        ),
+      ),
+    );
+  return spent?.covers ?? 0;
 }
 
 export async function findListingAiDraftImage(database: Database, id: string) {

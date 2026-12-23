@@ -14,6 +14,7 @@ import {
   markSupplierParcelOutOfStockFn,
   printSupplierLabelsFn,
   retrySupplierInvoiceFn,
+  dispatchSupplierShipmentFromMarketplaceFn,
   undoSupplierParcelOutOfStockFn,
   updateSupplierPanelShipmentFn,
 } from "./orders.functions";
@@ -50,6 +51,17 @@ export function useSupplierShipmentUpdate(supplierId: string) {
   const refresh = useRefreshOrders(supplierId);
   return async (update: ShipmentUpdateInput) => {
     await updateSupplierPanelShipmentFn({ data: { supplierId, update } });
+    await refresh();
+  };
+}
+
+/** Ships a parcel on the marketplace label with no code in the form: the server reads it. */
+export function useMarketplaceDispatch(supplierId: string, shipmentId: string) {
+  const refresh = useRefreshOrders(supplierId);
+  return async (input: { carrier: string; note: string }) => {
+    await dispatchSupplierShipmentFromMarketplaceFn({
+      data: { supplierId, shipmentId, ...input },
+    });
     await refresh();
   };
 }
