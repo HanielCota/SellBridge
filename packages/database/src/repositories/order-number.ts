@@ -1,0 +1,56 @@
+import { and, asc, eq, sql } from "drizzle-orm";
+import type { Transaction } from "../client.ts";
+import { orders, storeConnections } from "../schema/index.ts";
+
+type Marketplace = (typeof storeConnections.$inferSelect)["marketplace"];
+
+/** One sale of one marketplace, whichever of the reseller's stores it is written under. */
+export interface SaleNumber {
+  readonly tenantId: string;
+  readonly marketplace: Marketplace;
+  readonly externalOrderId: string;
+}
+
+/** The number as compared: people type spaces, small letters and the "#" shown before it. */
+function comparableNumber(externalOrderId: string): string {
+  return externalOrderId.replaceAll(/^[\s#]+|\s+$/g, "").toUpperCase();
+}
+
+/** `comparableNumber` for the stored number: a typed sale keeps what the reseller wrote. */
+const STORED_COMPARABLE_NUMBER = sql`upper(regexp_replace(${orders.externalOrderId}, '^[\\s#]+|\\s+$', '', 'g'))`;
+
+/**
+ * Makes the writes that create this sale run one after the other until the transaction ends. The
+ * unique index covers one store only, and the typed and the synced sale go to different stores.
+ * Take it before the billing tenant and the product rows, the order every sale write follows.
+ */
+export async function lockSaleNumber(transaction: Transaction, sale: SaleNumber): Promise<void> {
+  const key = `${sale.tenantId}:${sale.marketplace}:${comparableNumber(sale.externalOrderId)}`;
+  await transaction.execute(
+    sql`select pg_advisory_xact_lock(hashtext('sale-number'), hashtext(${key}))`,
+  );
+}
+
+/**
+ * The order the reseller already has for this sale, in any store of the marketplace, connected or
+ * not; the one the marketplace sent wins over a typed one.
+ */
+export async function findOrderBySaleNumber(
+  transaction: Transaction,
+  sale: SaleNumber,
+): Promise<{ id: string; typedByHand: boolean } | undefined> {
+  const [order] = await transaction
+    .select({ id: orders.id, typedByHand: storeConnections.manual })
+    .from(orders)
+    .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
+    .where(
+      and(
+        eq(orders.tenantId, sale.tenantId),
+        eq(storeConnections.marketplace, sale.marketplace),
+        eq(STORED_COMPARABLE_NUMBER, comparableNumber(sale.externalOrderId)),
+      ),
+    )
+    .orderBy(asc(storeConnections.manual), asc(orders.createdAt))
+    .limit(1);
+  return order;
+}

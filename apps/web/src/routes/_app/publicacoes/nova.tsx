@@ -4,6 +4,7 @@ import { z } from "zod";
 import { newListingQueryOptions } from "@/features/listings/listings.queries";
 import { feeScheduleQueryOptions } from "@/features/reports/fee-schedule.queries";
 import { prefetchOnServer } from "@/lib/prefetch";
+import { FIRST_PUBLISH_STEP, publishStepSchema } from "@/features/listings/publish-steps";
 import { usePublishQueue } from "@/features/listings/use-publish-queue";
 import { NewListingScreen } from "@/components/listings/new/new-listing-screen";
 
@@ -17,6 +18,7 @@ export const Route = createFileRoute("/_app/publicacoes/nova")({
     fila: optionalParameter(z.array(z.uuid()).max(MAX_BULK_PUBLISH)),
     // The stores chosen on the previous product of the queue.
     lojas: optionalParameter(z.array(z.uuid()).max(MAX_QUEUE_STORES)),
+    passo: optionalParameter(publishStepSchema),
   }),
   beforeLoad: ({ search }) => {
     if (!search.productId) {
@@ -35,6 +37,13 @@ export const Route = createFileRoute("/_app/publicacoes/nova")({
 });
 function NewListingPage() {
   const { productId } = Route.useRouteContext();
-  const queue = usePublishQueue(productId, Route.useSearch());
-  return <NewListingScreen productId={productId} queue={queue} />;
+  const search = Route.useSearch();
+  const queue = usePublishQueue(productId, search);
+  return (
+    <NewListingScreen
+      productId={productId}
+      queue={queue}
+      step={search.passo ?? FIRST_PUBLISH_STEP}
+    />
+  );
 }

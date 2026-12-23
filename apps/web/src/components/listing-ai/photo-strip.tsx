@@ -1,37 +1,13 @@
-import { Icon } from "@/components/icons/icon";
-import { RefreshCircleIcon } from "@/components/icons/solar";
 import { cn } from "@/lib/utils";
 
-/** One photo of the listing as it will go out: the version in use at its position. */
+/** One photo of the listing as it will go out; `src` null while the AI still makes it. */
 export interface StripPhoto {
   position: number;
   name: string;
-  src: string;
-  isAi: boolean;
-  running: boolean;
+  src: string | null;
 }
 
-function StripBadges({ photo }: { photo: StripPhoto }) {
-  return (
-    <>
-      {photo.isAi ? (
-        <span className="absolute top-1.5 left-1.5 rounded-full bg-primary px-1.5 text-[0.625rem] font-semibold text-primary-foreground">
-          IA
-        </span>
-      ) : null}
-      {photo.running ? (
-        <span className="absolute right-1.5 bottom-1.5 flex size-6 items-center justify-center rounded-full bg-black/60 text-white">
-          <Icon icon={RefreshCircleIcon} className="size-3.5 animate-spin" aria-hidden="true" />
-        </span>
-      ) : null}
-    </>
-  );
-}
-
-/**
- * The listing's photos in order, each showing the version in use; a click opens that photo's
- * choices below the strip.
- */
+/** The listing's photos in order; a click opens one large, below the strip. */
 export function PhotoStrip({
   photos,
   openPosition,
@@ -42,41 +18,40 @@ export function PhotoStrip({
   onOpen: (position: number) => void;
 }) {
   return (
-    <ul
-      aria-label="Fotos do anúncio"
-      className="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 @3xl:grid @3xl:grid-cols-9 @3xl:overflow-visible"
-    >
-      {photos.map((photo) => {
-        const open = photo.position === openPosition;
-        return (
-          <li key={photo.position} className="w-20 shrink-0 @3xl:w-auto">
+    // `mx-auto` on a shrinking list centers a few photos and still lets many scroll.
+    <div className="-mx-1 flex overflow-x-auto px-1 py-1">
+      <ul aria-label="Fotos do anúncio" className="mx-auto flex gap-2">
+        {photos.map((photo) => (
+          <li key={photo.position} className="w-18 shrink-0">
             <button
               type="button"
-              aria-pressed={open}
-              aria-label={`${photo.name}: ${photo.isAi ? "versão da IA" : "foto original"}${photo.running ? ", a IA está trabalhando" : ""}`}
+              aria-pressed={photo.position === openPosition}
               onClick={() => onOpen(photo.position)}
               className={cn(
                 "flex w-full flex-col items-center gap-1 rounded-xl border-2 p-0.5 text-xs outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
-                open
+                photo.position === openPosition
                   ? "border-primary bg-primary/10 font-medium"
                   : "border-transparent hover:border-border",
               )}
             >
-              <span className="relative block w-full">
-                <img
-                  src={photo.src}
-                  alt=""
-                  width={96}
-                  height={96}
-                  className="aspect-square w-full rounded-lg bg-muted object-cover"
-                />
-                <StripBadges photo={photo} />
+              <span className="flex aspect-square w-full items-center justify-center overflow-hidden rounded-lg bg-muted text-muted-foreground">
+                {photo.src === null ? (
+                  <span aria-hidden="true">IA…</span>
+                ) : (
+                  <img
+                    src={photo.src}
+                    alt=""
+                    width={64}
+                    height={64}
+                    className="size-full object-cover"
+                  />
+                )}
               </span>
               <span className="pb-0.5">{photo.name}</span>
             </button>
           </li>
-        );
-      })}
-    </ul>
+        ))}
+      </ul>
+    </div>
   );
 }

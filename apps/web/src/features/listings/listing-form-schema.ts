@@ -25,6 +25,8 @@ export const listingFormSchema = z.object({
   priceChoice: z.enum(["margin", "suggested", "custom"]),
   storeConnectionIds: z.array(z.string()).min(1, "Escolha pelo menos uma loja"),
   aiPhotos: z.array(z.object({ position: z.number(), draftId: z.string() })),
+  /** The reseller's own cover, null while the AI one is in use. */
+  ownCoverFile: z.string().nullable(),
   shopeeAnswers: z.array(
     z.object({
       attributeId: z.number(),
@@ -63,6 +65,7 @@ export function defaultListingValues(
     priceChoice: opening.choice,
     storeConnectionIds,
     aiPhotos: [],
+    ownCoverFile: null,
     shopeeAnswers: [],
   };
 }

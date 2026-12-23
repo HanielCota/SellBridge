@@ -1,170 +1,141 @@
-import { Icon } from "@/components/icons/icon";
-import { formatCents, parseBrlToCents } from "@sellbridge/shared/money";
-import { profitTone } from "@/components/listings/profit-split";
-import { MarketplaceMark } from "@/components/stores/marketplace-mark";
-import { Button } from "@/components/ui/button";
-import { estimateProfit, type SaleChannels } from "@/features/listings/profit";
-import { useFeeSchedule } from "@/features/reports/fee-schedule.queries";
+import { type MouseEvent, useRef } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
-import { Hint } from "@/components/ui/hint";
-import { type ListingStore, type ListingProduct } from "@/features/listings/listing-form-schema";
-import { type ListingFormApi } from "@/features/listings/use-listing-form";
+import { Icon } from "@/components/icons/icon";
+import { Button } from "@/components/ui/button";
 import { pluralize } from "@/features/listings/listing-count";
+import { isRepeatedPress } from "@/features/listings/repeated-press";
+import { type ListingFormApi } from "@/features/listings/use-listing-form";
+import { type PublishSteps } from "@/features/listings/use-publish-steps";
 
 const PublishIcon = ACTION_ICONS.publish.icon;
 
-function publishSummary(selected: readonly ListingStore[]): string {
-  const [only] = selected;
-  if (selected.length === 1 && only) {
-    return `Vai para ${only.shopName}`;
-  }
-  if (selected.length === 0) {
-    return "Escolha pelo menos uma loja";
-  }
-  return `Vai para ${pluralize(selected.length, "loja", "lojas")}`;
+/**
+ * "Continuar" and "Publicar" share one spot: the second half of a double click or double tap must
+ * not skip a step, much less publish.
+ */
+function useSinglePress() {
+  const pointerType = useRef<string | null>(null);
+  const previousAt = useRef<number | null>(null);
+
+  const ignoreRepeatedPress = (event: MouseEvent) => {
+    const pressedAt = event.timeStamp;
+    const press = { clickCount: event.detail, pointerType: pointerType.current, pressedAt };
+    if (isRepeatedPress(previousAt.current, press)) {
+      event.preventDefault();
+    }
+    previousAt.current = pressedAt;
+  };
+  const notePointer = (type: string) => {
+    pointerType.current = type;
+  };
+  return { ignoreRepeatedPress, notePointer };
 }
 
-/** "Você ganha R$ 12,40 por venda": the profit stays in sight, by the button, while she scrolls. */
-function BarProfit({
-  priceCents,
-  product,
-  channels,
-}: {
-  readonly priceCents: number | null;
-  readonly product: ListingProduct;
-  readonly channels: SaleChannels;
-}) {
-  const estimate = estimateProfit(priceCents, product, useFeeSchedule(), channels);
-  if (estimate === null) {
-    return <span className="block truncate text-sm font-medium">Digite o preço</span>;
-  }
-  if (estimate.profitCents < 0) {
-    return (
-      <span className="block truncate text-sm font-medium text-destructive">
-        Prejuízo de {formatCents(-estimate.profitCents)} por venda
-      </span>
-    );
-  }
-  return (
-    <span className="block truncate text-sm font-medium">
-      Você ganha{" "}
-      <span className={profitTone(estimate.profitCents, estimate.marginPercent)}>
-        {formatCents(estimate.profitCents)}
-      </span>{" "}
-      por venda
-    </span>
-  );
+function publishLabel(count: number): string {
+  return count > 1 ? `Publicar em ${pluralize(count, "loja", "lojas")}` : "Publicar";
 }
 
-function StoreMarks({ selected }: { selected: readonly ListingStore[] }) {
-  return (
-    <span className="hidden shrink-0 sm:flex" aria-hidden="true">
-      {selected.slice(0, 3).map((store) => (
-        <MarketplaceMark
-          key={store.id}
-          marketplace={store.marketplace}
-          className="-ml-2 size-7 rounded-lg ring-2 ring-background first:ml-0"
-        />
-      ))}
-    </span>
-  );
-}
-
-interface PublishBarProps {
-  readonly published: boolean;
-  readonly form: ListingFormApi;
-  readonly stores: readonly ListingStore[];
-  readonly product: ListingProduct;
-  readonly channels: SaleChannels;
-  /** In a queue with products left: the button says it moves on. */
-  readonly hasNext: boolean;
-}
-
-/** Sticky bar at the bottom: what she earns, where the ad goes and the one action. */
+/** Sticky bar at the bottom: one step back, and the one action of the step on screen. */
 export function PublishBar({
-  published,
   form,
-  stores,
-  product,
-  channels,
-  hasNext,
-}: PublishBarProps) {
+  steps,
+  blockedReason,
+  submitError,
+  hasNextProduct,
+}: {
+  readonly form: ListingFormApi;
+  readonly steps: PublishSteps;
+  /** Why it cannot be published right now; only said on the last step. */
+  readonly blockedReason: string | null;
+  readonly submitError: string | null;
+  /** In a queue with products left: the button says it moves on. */
+  readonly hasNextProduct: boolean;
+}) {
+  const { previous } = steps;
+  const { ignoreRepeatedPress, notePointer } = useSinglePress();
+  const isLastStep = steps.next === null;
+  const message = isLastStep ? (blockedReason ?? submitError) : null;
+  return (
+    <section
+      aria-label="Publicar"
+      onPointerDown={(event) => notePointer(event.pointerType)}
+      className="sticky bottom-0 z-20 -mx-4 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:px-8"
+    >
+      <div className="mx-auto max-w-140 space-y-3">
+        {message === null ? null : (
+          <p role="alert" className="text-sm font-medium text-destructive">
+            {message}
+          </p>
+        )}
+        <div className="flex items-center gap-3">
+          {previous === null ? null : (
+            <Button variant="outline" size="lg" onClick={() => void steps.goTo(previous)}>
+              Voltar
+            </Button>
+          )}
+          {isLastStep ? (
+            <PublishButton
+              form={form}
+              blocked={blockedReason !== null}
+              hasNextProduct={hasNextProduct}
+              onPress={ignoreRepeatedPress}
+            />
+          ) : (
+            <Button type="submit" size="lg" className="ml-auto" onClick={ignoreRepeatedPress}>
+              Continuar
+            </Button>
+          )}
+        </div>
+      </div>
+    </section>
+  );
+}
+
+function PublishButton({
+  form,
+  blocked,
+  hasNextProduct,
+  onPress,
+}: {
+  readonly form: ListingFormApi;
+  readonly blocked: boolean;
+  readonly hasNextProduct: boolean;
+  readonly onPress: (event: MouseEvent) => void;
+}) {
   return (
     <form.Subscribe
       selector={(state) => ({
-        selectedIds: state.values.storeConnectionIds,
+        count: state.values.storeConnectionIds.length,
         isSubmitting: state.isSubmitting,
-        price: state.values.price,
       })}
     >
-      {({ selectedIds, isSubmitting, price }) => {
-        const selected = stores.filter((store) => selectedIds.includes(store.id));
-        return (
-          <section
-            aria-label="Publicar"
-            className="sticky bottom-0 z-20 -mx-4 flex items-center gap-3 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:px-8"
-          >
-            <StoreMarks selected={selected} />
-            <p className="min-w-0 flex-1" aria-live="polite">
-              <BarProfit
-                priceCents={parseBrlToCents(price)}
-                product={product}
-                channels={channels}
-              />
-              <span className="block truncate text-xs text-muted-foreground">
-                {publishSummary(selected)}
-              </span>
-            </p>
-            <Hint label={ACTION_ICONS.publish.hint} openOnTap={false}>
-              <Button type="submit" disabled={isSubmitting || published}>
-                <Icon icon={PublishIcon} aria-hidden="true" />
-                {published ? (
-                  "Anúncio criado"
-                ) : (
-                  <PublishButtonLabel
-                    isSubmitting={isSubmitting}
-                    count={selected.length}
-                    hasNext={hasNext}
-                  />
-                )}
-              </Button>
-            </Hint>
-          </section>
-        );
-      }}
+      {({ count, isSubmitting }) => (
+        <Button
+          type="submit"
+          size="lg"
+          className="ml-auto"
+          disabled={isSubmitting || blocked}
+          onClick={onPress}
+        >
+          <Icon icon={PublishIcon} aria-hidden="true" />
+          <SubmitLabel isSubmitting={isSubmitting} count={count} hasNextProduct={hasNextProduct} />
+        </Button>
+      )}
     </form.Subscribe>
   );
 }
 
-function PublishButtonLabel({
+function SubmitLabel({
   isSubmitting,
   count,
-  hasNext,
+  hasNextProduct,
 }: {
   isSubmitting: boolean;
   count: number;
-  hasNext: boolean;
+  hasNextProduct: boolean;
 }) {
   if (isSubmitting) {
     return "Enviando…";
   }
-  if (hasNext) {
-    return (
-      <>
-        <span className="sm:hidden">Publicar e seguir</span>
-        <span className="hidden sm:inline">Publicar e ir para o próximo</span>
-      </>
-    );
-  }
-  return (
-    <>
-      {/* On a phone the short label leaves room for the profit beside it. */}
-      <span className="sm:hidden">Publicar</span>
-      <span className="hidden sm:inline">{publishLabel(count)}</span>
-    </>
-  );
-}
-
-function publishLabel(count: number): string {
-  return count === 0 ? "Publicar" : `Publicar em ${pluralize(count, "loja", "lojas")}`;
+  return hasNextProduct ? "Publicar e seguir" : publishLabel(count);
 }
