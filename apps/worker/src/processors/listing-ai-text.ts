@@ -15,6 +15,7 @@ import {
   LISTING_AI_DESCRIPTION_MODEL,
   latestCoverFailure,
   nextPublishCoverStep,
+  PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP,
 } from "@sellbridge/shared/listing-ai";
 import { isSupplierText } from "@sellbridge/shared/listing-ai-title";
 import { logger } from "@sellbridge/shared/logger";
@@ -182,17 +183,42 @@ async function startAutomaticText(
   await dependencies.runDraft(reservation.id, textAttempt);
 }
 
-/** One AI text: reused when ready, else written now; a failure waits or, after 3, gives up. */
+/**
+ * A text our own checks refused is written again at once: waiting changes nothing, and one refused
+ * text of a group held all its colours and sizes for half an hour. An AI that is down still waits,
+ * or a short outage would use up every try and stop the publication for good.
+ */
+function mayWriteAgainAtOnce(failures: readonly CoverFailure[], now: Date): boolean {
+  return (
+    nextPublishCoverStep(failures, now) !== "give_up" &&
+    latestCoverFailure(failures) === "unsupported_claims"
+  );
+}
+
+/**
+ * One AI text: reused when ready, else written now, again at once while our checks refuse it; any
+ * other failure waits, and after 3 the publication gives up.
+ */
 async function prepareSlot(dependencies: AiTextDependencies, slot: TextSlot): Promise<SlotOutcome> {
   const now = dependencies.now ?? (() => new Date());
   let rows = await settledRows(dependencies, slot);
   let failures = automaticFailures(rows, slot.triesFrom);
 
-  if (readyText(rows, slot) === undefined && nextPublishCoverStep(failures, now()) === "try_now") {
+  let mayWrite =
+    nextPublishCoverStep(failures, now()) === "try_now" || mayWriteAgainAtOnce(failures, now());
+  let tries = 0;
+
+  while (
+    mayWrite &&
+    readyText(rows, slot) === undefined &&
+    tries < PUBLISH_COVER_FAILURES_BEFORE_GIVING_UP
+  ) {
     // Automatic reservations use attempt 0 for quota accounting. Vary the prompt by retry count.
     await startAutomaticText(dependencies, slot, failures.length);
     rows = await settledRows(dependencies, slot);
     failures = automaticFailures(rows, slot.triesFrom);
+    mayWrite = mayWriteAgainAtOnce(failures, now());
+    tries += 1;
   }
 
   const text = readyText(rows, slot);

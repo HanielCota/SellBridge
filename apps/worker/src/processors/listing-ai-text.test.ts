@@ -160,9 +160,46 @@ describe("holdUntilAiText", () => {
     expect((await listingText(row.listing.id))?.title).toBe(SUPPLIER_TITLE);
   });
 
-  it("holds the publication with the supplier's text and stops after three AI failures", async () => {
+  it("writes a refused text again at once and publishes", async () => {
+    const row = await newRow();
+    const write = aiThatWrites();
+    const runDraft = vi.fn<AiTextDependencies["runDraft"]>(async (draftId, attempt) => {
+      if (attempt < 2) {
+        await failListingAiDraft(database, draftId, { reason: "unsupported_claims" });
+        return;
+      }
+
+      await write(draftId);
+    });
+
+    const outcome = await holdUntilAiText(database, dependenciesWith(runDraft), [row], row);
+
+    expect(outcome).toBeNull();
+    expect(await listingText(row.listing.id)).toEqual({
+      title: AI_TITLE,
+      description: AI_DESCRIPTION,
+    });
+  });
+
+  it("stops with the supplier's text kept off the air after three refused texts", async () => {
     const row = await newRow();
     const runDraft = aiThatFails("unsupported_claims");
+
+    const publication = holdUntilAiText(database, dependenciesWith(runDraft), [row], row);
+
+    await expect(publication).rejects.toBeInstanceOf(UnrecoverableError);
+    // Three tries for the title and three for the description.
+    expect(runDraft).toHaveBeenCalledTimes(6);
+    expect(await targetState(row.target.id)).toEqual({
+      status: "error",
+      errorReason: AI_TEXT_HELD_REASON,
+    });
+    expect((await listingText(row.listing.id))?.title).toBe(SUPPLIER_TITLE);
+  });
+
+  it("waits between tries while the AI is down and stops after three", async () => {
+    const row = await newRow();
+    const runDraft = aiThatFails("generation_failed");
     const retryLater = PUBLISH_COVER_RETRY_AFTER_IN_MS + 1_000;
 
     const first = await holdUntilAiText(database, dependenciesWith(runDraft), [row], row);
