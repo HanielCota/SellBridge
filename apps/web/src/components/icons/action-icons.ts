@@ -307,7 +307,6 @@ export const TERM_HINTS = {
   unitsSold: "Peças vendidas por este anúncio nos últimos 30 dias",
   healthyMargin: "Verde: sobra lucro; amarelo: lucro baixo; vermelho: prejuízo",
   marketplaceFee: "Média do que o Mercado Livre cobra por venda; muda conforme a categoria",
-  characterLimit: "Limite de caracteres que o Mercado Livre aceita",
   suggestedPrice: "Preço que o fornecedor recomenda para este produto",
   reviewAspect: "Parte das avaliações que elogiou este ponto",
   metricGoal: "Acima da meta, a nota do fornecedor cai",

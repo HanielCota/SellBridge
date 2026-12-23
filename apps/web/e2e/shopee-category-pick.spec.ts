@@ -16,7 +16,14 @@ import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { and, eq, gt, inArray } from "drizzle-orm";
 import { e2eDatabase } from "./database";
 import { requireEnvironmentVariable } from "./environment";
-import { completeOnboarding, gotoHydrated, signUp, waitForListingAi } from "./helpers";
+import {
+  completeOnboarding,
+  continueToPrice,
+  continueToText,
+  gotoHydrated,
+  signUp,
+  waitForListingAi,
+} from "./helpers";
 import { E2E_SHOPEE_NO_CATEGORY_WORD } from "./shopee.fixture";
 
 const database = e2eDatabase();
@@ -207,9 +214,11 @@ test("escolhe a categoria da Shopee na tela de publicar quando ela não sugere u
   const { tenantId, productId } = await signUpWithShopeeStore(page, "Revenda Publicar Categoria");
 
   await gotoHydrated(page, `/publicacoes/nova?productId=${productId}`);
-  await expect(page.getByRole("heading", { name: "Nova publicação" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
   await waitForListingAi(page);
+  await continueToText(page);
   await page.getByLabel("Título").fill(`Fone ${E2E_SHOPEE_NO_CATEGORY_WORD} com estojo`);
+  await continueToPrice(page);
 
   await expect(page.getByText(/A Shopee não achou sozinha a categoria/)).toBeVisible({
     timeout: 20_000,
