@@ -1,5 +1,7 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
+import { Icon } from "@/components/icons/icon";
+import { CameraIcon } from "@/components/icons/solar";
 import { Button } from "@/components/ui/button";
 import { publishWithOwnCover } from "@/features/listings/listings.functions";
 import { useOwnCoverPicker } from "./use-own-cover-picker";
@@ -29,8 +31,11 @@ export function SendOwnCoverButton({
   });
   return (
     <>
-      <Button type="button" variant="outline" size="sm" className={className} onClick={picker.pick}>
-        Enviar minha foto
+      <Button type="button" size="sm" className={className} onClick={picker.pick}>
+        {/* Two cards side by side on a phone leave no room for the icon beside the label. */}
+        <Icon icon={CameraIcon} weight="bold" className="max-sm:hidden" aria-hidden="true" />
+        <span className="sm:hidden">Enviar foto</span>
+        <span className="max-sm:hidden">Enviar minha foto</span>
       </Button>
       {picker.element}
     </>
