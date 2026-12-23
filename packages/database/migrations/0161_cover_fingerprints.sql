@@ -1,0 +1,3 @@
+ALTER TABLE "listing_ai_drafts" ADD COLUMN "cover_fingerprint" text;--> statement-breakpoint
+CREATE INDEX "listing_ai_draft_fingerprint_idx" ON "listing_ai_drafts" USING btree ("supplier_product_id","created_at") WHERE "listing_ai_drafts"."cover_fingerprint" is not null;--> statement-breakpoint
+ALTER TABLE "listing_ai_drafts" ADD CONSTRAINT "listing_ai_draft_fingerprint_check" CHECK ("listing_ai_drafts"."cover_fingerprint" ~ '^[0-9a-f]{16}$');

@@ -14,7 +14,7 @@ import {
   type ShipmentOperator,
 } from "@sellbridge/shared/schemas";
 import { SHIPMENT_DELAY_LABELS, type ShipmentDelay } from "@sellbridge/shared/shipment-delay";
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { DotTimeline, DotTimelineItem } from "@/components/data/dot-timeline";
@@ -48,7 +48,12 @@ import {
   supplierShipmentStatusLabel,
 } from "@/features/fulfillment/shipment-timeline";
 import { trackingLine } from "@/features/fulfillment/tracking-line";
-import { ShipmentActionHint, ShipmentActionIcon, StepButton } from "./shipment-hints";
+import {
+  LABEL_DISPATCH_HINT,
+  ShipmentActionHint,
+  ShipmentActionIcon,
+  StepButton,
+} from "./shipment-hints";
 
 import { Field } from "./shipment-field";
 export { Field } from "./shipment-field";
@@ -100,8 +105,11 @@ export function ShipmentPanel({
   payment = null,
   invoice = null,
   cancelNote = null,
+  marketplaceDispatch = null,
 }: {
   shipment: ShipmentView;
+  /** The parcel ships on the marketplace label: used when the form has no tracking code. */
+  marketplaceDispatch?: MarketplaceDispatch | null;
   /** The parcel's NF-e, once issued. */
   invoice?: React.ReactNode;
   /** Whether the supplier was paid for the parcel, under its name. */
@@ -117,7 +125,7 @@ export function ShipmentPanel({
   onUpdate: (input: ReturnType<typeof shipmentUpdateSchema.parse>) => Promise<unknown>;
   children?: React.ReactNode;
 }) {
-  const update = useShipmentUpdate(shipment, onUpdate);
+  const update = useShipmentUpdate(shipment, onUpdate, marketplaceDispatch);
   const next = shipmentNextStep(shipment.status, actsAs, shipment.catalogKind);
   const closed = SETTLED_FULFILLMENT_STATUSES.includes(shipment.status);
   return (
@@ -199,6 +207,40 @@ function ShipmentToolbar({
 
 export type ShipmentUpdate = ReturnType<typeof useShipmentUpdate>;
 
+/** Ships the parcel on the marketplace label; the server reads the code the form does not have. */
+export type MarketplaceDispatch = (input: { carrier: string; note: string }) => Promise<unknown>;
+
+/**
+ * Carrier and tracking in the form: what the parcel holds until the person types. The code may
+ * arrive with the form open (read from the marketplace, label just printed), and never replaces
+ * what was typed.
+ */
+function useDispatchFieldValues(shipment: ShipmentView) {
+  const [carrier, setCarrier] = useState<string | null>(null);
+  const [trackingCode, setTrackingCode] = useState<string | null>(null);
+  const [trackingUrl, setTrackingUrl] = useState<string | null>(null);
+  return {
+    carrier: carrier ?? shipment.carrier ?? "",
+    setCarrier,
+    trackingCode: trackingCode ?? shipment.trackingCode ?? "",
+    setTrackingCode,
+    trackingUrl: trackingUrl ?? shipment.trackingUrl ?? "",
+    setTrackingUrl,
+  };
+}
+
+/** Whether the panel is still open when an answer arrives: closed, its fields say nothing. */
+function useIsOpen(): () => boolean {
+  const open = useRef(false);
+  useEffect(() => {
+    open.current = true;
+    return () => {
+      open.current = false;
+    };
+  }, []);
+  return () => open.current;
+}
+
 const NO_DISPATCH_FIELD_ERRORS: DispatchFieldErrors = { carrier: null, trackingCode: null };
 
 /** What dispatch needs: carrier and tracking, each with what is missing right under it. */
@@ -214,11 +256,14 @@ function DispatchFields({
   onEdit: (field: keyof DispatchFieldErrors) => void;
   trackingHint: string | null;
 }) {
+  // What is typed after the request left would be lost without a word.
+  const sending = update.mutation.isPending;
   return (
     <div className="grid items-start gap-3 sm:grid-cols-2">
       <Field
         label="Transportadora"
         value={update.carrier}
+        readOnly={sending}
         error={errors.carrier}
         onChange={(value) => {
           update.setCarrier(value);
@@ -229,6 +274,7 @@ function DispatchFields({
       <Field
         label="Código de rastreio"
         value={update.trackingCode}
+        readOnly={sending}
         error={errors.trackingCode}
         hint={trackingHint}
         onChange={(value) => {
@@ -243,6 +289,7 @@ function DispatchFields({
         <Field
           label="Link de rastreio (opcional)"
           value={update.trackingUrl}
+          readOnly={sending}
           onChange={update.setTrackingUrl}
           type="url"
           inputMode="url"
@@ -285,7 +332,7 @@ function useDispatchCheck(
   const [errors, setErrors] = useState(NO_DISPATCH_FIELD_ERRORS);
   const advance = (step: FulfillmentStatus) => {
     if (step === "shipped") {
-      const missing = dispatchFieldErrors(update);
+      const missing = dispatchFieldErrors(update, update.marketplaceDispatch !== null);
       setErrors(missing);
       if (missing.carrier !== null || missing.trackingCode !== null) {
         return;
@@ -293,9 +340,14 @@ function useDispatchCheck(
     }
     sendWithNote(step);
   };
-  const clear = (field: keyof DispatchFieldErrors) =>
+  const clear = (field: keyof DispatchFieldErrors) => {
     setErrors((current) => ({ ...current, [field]: null }));
-  return { errors, clear, advance };
+    if (field === "trackingCode") {
+      update.setCodeError(null);
+    }
+  };
+  const shown = { ...errors, trackingCode: errors.trackingCode ?? update.codeError };
+  return { errors: shown, clear, advance };
 }
 
 /** The dispatch fields, and the channel's word when the code came from it. */
@@ -329,6 +381,12 @@ function DispatchStep({
       ) : null}
     </>
   );
+}
+
+function labelDispatchHint(update: ShipmentUpdate, next: FulfillmentStatus): string | undefined {
+  return next === "shipped" && update.marketplaceDispatch !== null
+    ? LABEL_DISPATCH_HINT
+    : undefined;
 }
 
 function ShipmentActions({
@@ -374,6 +432,7 @@ function ShipmentActions({
             disabled={pending}
             onAdvance={() => check.advance(next)}
             quiet={quietStep}
+            hint={labelDispatchHint(update, next)}
           />
         ) : null}
         {DISPATCHED_FULFILLMENT_STATUSES.includes(shipment.status) ? null : (
@@ -523,13 +582,23 @@ function CancelShipment({
 function useShipmentUpdate(
   shipment: ShipmentView,
   onUpdate: (input: ReturnType<typeof shipmentUpdateSchema.parse>) => Promise<unknown>,
+  marketplaceDispatch: MarketplaceDispatch | null,
 ) {
-  const [carrier, setCarrier] = useState(shipment.carrier ?? "");
-  const [trackingCode, setTrackingCode] = useState(shipment.trackingCode ?? "");
-  const [trackingUrl, setTrackingUrl] = useState(shipment.trackingUrl ?? "");
+  const fields = useDispatchFieldValues(shipment);
+  const { carrier, trackingCode, trackingUrl } = fields;
+  const isOpen = useIsOpen();
+  // Why the marketplace gave no code when shipping; it stays under the field while it is empty.
+  const [codeError, setCodeError] = useState<string | null>(null);
   const [note, setNote] = useState("");
+  const readsCode = (next: FulfillmentStatus) =>
+    next === "shipped" && shipment.status !== "shipped" && trackingCode.trim() === "";
   const mutation = useMutation({
     mutationFn: async (change: { status: FulfillmentStatus; note: string }) => {
+      setCodeError(null);
+      if (marketplaceDispatch !== null && readsCode(change.status)) {
+        await marketplaceDispatch({ carrier, note: change.note });
+        return;
+      }
       const parsed = shipmentUpdateSchema.safeParse({
         shipmentId: shipment.id,
         status: change.status,
@@ -547,18 +616,23 @@ function useShipmentUpdate(
       setNote("");
       toast.success("Envio atualizado");
     },
-    onError: (error) => toast.error(errorMessage(error), { id: "action-error" }),
+    onError: (error, change) => {
+      if (marketplaceDispatch !== null && readsCode(change.status) && isOpen()) {
+        setCodeError(errorMessage(error));
+        return;
+      }
+      toast.error(errorMessage(error), { id: "action-error" });
+    },
   });
   return {
-    carrier,
-    setCarrier,
-    trackingCode,
-    setTrackingCode,
-    trackingUrl,
-    setTrackingUrl,
+    ...fields,
     note,
     setNote,
     mutation,
+    marketplaceDispatch,
+    // The code may arrive by itself (label just printed) after the refusal.
+    codeError: trackingCode.trim() === "" ? codeError : null,
+    setCodeError,
   };
 }
 

@@ -1,33 +1,42 @@
 import type { Database } from "@sellbridge/database";
 import {
   completeListingAiDraft,
+  countCoversPaidOrAhead,
   failListingAiDraft,
   findListingAiDraftJob,
+  listCoverFingerprints,
   listEarlierListingAiPhotos,
   type ListingAiDraftFailure,
   type ListingAiDraftUsage,
 } from "@sellbridge/database/repositories";
 import {
   downloadPublicImage,
+  coverFingerprint,
   photoDifference,
+  placedUnlike,
   resolveHostWithDns,
   withoutMetadata,
 } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
+import { coverPrompt, coverScenes, seedFrom } from "../lib/cover-scene.ts";
 import type { JobContext } from "../lib/job-context.ts";
 import {
   catalogPhoto,
   createListingAiProvider,
+  galleryPrompt,
   ListingAiProviderError,
   type CameraAngle,
   type ListingAiProviderKeys,
-  type PhotoRequest,
+  type Photo,
+  type ProviderRefusal,
 } from "../lib/listing-ai-provider.ts";
+import { checkSameProduct } from "../lib/product-check.ts";
+import { makeDistinctCover } from "./listing-ai-cover-photo.ts";
 import {
-  COVER_RETRY_ANGLES,
   COVER_TOO_SIMILAR_BELOW,
+  photoDistinctness,
   type PhotoReference,
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,
@@ -57,21 +66,13 @@ type Outcome =
   | { kind: "ready"; result: Parameters<typeof completeListingAiDraft>[2] }
   | { kind: "failed"; reason: ListingAiDraftFailure; usage: ListingAiDraftUsage | null };
 
-/**
- * The cover always goes on white from a turned angle, so it never repeats the supplier's
- * straight-on photo (decision of 04/12/2026); other photos keep their scene.
- */
-const COVER_ANGLE: CameraAngle = "threeQuarter";
+const COVER_POSITION = 0;
+/** Covers paid per hour for all resellers, so a burst cannot drain the credit (14/12/2026). */
+export const MAX_COVERS_PER_HOUR = 100;
+const HOUR_IN_MS = 60 * 60 * 1000;
 
-export function photoRequestFor(position: number, attempt: number): PhotoRequest {
-  if (position === 0) {
-    return { angle: COVER_ANGLE, whiteBackground: true };
-  }
-
-  return {
-    angle: GALLERY_ANGLES[(attempt - 1) % GALLERY_ANGLES.length] ?? "front",
-    whiteBackground: false,
-  };
+export function galleryAngleFor(attempt: number): CameraAngle {
+  return GALLERY_ANGLES[(attempt - 1) % GALLERY_ANGLES.length] ?? "front";
 }
 
 async function loadSourcePhoto(download: DownloadImage, source: string | null) {
@@ -123,15 +124,6 @@ async function describe(
   return { kind: "ready", result: { ...usage, description: value } };
 }
 
-/** A gallery photo that repeats tries the angles its attempts did not ask for, in order. */
-function retryAnglesFor(photo: PhotoRequest): readonly CameraAngle[] {
-  if (photo.whiteBackground) {
-    return COVER_RETRY_ANGLES;
-  }
-
-  return GALLERY_ANGLES.filter((angle) => angle !== photo.angle);
-}
-
 async function referencesFor(
   database: Database,
   draft: DraftJob,
@@ -147,7 +139,9 @@ async function referencesFor(
     kind: "supplier",
     image: supplierPhoto,
     tooSimilarBelow:
-      draft.photoPosition === 0 ? COVER_TOO_SIMILAR_BELOW : SAME_SCENE_TOO_SIMILAR_BELOW,
+      draft.photoPosition === COVER_POSITION
+        ? COVER_TOO_SIMILAR_BELOW
+        : SAME_SCENE_TOO_SIMILAR_BELOW,
   };
   const attempts = earlier.flatMap(({ image }): PhotoReference[] =>
     image === null
@@ -157,25 +151,135 @@ async function referencesFor(
   return [supplier, ...attempts];
 }
 
-async function photograph(
-  database: Database,
-  provider: Provider,
-  download: DownloadImage,
-  draft: DraftJob,
-): Promise<Outcome> {
-  const reference = await loadSourcePhoto(download, draft.sourceImageUrl);
+interface PhotoJob {
+  readonly database: Database;
+  readonly provider: Provider;
+  readonly draft: DraftJob;
+  readonly supplierPhoto: Photo;
+}
 
-  if (reference === null) {
-    return { kind: "failed", reason: "source_unavailable", usage: null };
+/** Whether the covers paid in the last hour, or running ahead of this one, reached the limit. */
+async function isCoverLimitReached(database: Database, draftId: string): Promise<boolean> {
+  const since = new Date(Date.now() - HOUR_IN_MS);
+  const paid = await countCoversPaidOrAhead(database, { draftId, since });
+
+  if (paid < MAX_COVERS_PER_HOUR) {
+    return false;
   }
 
-  const photo = photoRequestFor(draft.photoPosition, draft.attempt);
+  logger.warn("listing_ai.cover_hourly_limit", { draftId, paid, limit: MAX_COVERS_PER_HOUR });
+  return true;
+}
+
+/**
+ * The supplier photo's fingerprint, or none when we cannot measure it (damaged, or too large for
+ * us): the image AI may still read it, so it must not cost the reseller her cover.
+ */
+async function supplierFingerprints(draft: DraftJob, supplierPhoto: Photo): Promise<string[]> {
+  try {
+    return [await coverFingerprint(supplierPhoto.bytes)];
+  } catch (error) {
+    logger.warn("listing_ai.supplier_photo_unmeasurable", {
+      draftId: draft.id,
+      reason: error instanceof Error ? error.message : "unknown",
+    });
+    return [];
+  }
+}
+
+type CheckAccess = Pick<Parameters<typeof checkSameProduct>[0], "apiKey" | "fetchImplementation">;
+
+const REFUSALS_REPORTED_ELSEWHERE: ReadonlySet<ProviderRefusal> = new Set([
+  "out_of_credit",
+  "rate_limited",
+]);
+
+/**
+ * Without the check no new cover is accepted, for any reseller, and each try still pays for its
+ * photo: the team must hear that it is the check that is down, not the photo.
+ */
+function reportCheckUnavailable(error: unknown, draft: DraftJob): void {
+  const provider = error instanceof ListingAiProviderError ? error : null;
+
+  if (provider !== null && REFUSALS_REPORTED_ELSEWHERE.has(provider.refusal)) {
+    return;
+  }
+
+  logger.error("listing_ai.cover_check_unavailable", {
+    draftId: draft.id,
+    tenantId: draft.tenantId,
+    status: provider?.status,
+    providerCode: provider?.errorCode.code,
+    cause: error instanceof Error ? error.message : "unknown",
+    reason:
+      "A IA que confere se a capa mostra o mesmo produto não atendeu, e sem ela nenhuma capa nova é aceita. Confira na conta da IA de imagem se a chave pode usar o modelo de conferência.",
+  });
+}
+
+async function checkCover(
+  { draft, supplierPhoto }: PhotoJob,
+  access: CheckAccess,
+  image: Uint8Array,
+): ReturnType<typeof checkSameProduct> {
+  const aiPhoto = { bytes: image, mimeType: "image/png" };
+
+  try {
+    return await checkSameProduct({ ...access, supplierPhoto, aiPhoto });
+  } catch (error) {
+    reportCheckUnavailable(error, draft);
+    throw error;
+  }
+}
+
+/** The reseller's own cover: unlike the supplier's and every other reseller's, same product. */
+async function photographCover(job: PhotoJob, access: CheckAccess): Promise<Outcome> {
+  const { database, provider, draft, supplierPhoto } = job;
+  const references = await referencesFor(database, draft, supplierPhoto.bytes);
+  const supplierPrint = await supplierFingerprints(draft, supplierPhoto);
+  const { cover, usage, error } = await makeDistinctCover({
+    draftId: draft.id,
+    scenes: coverScenes({
+      tenantId: draft.tenantId,
+      productId: draft.supplierProductId,
+      draftId: draft.id,
+      attempt: draft.attempt,
+    }),
+    generate: (scene) => provider.image(supplierPhoto, coverPrompt(scene)),
+    // Read again on each try: other resellers' covers get ready during the minutes the AI takes.
+    place: async (image) => {
+      const covers = await listCoverFingerprints(database, draft.supplierProductId);
+      return placedUnlike(image, [...supplierPrint, ...covers], seedFrom(draft.id));
+    },
+    check: (image) => checkCover(job, access, image),
+    distinctness: async (image) =>
+      (await photoDistinctness(
+        { draftId: draft.id, references, difference: photoDifference },
+        image,
+        "cover",
+      )) ?? Number.POSITIVE_INFINITY,
+  });
+
+  if (cover === null) {
+    const reason = error === null ? "generation_failed" : failureOf(error, draft);
+    return { kind: "failed", reason, usage };
+  }
+
+  const { image, fingerprint } = cover;
+  return {
+    kind: "ready",
+    result: { ...usage, image, imageMimeType: "image/png", coverFingerprint: fingerprint },
+  };
+}
+
+async function photographGallery(job: PhotoJob): Promise<Outcome> {
+  const { database, provider, draft, supplierPhoto: reference } = job;
+  const firstAngle = galleryAngleFor(draft.attempt);
   const { value, usage } = await photoUnlikeEarlier({
     draftId: draft.id,
-    firstAngle: photo.angle,
-    retryAngles: retryAnglesFor(photo),
+    firstAngle,
+    retryAngles: GALLERY_ANGLES.filter((angle) => angle !== firstAngle),
     references: await referencesFor(database, draft, reference.bytes),
-    generate: (angle) => provider.image(reference, { ...photo, angle }),
+    generate: (angle) => provider.image(reference, galleryPrompt(angle)),
     difference: photoDifference,
   });
 
@@ -233,8 +337,37 @@ async function generate(
     return writeListingTitle(dependencies.database, provider, draft, textAttempt);
   }
 
+  return photograph(dependencies, provider, dependencies.keys.openAiApiKey, draft);
+}
+
+async function photograph(
+  dependencies: ListingAiDraftDependencies,
+  provider: Provider,
+  openAiApiKey: string,
+  draft: DraftJob,
+): Promise<Outcome> {
+  const { database } = dependencies;
+  const isCover = draft.photoPosition === COVER_POSITION;
+
+  if (isCover && (await isCoverLimitReached(database, draft.id))) {
+    return { kind: "failed", reason: "rate_limited", usage: null };
+  }
+
   const download = dependencies.downloadImage ?? downloadPublicImage(resolveHostWithDns);
-  return photograph(dependencies.database, provider, download, draft);
+  const supplierPhoto = await loadSourcePhoto(download, draft.sourceImageUrl);
+
+  if (supplierPhoto === null) {
+    return { kind: "failed", reason: "source_unavailable", usage: null };
+  }
+
+  const job: PhotoJob = { database, provider, draft, supplierPhoto };
+
+  if (isCover) {
+    const fetchImplementation = dependencies.fetchImplementation ?? fetch;
+    return photographCover(job, { apiKey: openAiApiKey, fetchImplementation });
+  }
+
+  return photographGallery(job);
 }
 
 /** The team screens say which AI failed by what it does, never by the service name. */

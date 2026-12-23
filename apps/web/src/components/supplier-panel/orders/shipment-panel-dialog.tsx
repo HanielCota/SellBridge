@@ -31,17 +31,26 @@ import {
 } from "@/features/fulfillment/shipping-block";
 import { PreparationHoldAlert } from "./preparation-hold-alert";
 import { displayBuyerName } from "@/features/orders/buyer-name";
-import { channelDispatch } from "@/features/supplier-panel/orders/channel-dispatch";
+import {
+  type ChannelCodeLookup,
+  channelCodeLookup,
+  channelDispatch,
+} from "@/features/supplier-panel/orders/channel-dispatch";
 import { channelLabel } from "@/features/supplier-panel/orders/channel-labels";
+import { dispatchesFromMarketplace } from "@/features/supplier-panel/orders/marketplace-dispatch";
 import { dispatchInvoiceReminder } from "@/features/supplier-panel/orders/dispatch-invoice-reminder";
 import { orderSteps } from "@/features/supplier-panel/orders/order-steps";
 import { receivableText } from "@/features/supplier-panel/orders/receivable-text";
 import { refreshAfterLabel } from "@/features/supplier-panel/orders/label-refresh";
 import {
+  dispatchTrackingCodeQueryOptions,
   supplierOrdersKey,
   supplierPanelShipmentQueryOptions,
 } from "@/features/supplier-panel/orders/orders.queries";
-import { useSupplierShipmentUpdate } from "@/features/supplier-panel/orders/use-order-actions";
+import {
+  useMarketplaceDispatch,
+  useSupplierShipmentUpdate,
+} from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { Link } from "@tanstack/react-router";
@@ -276,9 +285,42 @@ function hasChannelLabel(shipment: PanelShipment): boolean {
   return isLabelMarketplace(shipment.marketplace) && !shipment.splitOrder && !shipment.manualSale;
 }
 
+/**
+ * The code of a parcel about to ship on the marketplace label, read when the parcel holds none.
+ * It never stops the panel: while it runs or when it fails, only the field says so.
+ */
+function useChannelCode(
+  supplierId: string,
+  shipmentId: string,
+  shipment: PanelShipment | undefined,
+): ChannelCodeLookup | null {
+  const asks =
+    shipment !== undefined &&
+    shipment.status === "ready" &&
+    shipment.trackingCode === null &&
+    dispatchesFromMarketplace(shipment) &&
+    !isPreparationStopped(shipment);
+  const query = useQuery({
+    ...dispatchTrackingCodeQueryOptions(supplierId, shipmentId),
+    enabled: asks,
+  });
+  if (!asks) {
+    return null;
+  }
+  return channelCodeLookup(shipment.marketplace, {
+    code: query.data,
+    failure: query.isError ? errorMessage(query.error) : null,
+  });
+}
+
 /** Before dispatch only the marketplace writes the tracking: people type it when shipping. */
-function dispatchFromChannel(shipment: PanelShipment, dispatched: boolean) {
+function dispatchFromChannel(
+  shipment: PanelShipment,
+  dispatched: boolean,
+  lookup: ChannelCodeLookup | null,
+) {
   return channelDispatch({
+    lookup,
     marketplace: shipment.marketplace,
     carrier: shipment.carrier,
     trackingCode: shipment.trackingCode,
@@ -339,9 +381,21 @@ function StockMark({
   return null;
 }
 
+/** Where the label of a parcel comes from when it is not printed here. */
+function OtherLabelNotice({ shipment, waiting }: { shipment: PanelShipment; waiting: boolean }) {
+  return (
+    <>
+      {shipment.splitOrder ? <SplitLabelNotice /> : null}
+      {shipment.manualSale && waiting ? <ManualSaleLabelNotice /> : null}
+    </>
+  );
+}
+
 function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId: string }) {
   const query = useQuery(supplierPanelShipmentQueryOptions(supplierId, shipmentId));
   const onUpdate = useSupplierShipmentUpdate(supplierId);
+  const dispatch = useMarketplaceDispatch(supplierId, shipmentId);
+  const channelCode = useChannelCode(supplierId, shipmentId, query.data);
   if (query.isPending) {
     return (
       <output className="block space-y-3" aria-busy="true" aria-label="Carregando pedido">
@@ -357,7 +411,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
   const hold = query.data.preparationHold;
   const blocked = isPreparationStopped(query.data);
   const tracked = DISPATCHED_FULFILLMENT_STATUSES.includes(query.data.status);
-  const fromChannel = dispatchFromChannel(query.data, tracked);
+  const fromChannel = dispatchFromChannel(query.data, tracked, channelCode);
   return (
     <div className="space-y-4">
       <OrderFacts shipment={query.data} />
@@ -370,8 +424,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         resellerNote={query.data.resellerNote}
       />
       <StopAlert saleStop={saleStop} hold={hold} shipment={query.data} />
-      {query.data.splitOrder ? <SplitLabelNotice /> : null}
-      {query.data.manualSale && !tracked && !blocked ? <ManualSaleLabelNotice /> : null}
+      <OtherLabelNotice shipment={query.data} waiting={!tracked && !blocked} />
       {tracked ? <SupplierParcelTracking supplierId={supplierId} shipmentId={shipmentId} /> : null}
       <ShipmentPanel
         shipment={{ ...query.data, ...fromChannel }}
@@ -380,6 +433,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         blocked={blocked}
         showHistory={!tracked}
         onUpdate={onUpdate}
+        marketplaceDispatch={dispatchesFromMarketplace(query.data) ? dispatch : null}
       >
         {!hasChannelLabel(query.data) || blocked ? null : (
           <MarketplaceLabelForm

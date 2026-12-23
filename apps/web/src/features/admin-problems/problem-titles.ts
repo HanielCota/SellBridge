@@ -36,6 +36,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "listing_ai.provider_key_refused": "A chave da IA dos anúncios foi recusada",
   "listing_ai.provider_not_configured": "A IA dos anúncios está sem chave no robô",
   "listing_ai.listings_held_without_credit": "IA sem crédito: anúncios parados",
+  "listing_ai.cover_check_unavailable":
+    "A IA que confere as capas falhou: sem ela, nenhuma capa nova é aceita",
   "listing_ai.cover_gave_up": "Um anúncio parou porque a IA não fez a foto da capa",
   "listing.persist_after_publish_failed": "Anúncio publicado, mas não salvo no SellBridge",
   "listing.shopee_group_failed": "Um anúncio com variações não foi publicado na Shopee",
@@ -53,7 +55,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "claim.sweep_claim_failed": "Uma reclamação do Mercado Livre não foi lida",
   "claim.sweep_store_failed": "As reclamações de uma loja do Mercado Livre não foram lidas",
   "claim.sweep_store_skipped": "Uma loja do Mercado Livre ficou de fora da leitura de reclamações",
-  "web.label_refused": "Uma etiqueta não foi gerada por um erro do SellBridge",
+  "web.label_refused": "Uma etiqueta do marketplace não foi gerada",
+  "supplier_panel.label_refused": "Uma etiqueta da impressão em lote não foi gerada",
   "web.label_slow": "Uma etiqueta não saiu depois de 10 minutos esperando o marketplace",
   "partner_accounts.cpf_notice_failed":
     "Conta ligada pelo CPF, mas o e-mail de aviso ao dono antigo não saiu",

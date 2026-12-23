@@ -1,4 +1,5 @@
 import { randomInt, randomUUID } from "node:crypto";
+import { EventEmitter, once } from "node:events";
 import { readFile } from "node:fs/promises";
 import { PDFDocument, PDFName, PDFString } from "@cantoo/pdf-lib";
 import { expect, type Page, test } from "@playwright/test";
@@ -6,6 +7,7 @@ import {
   orderItems,
   orders,
   orderShipments,
+  shipmentEvents,
   organization,
   storeConnections,
   supplierProducts,
@@ -19,10 +21,12 @@ import { tokenCipher } from "./marketplaces.server";
 import {
   E2E_SHOPEE_DROPOFF_PREFIX,
   E2E_SHOPEE_NO_PICKUP_PREFIX,
+  E2E_SHOPEE_NO_TRACKING_PREFIX,
   E2E_SHOPEE_ORDER_PREFIX,
   E2E_SHOPEE_SHOP_ID,
   E2E_SHOPEE_SLOW_DOCUMENT_PREFIX,
   E2E_SHOPEE_SUPPLIER_ADDRESS,
+  E2E_SHOPEE_TRACKING_CODE,
 } from "./shopee.fixture";
 import { STAND_IN_NOTE_KEY } from "./label-pdf.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
@@ -291,4 +295,179 @@ test("o fornecedor imprime juntas as etiquetas da Shopee, gera de novo a que dem
   expect(nextPages).toEqual(
     expect.arrayContaining([`Etiqueta Shopee ${nextDropOff}`, `Etiqueta Shopee ${lastDropOff}`]),
   );
+});
+
+/** What the database keeps of the parcel of one order. */
+async function savedParcel(orderNumber: string) {
+  const [parcel] = await database
+    .select({
+      status: orderShipments.status,
+      carrier: orderShipments.carrier,
+      trackingCode: orderShipments.trackingCode,
+    })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(eq(orders.externalOrderId, orderNumber));
+  return parcel;
+}
+
+async function openParcel(page: Page, orderNumber: string) {
+  await page
+    .getByRole("button", { name: `Pedido ${orderNumber}` })
+    .filter({ visible: true })
+    .click();
+  const dialog = page.getByRole("dialog");
+  return {
+    dialog,
+    carrier: dialog.getByLabel("Transportadora"),
+    code: dialog.getByLabel("Código de rastreio"),
+    ship: dialog.getByRole("button", { name: "Marcar como enviado", exact: true }),
+  };
+}
+
+test("o pacote da Shopee abre com transportadora e código preenchidos e sai sem digitar nada", async ({
+  page,
+}) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+
+  const parcel = await openParcel(page, orderNumber);
+
+  await expect(parcel.code).toHaveValue(E2E_SHOPEE_TRACKING_CODE);
+  await expect(parcel.carrier).toHaveValue("Envio da Shopee");
+  await expect(parcel.dialog.getByText("Veio da Shopee: confira")).toBeVisible();
+  await parcel.ship.click();
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({
+      status: "shipped",
+      carrier: "Envio da Shopee",
+      trackingCode: E2E_SHOPEE_TRACKING_CODE,
+    });
+});
+
+test("o código digitado pelo fornecedor vale mais que o da Shopee", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+  // The read answers only after the supplier typed: it must not replace what is in the field.
+  const supplier = new EventEmitter();
+  const typed = once(supplier, "typed");
+  await page.route(/_serverFn/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    if (body.includes(E2E_SHOPEE_TRACKING_CODE)) {
+      await typed;
+    }
+    await route.fulfill({ response, body });
+  });
+
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("Buscando o código...")).toBeVisible();
+  await parcel.code.fill("BR123456789XX");
+  supplier.emit("typed");
+  await page.unrouteAll({ behavior: "wait" });
+  await expect(parcel.dialog.getByText("Buscando o código...")).toBeHidden();
+
+  await expect(parcel.code).toHaveValue("BR123456789XX");
+  await parcel.ship.click();
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });
+});
+
+test("sem código na Shopee, o campo diz o motivo, o pacote não sai vazio e dá para digitar", async ({
+  page,
+}) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const reason = "A Shopee ainda não liberou o código de rastreio deste pacote.";
+
+  const parcel = await openParcel(page, orderNumber);
+
+  await expect(parcel.dialog.getByText(reason)).toBeVisible();
+  await expect(parcel.code).toHaveValue("");
+  await parcel.ship.click();
+  await expect(parcel.dialog.getByRole("alert").filter({ hasText: reason })).toBeVisible();
+  expect((await savedParcel(orderNumber))?.status).toBe("ready");
+  await parcel.code.fill("BR123456789XX");
+  await parcel.ship.click();
+  await expect
+    .poll(() => savedParcel(orderNumber))
+    .toEqual({ status: "shipped", carrier: "Envio da Shopee", trackingCode: "BR123456789XX" });
+});
+
+test("o motivo da recusa some quando o código da Shopee chega sozinho", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const parcel = await openParcel(page, orderNumber);
+  await parcel.ship.click();
+  const refusal = parcel.dialog.getByRole("alert").filter({ hasText: "ainda não liberou" });
+  await expect(refusal).toBeVisible();
+
+  const [order] = await database
+    .select({ id: orders.id })
+    .from(orders)
+    .where(eq(orders.externalOrderId, orderNumber));
+  if (order === undefined) throw new Error("Order missing");
+  await database
+    .update(orderShipments)
+    .set({ trackingCode: E2E_SHOPEE_TRACKING_CODE })
+    .where(eq(orderShipments.orderId, order.id));
+
+  // The open panel reads the parcel again every 15 seconds.
+  await expect(parcel.code).toHaveValue(E2E_SHOPEE_TRACKING_CODE, { timeout: 25_000 });
+  await expect(refusal).toBeHidden();
+});
+
+test("a recusa que chega com a janela já fechada ainda é avisada", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_NO_TRACKING_PREFIX);
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("ainda não liberou")).toBeVisible();
+  const supplier = new EventEmitter();
+  const closed = once(supplier, "closed");
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() === "POST") {
+      await closed;
+    }
+    await route.continue();
+  });
+
+  await parcel.ship.click();
+  await expect(parcel.ship).toBeDisabled();
+  // A code typed now would not go with the request that already left.
+  await expect(parcel.code).toBeEditable({ editable: false });
+  await page.keyboard.press("Escape");
+  await expect(parcel.dialog).toBeHidden();
+  supplier.emit("closed");
+
+  await expect(page.getByText("ainda não liberou o código de rastreio")).toBeVisible();
+});
+
+test("tentar de novo depois da conexão cair não envia o pacote duas vezes", async ({ page }) => {
+  const orderNumber = await supplierWithSale(page, E2E_SHOPEE_DROPOFF_PREFIX);
+  let droppedAnswers = 0;
+  await page.route(/_serverFn/, async (route) => {
+    const response = await route.fetch();
+    const body = await response.text();
+    const isDispatch = route.request().method() === "POST" && body.includes("statusChanged");
+    if (body.includes(E2E_SHOPEE_TRACKING_CODE) || (isDispatch && droppedAnswers === 0)) {
+      droppedAnswers += isDispatch ? 1 : 0;
+      await route.abort();
+      return;
+    }
+    await route.fulfill({ response, body });
+  });
+  const parcel = await openParcel(page, orderNumber);
+  await expect(parcel.dialog.getByText("Sem conexão")).toBeVisible();
+  await parcel.dialog.getByLabel("Observação da etapa (opcional)").fill("Deixei na agência");
+
+  await parcel.ship.click();
+  await expect(parcel.dialog.getByRole("alert").filter({ hasText: "Sem conexão" })).toBeVisible();
+  await parcel.ship.click();
+
+  await expect(page.getByText("Envio atualizado")).toBeVisible();
+  const steps = await database
+    .select({ note: shipmentEvents.note })
+    .from(shipmentEvents)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentEvents.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(eq(orders.externalOrderId, orderNumber));
+  expect(steps).toEqual([{ note: "Deixei na agência" }]);
+  await page.unrouteAll({ behavior: "ignoreErrors" });
 });
