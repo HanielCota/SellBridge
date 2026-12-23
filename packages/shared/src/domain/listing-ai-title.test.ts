@@ -12,7 +12,14 @@ import {
 const SOURCE = "Kit 10 Panos de Prato Algodão Feminino Floral 40x60cm";
 
 function candidate(title: string, overrides: Partial<AiTitleCandidate> = {}): AiTitleCandidate {
-  return { title, sourceTitle: SOURCE, brand: null, otherTitles: [], ...overrides };
+  return {
+    title,
+    sourceTitle: SOURCE,
+    brand: null,
+    sheetFacts: [],
+    otherTitles: [],
+    ...overrides,
+  };
 }
 
 describe("aiTitleRefusal", () => {
@@ -30,10 +37,74 @@ describe("aiTitleRefusal", () => {
     expect(aiTitleRefusal(candidate(title))).toBe("length");
   });
 
-  it("refuses the supplier's own words in another order", () => {
-    const title = "Panos de Prato Kit 10 Algodão Feminino Floral 40x60cm";
+  it("accepts the supplier's words in another order, the natural rewrite of a short name", () => {
+    const refusal = aiTitleRefusal({
+      title: "Tênis Feminino Casual",
+      sourceTitle: "Tênis Casual Feminino",
+      brand: null,
+      sheetFacts: [],
+      otherTitles: [],
+    });
 
-    expect(aiTitleRefusal(candidate(title))).toBe("same_as_supplier");
+    expect(refusal).toBeNull();
+  });
+
+  it.each([
+    ["another colour", "Tênis Feminino Casual Azul 36"],
+    ["one more colour", "Tênis Feminino Casual Rosa e Branco 36"],
+    ["no colour", "Tênis Feminino Casual Leve 36"],
+  ])("refuses a title of a pink shoe with %s", (_case, title) => {
+    const refusal = aiTitleRefusal({
+      title,
+      sourceTitle: "Tênis Casual Feminino Rosa 36",
+      brand: null,
+      sheetFacts: ["Azul"],
+      otherTitles: [],
+    });
+
+    expect(refusal).toBe("color_changed");
+  });
+
+  it("keeps a colour written in another gender", () => {
+    const refusal = aiTitleRefusal({
+      title: "Boné Trucker na Cor Preta",
+      sourceTitle: "Boné Trucker Preto",
+      brand: null,
+      sheetFacts: [],
+      otherTitles: [],
+    });
+
+    expect(refusal).toBeNull();
+  });
+
+  it.each([
+    [["Preto"], null],
+    [[], "color_changed"],
+  ])(
+    "adds a colour to a title without one only from the product sheet %j",
+    (sheetFacts, expected) => {
+      const refusal = aiTitleRefusal({
+        title: "Tênis Feminino Casual Preto",
+        sourceTitle: "Tênis Casual Feminino",
+        brand: null,
+        sheetFacts,
+        otherTitles: [],
+      });
+
+      expect(refusal).toBe(expected);
+    },
+  );
+
+  it("refuses the supplier's title even with other case, accents or punctuation", () => {
+    const refusal = aiTitleRefusal({
+      title: "TENIS CASUAL - FEMININO",
+      sourceTitle: "Tênis Casual Feminino",
+      brand: null,
+      sheetFacts: [],
+      otherTitles: [],
+    });
+
+    expect(refusal).toBe("same_as_supplier");
   });
 
   it("refuses a title another reseller already uses for the product", () => {

@@ -158,10 +158,16 @@ export const listingTargets = pgTable(
     descriptionFailedAt: timestamp({ withTimezone: true }),
     descriptionAttempts: integer().notNull().default(0),
     /**
-     * When the reseller last asked to try again: AI cover failures before it no longer count
-     * towards giving up, so each "Tentar de novo" gets fresh tries. Null counts them all.
+     * When the publication was created or the reseller last asked to try again: AI cover, title and
+     * description failures before it do not count towards giving up, so neither an earlier
+     * publication of the product nor an earlier try uses up its tries. Null counts them all.
      */
     coverTriesFrom: timestamp({ withTimezone: true }),
+    /**
+     * When SellBridge ended this publication for good: it never went out and nothing sends it
+     * again. The product can be published anew, and that publication takes this one's place.
+     */
+    closedAt: timestamp({ withTimezone: true }),
     /**
      * When the reseller asked to delete the publication; null otherwise. It can still be undone for
      * a few seconds, then the worker ends it on the marketplace and removes the row.

@@ -115,7 +115,7 @@ describe("reserveListingAiDraft", () => {
 });
 
 describe("title draft acceptance", () => {
-  it("accepts only one of two simultaneous titles with the same words", async () => {
+  it("accepts only one of two simultaneous titles that read the same", async () => {
     const request = { ...coverRequest(tenantA), kind: "title" as const, sourceImageUrl: null };
     const [first, second] = await Promise.all([
       reserveListingAiDraft(database, request),
@@ -126,7 +126,7 @@ describe("title draft acceptance", () => {
     }
     const outcomes = await Promise.all([
       completeListingAiDraft(database, first.id, { title: "Tenis para Corrida Leve" }),
-      completeListingAiDraft(database, second.id, { title: "Corrida Leve Tenis para" }),
+      completeListingAiDraft(database, second.id, { title: "TÊNIS para corrida leve" }),
     ]);
 
     expect(outcomes.toSorted()).toEqual(["failed", "ready"]);
@@ -139,7 +139,7 @@ describe("title draft acceptance", () => {
     ).toEqual([expect.objectContaining({ failureReason: "unsupported_claims", title: null })]);
   });
 
-  it("refuses only the words of the 50 newest titles, so a product never runs out of titles", async () => {
+  it("refuses only the 50 newest titles, so a product never runs out of titles", async () => {
     const now = Date.now();
     const titles = Array.from({ length: 51 }, (_, index) => "Tenis de Corrida Linha " + index);
     await database.insert(listings).values(

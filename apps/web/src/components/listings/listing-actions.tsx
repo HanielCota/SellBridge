@@ -11,7 +11,6 @@ import {
 } from "@/components/icons/solar";
 import { Icon, type IconData } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
-import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { type ReactNode, useState } from "react";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
@@ -28,6 +27,7 @@ import {
   isBeingDeleted,
   listingNamedState,
   listingRunState,
+  storeStatusLabel,
   type ListingNamedState,
   type ListingRunState,
 } from "@/features/listings/listing-health";
@@ -190,7 +190,7 @@ function StoreRowContent({ store }: { store: ListingStore }) {
     <>
       <MarketplaceMark marketplace={store.marketplace} className="size-5 rounded-md" />
       <span className="min-w-0 flex-1 truncate">{store.storeName}</span>
-      <span className="sr-only">, {LISTING_STATUS_LABELS[store.status]}</span>
+      <span className="sr-only">, {storeStatusLabel(store)}</span>
       {store.externalUrl ? (
         <Icon
           icon={ArrowRightUpIcon}
@@ -225,7 +225,7 @@ function StoresSection({ row }: { row: ListingOverviewRow }) {
             </a>
           </DropdownMenuItem>
         ) : (
-          <DropdownMenuItem key={store.id} title={LISTING_STATUS_LABELS[store.status]}>
+          <DropdownMenuItem key={store.id} title={storeStatusLabel(store)}>
             <StoreRowContent store={store} />
           </DropdownMenuItem>
         ),

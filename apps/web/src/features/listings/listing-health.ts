@@ -5,6 +5,8 @@ import {
 } from "@sellbridge/shared/catalog-availability";
 import { AI_COVER_WAITING_REASON, isCoverChoiceNeeded } from "@sellbridge/shared/listing-ai";
 import { LISTING_PAUSE_REASON_LABELS } from "@sellbridge/shared/listing-pause-reasons";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
+import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { currentShopeeRefusal } from "@sellbridge/shared/shopee-attributes";
 
 export type ListingHealthTone = "live" | "error" | "attention" | "busy" | "paused";
@@ -87,11 +89,19 @@ function disconnectedLabel(stores: readonly ListingStoreStatus[]): string {
 
 /** Whether a store of the listing was disconnected, so reconnecting it is the way back. */
 export function hasDisconnectedStore(row: ListingOverviewRow): boolean {
-  return row.stores.some((store) => store.storeDisconnected);
+  return row.stores.some((store) => store.storeDisconnected && !store.closed);
+}
+
+/** The card status of a publication SellBridge ended before it went out. */
+const CLOSED_LABEL = "Encerrado";
+
+/** One store's status in words; an ended publication is not an error to fix. */
+export function storeStatusLabel(store: ListingStoreStatus): string {
+  return store.closed ? CLOSED_LABEL : LISTING_STATUS_LABELS[store.status];
 }
 
 /**
- * Problems first: a product the supplier no longer offers (whatever the stores say, it is the
+ * An ended publication first: nothing brings it back. Then problems: a product the supplier no longer offers (whatever the stores say, it is the
  * cause), a disconnected store (nothing on it syncs until it is reconnected), a failed store, a supplier out of stock, then work in progress and pauses. Only when
  * nothing needs attention does the card say where the product is live.
  */
@@ -108,6 +118,21 @@ export function listingHealth(row: ListingOverviewRow): ListingHealth {
 }
 
 function publicationHealth(row: ListingOverviewRow): ListingHealth {
+  const closed = row.stores.filter((store) => store.closed);
+  if (closed.length === 0) {
+    return openPublicationHealth(row);
+  }
+  const open = row.stores.filter((store) => !store.closed);
+  if (open.length === 0) {
+    return { tone: "error", label: CLOSED_LABEL, reason: CLOSED_LISTING_REASON };
+  }
+  // The other stores still sell, so the card speaks for them.
+  const health = openPublicationHealth({ ...row, stores: open });
+  const closedNote = `${CLOSED_LABEL} ${whereLabel(closed)}. Para vender lá, publique de novo pelo Catálogo.`;
+  return { ...health, reason: health.reason ?? closedNote };
+}
+
+function openPublicationHealth(row: ListingOverviewRow): ListingHealth {
   if (row.unavailable !== null) {
     return {
       tone: "attention",
@@ -189,7 +214,7 @@ export function listingRunState(row: ListingOverviewRow): ListingRunState {
 }
 
 /** The word a card shows for its state: a listing no store took reads as never published. */
-export type ListingNamedState = ListingRunState | "failed" | "removing";
+export type ListingNamedState = ListingRunState | "failed" | "removing" | "closed";
 
 /**
  * The state the card names. A live or paused listing the supplier's catalog stops is paused by
@@ -200,6 +225,9 @@ export type ListingNamedState = ListingRunState | "failed" | "removing";
 export function listingNamedState(row: ListingOverviewRow): ListingNamedState {
   if (isBeingDeleted(row)) {
     return "removing";
+  }
+  if (row.stores.length > 0 && row.stores.every((store) => store.closed)) {
+    return "closed";
   }
   const countsAsPaused = storesWith(row.stores, ["published", "paused"]).length > 0;
   if (row.unavailable !== null && countsAsPaused) {

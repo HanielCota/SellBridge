@@ -16,6 +16,7 @@ import {
 } from "../schema/index.ts";
 import { assertBillingCapacity } from "./billing.ts";
 import { throwWhenModelStoreClosed } from "./catalog-closed-store.ts";
+import { removeClosedListings } from "./closed-listings.ts";
 import { listingIdempotencyKey } from "./listings.ts";
 import { assertPrivateProductPublication } from "./private-product-publication.ts";
 import { availableStock } from "./sql/available-stock.ts";
@@ -376,6 +377,7 @@ async function insertFamilyListing(
         listingId: listing.id,
         storeConnectionId,
         idempotencyKey: listingIdempotencyKey(listing.id, storeConnectionId),
+        coverTriesFrom: sql`now()`,
         shopeeGroupId: shopeeGroups.get(storeConnectionId) ?? null,
       })),
     )
@@ -403,6 +405,7 @@ async function assertNoShopeeListing(
       and(
         eq(listingTargets.tenantId, tenantId),
         inArray(listingTargets.storeConnectionId, storeIds),
+        isNull(listingTargets.closedAt),
         or(eq(listingFamilies.modelId, modelId), eq(supplierProducts.modelId, modelId)),
       ),
     )
@@ -503,6 +506,7 @@ async function planSelectionGrid(
   const stores = await lockChosenStores(transaction, tenantId, storeConnectionIds);
   const productIds = input.listings.map(({ supplierProductId }) => supplierProductId);
   await assertSelectionProducts(transaction, productIds);
+  await removeClosedListings(transaction, tenantId, productIds, storeConnectionIds);
   const { planned: byStore, skipped } = planFamilyListings(
     input.listings,
     stores,
@@ -562,6 +566,7 @@ async function planModelGrid(
     .map(({ id }) => id);
   const otherStores = stores.filter(({ marketplace }) => marketplace !== "shopee");
   const productIds = input.listings.map(({ supplierProductId }) => supplierProductId);
+  await removeClosedListings(transaction, tenantId, productIds, storeConnectionIds);
   await assertNoShopeeListing(transaction, tenantId, input.modelId, shopeeIds);
   await assertCombinationsOfModel(transaction, input.modelId, productIds, shopeeIds.length > 0);
 

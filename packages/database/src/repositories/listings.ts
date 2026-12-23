@@ -23,6 +23,7 @@ import type { CatalogAvailability } from "@sellbridge/shared/catalog-availabilit
 import type { Database, DatabaseExecutor, Transaction } from "../client.ts";
 import { hasActiveTargets } from "./active-targets.ts";
 import { recordApiEvent } from "./api-events.ts";
+import { removeClosedListings } from "./closed-listings.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
 import { supplierOpenColumn, supplierReceivingRuleMet } from "./sql/sellable.ts";
 import { storeSupplierIds } from "./sql/store-supplier-match.ts";
@@ -70,7 +71,7 @@ export function listingIdempotencyKey(listingId: string, storeConnectionId: stri
   return `${listingId}:${storeConnectionId}`;
 }
 
-/** The tenant's stores that already carry a listing of this product, by name. */
+/** The tenant's stores that already carry a listing of this product, by name; ended ones don't count. */
 export async function storesListingProduct(
   executor: DatabaseExecutor,
   tenantId: string,
@@ -82,7 +83,11 @@ export async function storesListingProduct(
     .innerJoin(listings, eq(listings.id, listingTargets.listingId))
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))
     .where(
-      and(eq(listingTargets.tenantId, tenantId), eq(listings.supplierProductId, supplierProductId)),
+      and(
+        eq(listingTargets.tenantId, tenantId),
+        eq(listings.supplierProductId, supplierProductId),
+        isNull(listingTargets.closedAt),
+      ),
     )
     .orderBy(asc(storeConnections.shopName), asc(storeConnections.id));
 }
@@ -133,6 +138,12 @@ export async function createListingWithTargets(
   return database.transaction(async (transaction) => {
     const { billing = null, ...values } = input;
     await assertNotListedYet(transaction, tenantId, values.supplierProductId, storeConnectionIds);
+    await removeClosedListings(
+      transaction,
+      tenantId,
+      [values.supplierProductId],
+      storeConnectionIds,
+    );
     await assertPrivateProductPublication(
       transaction,
       tenantId,
@@ -165,6 +176,7 @@ export async function createListingWithTargets(
           listingId: listing.id,
           storeConnectionId,
           idempotencyKey: listingIdempotencyKey(listing.id, storeConnectionId),
+          coverTriesFrom: sql`now()`,
         })),
       )
       .returning({ id: listingTargets.id });
@@ -353,6 +365,7 @@ function lockShopeeGroup(transaction: Transaction, tenantId: string, groupId: st
       coverTriesFrom: listingTargets.coverTriesFrom,
       pauseRequested: listingTargets.pauseRequested,
       removalRequestedAt: listingTargets.removalRequestedAt,
+      closedAt: listingTargets.closedAt,
     })
     .from(listingTargets)
     .where(and(eq(listingTargets.tenantId, tenantId), eq(listingTargets.shopeeGroupId, groupId)))
@@ -410,7 +423,8 @@ export async function claimShopeeGroup(database: Database, tenantId: string, gro
 
     // A group the reseller asked to delete is never created on Shopee.
     const blocked = rows.some(
-      ({ status, removalRequestedAt }) => status !== "pending" || removalRequestedAt !== null,
+      ({ status, removalRequestedAt, closedAt }) =>
+        status !== "pending" || removalRequestedAt !== null || closedAt !== null,
     );
     if (rows.length === 0 || blocked) {
       return false;
@@ -447,6 +461,7 @@ export async function claimTargetForPublishing(
         eq(listingTargets.status, "pending"),
         eq(listingTargets.pauseRequested, false),
         isNull(listingTargets.removalRequestedAt),
+        isNull(listingTargets.closedAt),
       ),
     )
     .returning({ id: listingTargets.id });

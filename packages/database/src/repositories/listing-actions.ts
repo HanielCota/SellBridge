@@ -44,6 +44,7 @@ import {
 } from "../schema/index.ts";
 import type { BillingRules } from "@sellbridge/shared/billing";
 import { assertBillingCapacity } from "./billing.ts";
+import { assertNoneClosed } from "./closed-listings.ts";
 import { availabilityColumns } from "./listing-overview.ts";
 import { noMarketplaceHold } from "./sql/marketplace-hold.ts";
 import { productWeightGrams } from "./sql/product-weight.ts";
@@ -451,6 +452,7 @@ function retryableTargetsOf(tenantId: string): SQL | undefined {
     eq(listingTargets.status, RETRYABLE_TARGET_STATUS),
     targetMatchesStoreSupplier(),
     notBannedByShopee(),
+    isNull(listingTargets.closedAt),
   );
 }
 
@@ -476,8 +478,10 @@ export async function countShopeeBannedListings(
 
 /**
  * Puts every failed store of the given listings back in the queue; returns their ids.
- * Stores Shopee banned stay out (see `countShopeeBannedListings`). A failed
- * publication holds no plan slot, so the retry asks for them first (item 16 review).
+ * Stores Shopee banned stay out (see `countShopeeBannedListings`), and so do the ended ones. A
+ * failed publication holds no plan slot, so the retry asks for them first (item 16 review).
+ *
+ * @throws {AppError} CONFLICT when nothing could be retried because the listing was ended.
  */
 export async function resetListingErrorsForRetry(
   database: Database,
@@ -532,6 +536,9 @@ export async function resetListingErrorsForRetry(
       .set(RETRY_RESET)
       .where(failedTargets)
       .returning({ id: listingTargets.id });
+    if (reset.length === 0) {
+      await assertNoneClosed(transaction, tenantId, listingIds);
+    }
     return reset.map((row) => row.id);
   });
 }

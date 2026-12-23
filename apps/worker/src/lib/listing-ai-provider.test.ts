@@ -82,6 +82,19 @@ describe("description", () => {
   });
 });
 
+describe("description colours", () => {
+  it("refuses a rewrite with a colour the supplier did not write, even when the AI check passes it", async () => {
+    const { provider } = providerAnswering(
+      "Calçado casual azul, feito em lona.",
+      JSON.stringify({ unsupportedClaims: [] }),
+    );
+
+    const result = await provider.description("Tênis casual rosa em lona.", "");
+
+    expect(result.value).toBeNull();
+  });
+});
+
 /** The title request sent to the AI for a product with this brand. */
 async function requestedTitle(brand: string | null) {
   const { provider, fetchImplementation } = providerAnswering("Bolsa Pequena para Festa", "");
@@ -93,6 +106,7 @@ async function requestedTitle(brand: string | null) {
     avoidTitles: [],
     requiredWords: ["Bolsa"],
     sourceDescription: "Bolsa pequena de festa.",
+    sheetFacts: [],
     approach: "Start with the product type, then the brand.",
   });
 
@@ -116,6 +130,7 @@ describe("title", () => {
       avoidTitles,
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
@@ -137,6 +152,7 @@ describe("title", () => {
       avoidTitles: [],
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
@@ -260,5 +276,34 @@ describe("a refused image request", () => {
 
     await expect(request).rejects.toBeInstanceOf(ListingAiProviderError);
     await expect(request).rejects.toMatchObject({ provider: "OpenAI", refusal: "out_of_credit" });
+  });
+});
+
+describe("title facts", () => {
+  const REVIEW = {
+    sourceTitle: "Tênis Casual Feminino Rosa",
+    sourceDescription: "",
+    sheetFacts: [],
+    titles: ["Tênis Feminino Casual Rosa", "Tênis Rosa Impermeável", "Tênis Casual Rosa"],
+  };
+
+  it("drops a title that states something else and one the answer leaves out", async () => {
+    const titles = [
+      { index: 0, wrong: [] },
+      { index: 1, wrong: ["Impermeável"] },
+    ];
+    const { provider } = providerAnswering(JSON.stringify({ titles }), "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual(["Tênis Feminino Casual Rosa"]);
+  });
+
+  it("drops every title when the answer cannot be read", async () => {
+    const { provider } = providerAnswering("all good", "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual([]);
   });
 });
