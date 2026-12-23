@@ -8,7 +8,6 @@ import {
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
 import { formatCents } from "@sellbridge/shared/money";
-import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
@@ -21,6 +20,7 @@ import {
   hasDisconnectedStore,
   listingHealth,
   listingRunState,
+  storeStatusLabel,
 } from "@/features/listings/listing-health";
 import {
   estimateProfit,
@@ -53,9 +53,7 @@ import { Hint, HintedText } from "@/components/ui/hint";
 
 /** Every store and its status, for the tooltip of the status line. */
 function storesSummary(row: ListingOverviewRow): string {
-  return row.stores
-    .map((store) => `${store.storeName}: ${LISTING_STATUS_LABELS[store.status]}`)
-    .join("\n");
+  return row.stores.map((store) => `${store.storeName}: ${storeStatusLabel(store)}`).join("\n");
 }
 
 /** Same lines as the catalog card: the price as the headline, cost and margin beneath. */
@@ -233,6 +231,9 @@ function FailedActions({
     return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
   }
   const fix = failedListingFix(row);
+  if (fix.kind === "closed") {
+    return null;
+  }
   if (fix.kind === "delete") {
     return <DeletePublicationButton row={row} className={noticeButton} />;
   }
@@ -341,10 +342,11 @@ export function StatusFooter({
   const losesMoney = row.stores.some(({ pauseReason }) => pauseReason === "price_below_floor");
   const calmReason = (health.tone === "paused" && !losesMoney) || health.tone === "busy";
   if (health.tone === "error" && health.reason !== null) {
+    const isClosed = failedListingFix(row).kind === "closed";
     return (
       <div className="space-y-2 border-t border-border pt-3">
         <FailedNotice label={health.label} reason={health.reason}>
-          <FailedActions row={row} onEditTitle={onEditTitle} inNotice />
+          {isClosed ? undefined : <FailedActions row={row} onEditTitle={onEditTitle} inNotice />}
         </FailedNotice>
         <MissingDescription row={row} />
       </div>

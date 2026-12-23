@@ -10,6 +10,7 @@ import {
   saveShopeeProductCategory,
 } from "@sellbridge/database/repositories";
 import { PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -169,6 +170,31 @@ describe("publish-listing processor", () => {
 
     await expect(publish(job)).resolves.toBe("published");
     expect(publishProduct.mock.lastCall?.[1].imageUrls[0]).toMatch(/fotos-ia/);
+  });
+
+  it("never publishes a closed listing, not even one a site on the old version requeued", async () => {
+    const { tenantId, targetId } = await createTarget("Produto encerrado");
+    await database
+      .update(schema.listingTargets)
+      .set({ status: "pending", errorReason: null, closedAt: new Date() })
+      .where(eq(schema.listingTargets.id, targetId));
+    const runDraft = vi.fn<(draftId: string) => Promise<void>>();
+    const publish = createPublishListingProcessor({
+      ...publishDependencies,
+      aiCover: { database, appUrl: "https://app.example.com", runDraft },
+    });
+    publishProduct.mockClear();
+
+    await expect(
+      publish({ data: { tenantId, listingTargetId: targetId }, attemptsMade: 0, maxAttempts: 5 }),
+    ).resolves.toBe("not_pending");
+
+    expect(runDraft).not.toHaveBeenCalled();
+    expect(publishProduct).not.toHaveBeenCalled();
+    expect(await targetRow(targetId)).toMatchObject({
+      status: "error",
+      errorReason: CLOSED_LISTING_REASON,
+    });
   });
 
   it("sends the gallery the reseller picked with AI photos", async () => {

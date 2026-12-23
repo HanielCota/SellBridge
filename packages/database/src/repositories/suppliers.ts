@@ -17,6 +17,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   lte,
   or,
   sql,
@@ -538,11 +539,14 @@ function cardProductIds(): SQL {
   return sql`(case when ${supplierProducts.modelId} is null then ${supplierProducts.id} = ${listings.supplierProductId} else ${listings.supplierProductId} in (select member.id from ${listableModelMembers()}) end)`;
 }
 
+/** False only for a listing whose every publication was ended: the product is free again. */
+const listingStillOpen = sql`coalesce((select bool_or(${listingTargets.closedAt} is null) from ${listingTargets} where ${listingTargets.listingId} = ${listings.id}), true)`;
+
 function isPublishedBy(tenantId: string, storeId: string | undefined): SQL {
   if (storeId === undefined) {
-    return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${cardProductIds()})`;
+    return sql`exists (select 1 from ${listings} where ${listings.tenantId} = ${tenantId} and ${listingStillOpen} and ${cardProductIds()})`;
   }
-  return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${cardProductIds()})`;
+  return sql`exists (select 1 from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${listingTargets.storeConnectionId} = ${storeId} and ${listingTargets.closedAt} is null and ${cardProductIds()})`;
 }
 
 /**
@@ -552,7 +556,7 @@ function isPublishedBy(tenantId: string, storeId: string | undefined): SQL {
 function isOnlyRefusedBy(tenantId: string, storeId: string | undefined): SQL {
   const inStore =
     storeId === undefined ? sql`true` : sql`${listingTargets.storeConnectionId} = ${storeId}`;
-  const targetsOfCard = sql`from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${inStore} and ${cardProductIds()}`;
+  const targetsOfCard = sql`from ${listingTargets} inner join ${listings} on ${listings.id} = ${listingTargets.listingId} where ${listingTargets.tenantId} = ${tenantId} and ${inStore} and ${listingTargets.closedAt} is null and ${cardProductIds()}`;
   return sql`(exists (select 1 ${targetsOfCard} and ${listingTargets.status} = 'error') and not exists (select 1 ${targetsOfCard} and ${listingTargets.status} <> 'error'))`;
 }
 
@@ -913,6 +917,7 @@ export async function listStoresListingProducts(
       and(
         eq(listingTargets.tenantId, tenantId),
         inArray(listings.supplierProductId, [...productIds]),
+        isNull(listingTargets.closedAt),
       ),
     );
   const byProduct = new Map<string, Set<string>>();

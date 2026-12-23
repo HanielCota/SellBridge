@@ -9,7 +9,7 @@ import {
   STORE_SUPPLIER_CHANGED_MESSAGE,
 } from "@sellbridge/shared/store-supplier";
 import { SUPPLIER_WITHOUT_RECEIVING_MESSAGE } from "@sellbridge/shared/receiving-rules";
-import { and, count, countDistinct, eq, inArray, ne, sql, type SQL } from "drizzle-orm";
+import { and, count, countDistinct, eq, inArray, isNull, ne, sql, type SQL } from "drizzle-orm";
 import type { Database, DatabaseExecutor } from "../client.ts";
 import {
   listings,
@@ -235,6 +235,7 @@ async function countTargets(
       and(
         inArray(listingTargets.id, supplierTargets(executor, input, match)),
         inArray(listingTargets.status, [...statuses]),
+        isNull(listingTargets.closedAt),
       ),
     );
   return row?.total ?? 0;
@@ -278,6 +279,7 @@ async function stopTargets(
       and(
         inArray(listingTargets.id, supplierTargets(executor, input, match)),
         inArray(listingTargets.status, [...QUEUED_STATUSES]),
+        isNull(listingTargets.closedAt),
       ),
     )
     .returning({ id: listingTargets.id });

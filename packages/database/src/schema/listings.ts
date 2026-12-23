@@ -163,6 +163,11 @@ export const listingTargets = pgTable(
      */
     coverTriesFrom: timestamp({ withTimezone: true }),
     /**
+     * When SellBridge ended this publication for good: it never went out and nothing sends it
+     * again. The product can be published anew, and that publication takes this one's place.
+     */
+    closedAt: timestamp({ withTimezone: true }),
+    /**
      * When the reseller asked to delete the publication; null otherwise. It can still be undone for
      * a few seconds, then the worker ends it on the marketplace and removes the row.
      */
