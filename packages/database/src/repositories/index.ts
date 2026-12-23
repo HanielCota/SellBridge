@@ -41,6 +41,7 @@ export { countFailedListingTargets, getListingActivity } from "./active-targets.
 export * from "./listing-sync.ts";
 export * from "./listing-overview.ts";
 export * from "./listing-actions.ts";
+export * from "./closed-listings.ts";
 export * from "./listing-shopee-answers.ts";
 export * from "./shopee-product-categories.ts";
 export * from "./listing-loss-pause.ts";

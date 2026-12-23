@@ -1,8 +1,8 @@
 import { LetterIcon, PenIcon, RestartIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { formatCents } from "@sellbridge/shared/money";
-import { LISTING_STATUS_LABELS } from "@sellbridge/shared/schemas";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
 import { ProductStockLine } from "@/components/catalog/product-stock-line";
@@ -16,6 +16,7 @@ import {
   hasDisconnectedStore,
   listingHealth,
   listingRunState,
+  storeStatusLabel,
 } from "@/features/listings/listing-health";
 import {
   estimateProfit,
@@ -46,9 +47,7 @@ import { Hint, HintedText } from "@/components/ui/hint";
 
 /** Every store and its status, for the tooltip of the status line. */
 function storesSummary(row: ListingOverviewRow): string {
-  return row.stores
-    .map((store) => `${store.storeName}: ${LISTING_STATUS_LABELS[store.status]}`)
-    .join("\n");
+  return row.stores.map((store) => `${store.storeName}: ${storeStatusLabel(store)}`).join("\n");
 }
 
 /** Same lines as the catalog card: the price as the headline, cost and margin beneath. */
@@ -106,21 +105,13 @@ export function SalesTrend({ row }: { row: ListingOverviewRow }) {
 const NARROW_CARD_BUTTON = "h-auto min-h-9 w-full whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
 
-function RetryButton({
-  listingId,
-  className,
-  label = "Tentar de novo",
-}: {
-  listingId: string;
-  className?: string;
-  label?: string;
-}) {
+function RetryButton({ listingId }: { listingId: string }) {
   const { retry } = useBulkListingActions();
   return (
     <Button
       type="button"
       size="sm"
-      className={cn(NARROW_CARD_BUTTON, className)}
+      className={NARROW_CARD_BUTTON}
       disabled={retry.isPending}
       onClick={() => retry.mutate([listingId])}
     >
@@ -133,7 +124,7 @@ function RetryButton({
         )}
         aria-hidden="true"
       />
-      {label}
+      Tentar de novo
     </Button>
   );
 }
@@ -194,6 +185,14 @@ function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTi
     return <ShopeeAnswersButton listing={row} className={NARROW_CARD_BUTTON} />;
   }
   const fix = failedListingFix(row);
+  // An ended publication has no button here, so the way back is written in its place.
+  if (fix.kind === "closed") {
+    return (
+      <p className="text-xs text-pretty wrap-anywhere text-muted-foreground">
+        {CLOSED_LISTING_REASON}
+      </p>
+    );
+  }
   if (fix.kind === "delete") {
     return <DeletePublicationButton row={row} />;
   }

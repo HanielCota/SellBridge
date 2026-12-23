@@ -5,6 +5,7 @@ import {
   MANUAL_SALE_CHANNELS,
   type ManualSaleChannel,
 } from "@sellbridge/shared/schemas";
+import { Link } from "@tanstack/react-router";
 import { TextField } from "@/components/form/form-field";
 import { MarketplaceMark } from "@/components/stores/marketplace-mark";
 import { Button } from "@/components/ui/button";
@@ -71,10 +72,13 @@ function ChannelChoice({
 export function SaleStep({
   draft,
   errors,
+  knownOrderId,
   onChange,
 }: {
   draft: ManualSaleDraft;
   errors: DraftErrors;
+  /** The order the reseller already has for the number typed, if the sale was refused for it. */
+  knownOrderId: string | null;
   onChange: (patch: Partial<ManualSaleDraft>) => void;
 }) {
   const channelLabel = MANUAL_SALE_CHANNEL_LABELS[draft.channel];
@@ -90,6 +94,13 @@ export function SaleStep({
         errors={errorList(errors.externalOrderId)}
         onValueChange={(externalOrderId) => onChange({ externalOrderId })}
       />
+      {knownOrderId === null ? null : (
+        <Button asChild variant="outline" className="-mt-2 min-h-11">
+          <Link to="/pedidos/$orderId" params={{ orderId: knownOrderId }}>
+            Abrir este pedido
+          </Link>
+        </Button>
+      )}
       <TextField
         id="manual-sale-buyerName"
         label="Nome do comprador"
