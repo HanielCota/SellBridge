@@ -20,7 +20,10 @@ vi.mock("@sellbridge/database/repositories", () => ({
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({
-  environment: { APP_URL: "https://app.sellbridge.test" },
+  environment: {
+    APP_URL: "https://app.sellbridge.test",
+    TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64"),
+  },
 }));
 vi.mock("@/lib/server/mailer", () => ({ sendEmail: mocks.sendEmail }));
 vi.mock("@sellbridge/shared/logger", () => ({

@@ -11,7 +11,12 @@ import {
   isRetryableError,
   LABEL_NOT_READY_CAUSE,
 } from "@sellbridge/marketplaces";
-import { conflictError, isAppError, validationError } from "@sellbridge/shared/errors";
+import {
+  conflictError,
+  isAppError,
+  notFoundError,
+  validationError,
+} from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import {
   type LabelFormat,
@@ -31,7 +36,11 @@ import {
   labelWaitingPage,
   MAX_LABEL_ATTEMPTS,
 } from "@/features/fulfillment/label-waiting-page";
-import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
+import { LABEL_RENEW_FIELD, SENT_LABEL_PARAM } from "@/features/fulfillment/label-request-fields";
+import {
+  openResellerLabels,
+  recordResellerLabelsPrinted,
+} from "@/features/fulfillment/reseller-label.server";
 import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
 import { missingPickupReason, withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
@@ -79,6 +88,19 @@ function formatOf(form: URLSearchParams | null): LabelFormat {
   return format.data;
 }
 
+/** The parcel whose own label file the reseller wants to see again, on a sale typed by hand. */
+function sentLabelParcel(request: Request): string | undefined {
+  const asked = new URL(request.url).searchParams.get(SENT_LABEL_PARAM);
+  if (asked === null) {
+    return undefined;
+  }
+  const shipmentId = z.uuid().safeParse(asked);
+  if (!shipmentId.success) {
+    throw validationError("Abra a etiqueta pelo botão da página do pedido.");
+  }
+  return shipmentId.data;
+}
+
 /**
  * The reseller opens an existing label with a GET and requests Shopee labels with a POST.
  * The supplier posts a
@@ -93,7 +115,8 @@ async function labelRequest(
     throw validationError("Abra a etiqueta pelo botão da página do pedido.");
   }
   if (request.method !== "POST") {
-    return { tenantId: (await requireSellerRequest(request)).tenantId, format: "pdf", form: null };
+    const { tenantId } = await requireSellerRequest(request);
+    return { tenantId, format: "pdf", form: null, sentLabelOf: sentLabelParcel(request) };
   }
 
   const form = await readLabelForm(request);
@@ -179,9 +202,9 @@ async function recordingLabelWait<Result>(
  * The PDF opens in the browser, ready to print; the ZPL downloads as the text file the Zebra
  * printer's program sends, named like Mercado Livre's own (a .txt).
  */
-function labelHeaders(label: Awaited<ReturnType<typeof recordedLabel>>) {
-  const fileName = labelFileName(label.file.format, label.externalOrderId);
-  if (label.file.format === "zpl") {
+function labelHeaders(format: LabelFormat, externalOrderId: string) {
+  const fileName = labelFileName(format, externalOrderId);
+  if (format === "zpl") {
     return {
       "content-type": "text/plain; charset=utf-8",
       "content-disposition": `attachment; filename="${fileName}"`,
@@ -296,10 +319,45 @@ interface LabelOrder {
   readonly format: LabelFormat;
   readonly form: URLSearchParams | null;
   readonly supplierShipmentId?: string;
+  readonly sentLabelOf?: string | undefined;
+}
+
+/**
+ * The file the reseller sent for this parcel of a sale typed by hand, or null: then the label is
+ * the marketplace's. Only the supplier's print counts; the reseller just looks at what was sent.
+ */
+async function sentLabelResponse(labelOrder: LabelOrder): Promise<Response | null> {
+  const { tenantId, orderId, supplierShipmentId, sentLabelOf } = labelOrder;
+  const shipmentId = supplierShipmentId ?? sentLabelOf;
+  if (shipmentId === undefined) {
+    return null;
+  }
+  const [label] = await openResellerLabels({ tenantId, orderId }, [shipmentId]);
+  if (label === undefined && sentLabelOf !== undefined) {
+    throw notFoundError("Este pacote não tem etiqueta enviada. Atualize a página do pedido.");
+  }
+  if (label === undefined) {
+    return null;
+  }
+  if (supplierShipmentId !== undefined) {
+    await recordResellerLabelsPrinted([label]);
+  }
+  return new Response(label.bytes, {
+    headers: {
+      ...labelHeaders(label.format, label.externalOrderId),
+      "cache-control": "no-store",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+    },
+  });
 }
 
 async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<Response> {
   const { format, form } = labelOrder;
+  const sent = await sentLabelResponse(labelOrder);
+  if (sent !== null) {
+    return sent;
+  }
   const step = await pickupOrPage(request, labelOrder);
   if (step instanceof Response) {
     return step;
@@ -312,7 +370,7 @@ async function labelResponse(request: Request, labelOrder: LabelOrder): Promise<
   });
   return new Response(label.file.bytes, {
     headers: {
-      ...labelHeaders(label),
+      ...labelHeaders(label.file.format, label.externalOrderId),
       "cache-control": "no-store",
       "referrer-policy": "no-referrer",
     },
