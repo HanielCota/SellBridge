@@ -78,6 +78,18 @@ async function targetState() {
   return row;
 }
 
+async function feeNotices() {
+  return database
+    .select({ content: schema.notificationDeliveries.content })
+    .from(schema.notificationDeliveries)
+    .where(
+      and(
+        eq(schema.notificationDeliveries.tenantId, tenants.first),
+        eq(schema.notificationDeliveries.event, "marketplace_fee_raised"),
+      ),
+    );
+}
+
 const ON_SALE = { status: "published", pauseReason: null };
 const PAUSED_AT_LOSS = { status: "paused", pauseReason: "price_below_floor" };
 
@@ -97,6 +109,9 @@ beforeAll(async () => {
 beforeEach(async () => {
   vi.restoreAllMocks();
   requestStockSync.mockClear();
+  await database
+    .delete(schema.notificationDeliveries)
+    .where(eq(schema.notificationDeliveries.tenantId, tenants.first));
   store = await createTestStore(environment, tenants.first);
   await sellOn("shopee");
   externalListingId = `SL-${randomUUID()}`;
@@ -195,6 +210,42 @@ describe("Shopee sale loss check", () => {
       "shopee.fee_table_outdated",
       expect.objectContaining({ problemKey: "shopee-fee-table" }),
     );
+  });
+
+  // The table charges R$ 14,48 on a R$ 49,90 sale: 20% + R$ 4,50.
+  it("tells the reseller once that Shopee charges more, however many sales show it", async () => {
+    const warn = vi.spyOn(logger, "warn");
+
+    await receive(sale({ marketplaceFeeCents: 1_748 }));
+    await receive(sale({ marketplaceFeeCents: 1_748 }));
+
+    const notices = await feeNotices();
+    expect(notices).toHaveLength(1);
+    expect(notificationContentSchema.parse(notices[0]?.content).subject).toBe(
+      "A tarifa da Shopee subiu",
+    );
+    expect(await targetState()).toEqual(ON_SALE);
+    expect(warn.mock.calls.filter(([event]) => event === "shopee.fee_table_outdated")).toHaveLength(
+      1,
+    );
+  });
+
+  it.each([
+    ["the fee is the table's", { marketplaceFeeCents: 1_448 }],
+    ["the difference is cents", { marketplaceFeeCents: 1_498 }],
+    [
+      "the rest is the affiliates' commission",
+      { marketplaceFeeCents: 1_948, affiliateFeeCents: 500 },
+    ],
+    [
+      "the sale is an old one the sync brought in",
+      { marketplaceFeeCents: 1_748, orderedAt: new Date(Date.now() - 3 * 86_400_000) },
+    ],
+    ["the sale lost money, which has its own notice", { marketplaceFeeCents: 3_200 }],
+  ])("tells nothing of a raised fee when %s", async (_case, overrides) => {
+    await receive(sale(overrides));
+
+    expect(await feeNotices()).toEqual([]);
   });
 
   it("keeps the sale when the check itself fails", async () => {

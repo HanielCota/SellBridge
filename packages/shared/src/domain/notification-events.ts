@@ -1,3 +1,4 @@
+import { FEE_CHANNEL_OWNERS, type FeeChannel } from "./channel-fees.ts";
 import { formatCents } from "./money.ts";
 import {
   NOTIFICATION_PREVIEW_MAX_LENGTH,
@@ -27,6 +28,7 @@ export const NOTIFICATION_EVENTS = [
   "store_order_message",
   "store_pickup_address",
   "listing_loss_paused",
+  "marketplace_fee_raised",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -169,6 +171,12 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description:
       "O custo do fornecedor ou a taxa do marketplace subiu e o preço de um anúncio passou a dar prejuízo.",
     defaults: { in_app: true, email: true, push: true },
+  },
+  marketplace_fee_raised: {
+    audience: "reseller",
+    label: "Tarifa do marketplace subiu",
+    description: "O marketplace passou a cobrar mais por venda e o seu lucro ficou menor.",
+    defaults: { in_app: true, email: false },
   },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
@@ -643,6 +651,24 @@ export function listingLossPausedContent(notice: ListingLossPausedNotice): Notif
     ],
     actionLabel: "Ajustar preço",
     actionPath: `/publicacoes?query=${encodeURIComponent(notice.listingTitle)}`,
+    footnote: FOOTNOTE,
+  };
+}
+
+/** The marketplace charges more per sale; the listings that still pay stay on sale as they were. */
+export function marketplaceFeeRaisedContent(channel: FeeChannel): NotificationContent {
+  const title = `A tarifa ${FEE_CHANNEL_OWNERS[channel]} subiu`;
+  return {
+    subject: title,
+    // The bell shows one line of it, about 36 characters on a phone.
+    preview: "Anúncios no ar, mas com lucro menor.",
+    heading: title,
+    paragraphs: [
+      "Os seus anúncios que ainda dão lucro continuam no ar, mas agora você ganha menos em cada venda.",
+      "O preço não mudou. Se quiser ganhar o mesmo de antes, ajuste o preço dos seus anúncios.",
+    ],
+    actionLabel: "Ver publicações",
+    actionPath: "/publicacoes",
     footnote: FOOTNOTE,
   };
 }

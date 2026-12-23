@@ -2,17 +2,24 @@ import type { Database } from "@sellbridge/database";
 import {
   findLiveListingsPage,
   type LiveListing,
+  notifyMarketplaceFeeRise,
   pauseListingsLosingMoney,
 } from "@sellbridge/database/repositories";
-import type { MercadoLivreRatesReader } from "@sellbridge/marketplaces";
+import type { MercadoLivreRatesReader, MercadoLivreRatesReading } from "@sellbridge/marketplaces";
 import { BRAZIL_TIME_ZONE, brazilDay, brazilMidnight } from "@sellbridge/shared/brazil-time";
-import { type FeeChannel, feeChannelOf } from "@sellbridge/shared/channel-fees";
+import {
+  channelSaleFees,
+  type FeeChannel,
+  feeChannelOf,
+  totalChannelFeeCents,
+} from "@sellbridge/shared/channel-fees";
 import {
   type FeeSchedule,
   type MercadoLivreStoreRates,
   priceFloorProblemOnChannels,
 } from "@sellbridge/shared/fee-model";
 import { logger } from "@sellbridge/shared/logger";
+import { isFeeRise } from "../lib/marketplace-fee-rise.ts";
 import type { ReadResellerPricing } from "../lib/reseller-pricing.ts";
 
 export const MARKETPLACE_FEE_CHECK_JOB = "check-marketplace-fees";
@@ -40,8 +47,14 @@ export interface MarketplaceFeeCheckDependencies {
 export interface MarketplaceFeeCheckSummary {
   checked: number;
   losing: number;
+  /** Listings still paying whose Mercado Livre fee went up since the last check. */
+  feeRaised: number;
   /** Listings Mercado Livre did not answer for: never paused on an estimate. */
   unanswered: number;
+}
+
+function emptySummary(): MarketplaceFeeCheckSummary {
+  return { checked: 0, losing: 0, feeRaised: 0, unanswered: 0 };
 }
 
 /** Midnight in Brazil of the month's first day: an answer read before it is asked again. */
@@ -54,7 +67,7 @@ async function confirmedRates(
   dependencies: MarketplaceFeeCheckDependencies,
   listing: LiveListing,
   readSince: Date,
-): Promise<MercadoLivreStoreRates | null> {
+): Promise<MercadoLivreRatesReading | null> {
   const reading = await dependencies.readRates(listing.tenantId, {
     productId: listing.productId,
     storeIds: listing.storeIds,
@@ -63,12 +76,33 @@ async function confirmedRates(
   if (reading === null || reading.incomplete || !reading.liveCommission) {
     return null;
   }
-  return reading.rates;
+  return reading;
+}
+
+/** Whether a sale at the listing's price pays Mercado Livre more than at the last check. */
+function feeRose(
+  listing: LiveListing,
+  reading: MercadoLivreRatesReading,
+  schedule: FeeSchedule,
+): boolean {
+  if (reading.previousRates === undefined) {
+    return false;
+  }
+  const feeAt = (rates: MercadoLivreStoreRates) =>
+    totalChannelFeeCents(
+      channelSaleFees("mercado_livre", listing.priceCents, {
+        mercadoLivreCommissionBasisPoints: rates.commissionBasisPoints,
+        weightGrams: listing.weightGrams ?? schedule.defaultWeightGrams,
+        mercadoLivreShippingBands: rates.shippingBands,
+      }),
+    );
+  return isFeeRise({ beforeCents: feeAt(reading.previousRates), nowCents: feeAt(reading.rates) });
 }
 
 interface ListingVerdict {
   problem: string | null;
   answered: boolean;
+  feeRaised: boolean;
 }
 
 async function checkListing(
@@ -78,15 +112,17 @@ async function checkListing(
 ): Promise<ListingVerdict> {
   const channels: FeeChannel[] = [...new Set(listing.marketplaces.map(feeChannelOf))];
   const onMercadoLivre = channels.includes("mercado_livre");
-  const rates = onMercadoLivre ? await confirmedRates(dependencies, listing, readSince) : null;
-  const answered = !onMercadoLivre || rates !== null;
+  const reading = onMercadoLivre ? await confirmedRates(dependencies, listing, readSince) : null;
+  const rates = reading?.rates ?? null;
+  const answered = !onMercadoLivre || reading !== null;
   const problem = priceFloorProblemOnChannels(
     listing.priceCents,
     { costCents: listing.costCents, weightGrams: listing.weightGrams, mercadoLivreRates: rates },
     dependencies.schedule,
     answered ? channels : channels.filter((channel) => channel !== "mercado_livre"),
   );
-  return { problem, answered };
+  const feeRaised = reading !== null && feeRose(listing, reading, dependencies.schedule);
+  return { problem, answered, feeRaised };
 }
 
 /** The listings with the cost each reseller pays, the payment fee inside. */
@@ -105,26 +141,35 @@ async function atResellerCost(
 
 /**
  * Checks every live listing's price against what its marketplaces charge now, pausing the ones
- * that sell at a loss and telling their resellers. Mercado Livre is asked for its fees; the other
- * channels are priced on the fee table in the code, which has nothing to ask.
+ * that sell at a loss and telling their resellers. One that still pays under a higher Mercado
+ * Livre fee stays on sale, and its reseller hears of the rise once. Mercado Livre is asked for
+ * its fees; the other channels are priced on the fee table in the code, which has nothing to ask.
  */
 export function createMarketplaceFeeCheckProcessor(dependencies: MarketplaceFeeCheckDependencies) {
   const now = dependencies.now ?? (() => new Date());
 
   async function checkPage(page: readonly LiveListing[], readSince: Date) {
-    const summary: MarketplaceFeeCheckSummary = { checked: 0, losing: 0, unanswered: 0 };
+    const summary = emptySummary();
     // One listing at a time: each may ask Mercado Livre, under its store's quota.
     for (const listing of await atResellerCost(dependencies, page)) {
       if (dependencies.stopSignal?.aborted === true) {
         break;
       }
-      const { problem, answered } = await checkListing(dependencies, listing, readSince);
+      const { problem, answered, feeRaised } = await checkListing(dependencies, listing, readSince);
+      const { listingId, title, tenantId } = listing;
       summary.checked += 1;
       summary.unanswered += answered ? 0 : 1;
+      if (problem === null && feeRaised) {
+        summary.feeRaised += 1;
+        await notifyMarketplaceFeeRise(dependencies.database, {
+          tenantId,
+          channel: "mercado_livre",
+          change: brazilDay(readSince).slice(0, 7),
+        });
+      }
       if (problem === null) {
         continue;
       }
-      const { listingId, title, tenantId } = listing;
       await pauseListingsLosingMoney(
         dependencies.database,
         tenantId,
@@ -138,7 +183,7 @@ export function createMarketplaceFeeCheckProcessor(dependencies: MarketplaceFeeC
 
   return async function processMarketplaceFeeCheck(): Promise<MarketplaceFeeCheckSummary> {
     const readSince = startOfMonth(now());
-    const total: MarketplaceFeeCheckSummary = { checked: 0, losing: 0, unanswered: 0 };
+    const total = emptySummary();
     let afterId: string | null = null;
     while (dependencies.stopSignal?.aborted !== true) {
       const page: LiveListing[] = await findLiveListingsPage(dependencies.database, {
@@ -152,6 +197,7 @@ export function createMarketplaceFeeCheckProcessor(dependencies: MarketplaceFeeC
       const summary = await checkPage(page, readSince);
       total.checked += summary.checked;
       total.losing += summary.losing;
+      total.feeRaised += summary.feeRaised;
       total.unanswered += summary.unanswered;
       afterId = last.listingId;
     }

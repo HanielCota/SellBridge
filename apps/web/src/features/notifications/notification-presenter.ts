@@ -354,6 +354,18 @@ function listingLoss(event: ListingLossEvent) {
   };
 }
 
+/** Worded when the rise was noticed; the prices are changed from the listings. */
+function marketplaceFeeRaised(
+  event: Extract<NotificationEvent, { kind: "marketplace_fee_raised" }>,
+) {
+  return {
+    id: `fee-raised:${event.entityId}`,
+    title: event.title,
+    detail: event.detail,
+    href: "/publicacoes",
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -384,6 +396,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...listingUnavailable(event) };
     case "listing_loss":
       return { ...base, ...listingLoss(event) };
+    case "marketplace_fee_raised":
+      return { ...base, ...marketplaceFeeRaised(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":

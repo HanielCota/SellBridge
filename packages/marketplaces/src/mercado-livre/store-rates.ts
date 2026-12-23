@@ -1,3 +1,4 @@
+import { brazilDay } from "@sellbridge/shared/brazil-time";
 import {
   costliestMercadoLivreRates,
   type FeeSchedule,
@@ -69,7 +70,10 @@ export interface MercadoLivreRatesDependencies {
 export interface MercadoLivreRatesRequest {
   productId: string;
   storeIds: readonly string[];
-  /** Asks again whatever was read before this moment; absent, a day-old answer still serves. */
+  /**
+   * The month's first moment, for the monthly check: asks again whatever was read before it and
+   * keeps the answers to compare next month. Absent, a day-old answer still serves.
+   */
   readSince?: Date;
 }
 
@@ -103,10 +107,16 @@ export interface MercadoLivreRatesReading {
    * older answer or an estimate. A store without Mercado Envios is not a missing answer.
    */
   incomplete: boolean;
+  /**
+   * What the stores charged at the check before this month's; a cost with no earlier answer
+   * repeats today's. Only when `readSince` was given.
+   */
+  previousRates?: MercadoLivreStoreRates;
 }
 
 interface StoreReading {
   rates: MercadoLivreStoreRates;
+  previousRates: MercadoLivreStoreRates;
   liveCommission: boolean;
   liveShipping: boolean;
   mercadoEnviosOff: boolean;
@@ -199,9 +209,14 @@ function loggedAsk(
   };
 }
 
+interface StoreQuoteKeys {
+  commission: string | null;
+  shipping: string[];
+}
+
 function storeReadingFrom(
   quotes: ReadonlyMap<string, Quote>,
-  keys: { commission: string | null; shipping: string[] },
+  keys: StoreQuoteKeys,
   estimate: MercadoLivreStoreRates,
   gaps: { mercadoEnviosOff: boolean; incomplete: boolean },
 ): StoreReading {
@@ -211,18 +226,65 @@ function storeReadingFrom(
     return quote === undefined ? [] : [quote];
   });
   const liveShipping = keys.shipping.length > 0 && shipping.length === keys.shipping.length;
+  const rates: MercadoLivreStoreRates = {
+    commissionBasisPoints: commission?.amount ?? estimate.commissionBasisPoints,
+    shippingBands: liveShipping
+      ? shippingBandsFromQuotes(shipping.map((quote) => quote.amount))
+      : estimate.shippingBands,
+  };
   return {
-    rates: {
-      commissionBasisPoints: commission?.amount ?? estimate.commissionBasisPoints,
-      shippingBands: liveShipping
-        ? shippingBandsFromQuotes(shipping.map((quote) => quote.amount))
-        : estimate.shippingBands,
-    },
+    rates,
+    previousRates: rates,
     liveCommission: commission !== undefined,
     liveShipping,
     ...gaps,
     used: [...(commission === undefined ? [] : [commission]), ...(liveShipping ? shipping : [])],
   };
+}
+
+const MONTH_SLOTS = ["month-even", "month-odd"] as const;
+
+/** Two slots taking turns: this month's answers never overwrite the ones they compare with. */
+function monthSlotOf(monthStart: Date): (typeof MONTH_SLOTS)[number] {
+  const month = Number.parseInt(brazilDay(monthStart).slice(5, 7), 10);
+  return month % 2 === 0 ? "month-even" : "month-odd";
+}
+
+/**
+ * Keeps the month's answers apart from the ones the price screens refresh, and gives what each
+ * cost was before the month: the last check's answer, else the last one any screen had read.
+ */
+async function quotesBeforeMonth(
+  context: ReaderContext,
+  storeConnectionId: string,
+  monthStart: Date,
+  answers: { now: ReadonlyMap<string, Quote>; saved: ReadonlyMap<string, Quote> },
+): Promise<ReadonlyMap<string, Quote>> {
+  const quoteKeys = [...answers.now.keys()];
+  const kept = await context.findQuotes(
+    storeConnectionId,
+    quoteKeys.flatMap((key) => MONTH_SLOTS.map((slot) => `${slot}:${key}`)),
+  );
+  const isEarlier = (quote: Quote | undefined): quote is Quote =>
+    quote !== undefined && quote.readAt < monthStart;
+  const before = new Map(answers.now);
+  for (const key of quoteKeys) {
+    const [lastCheck] = MONTH_SLOTS.map((slot) => kept.get(`${slot}:${key}`))
+      .filter(isEarlier)
+      .toSorted((first, second) => second.readAt.getTime() - first.readAt.getTime());
+    const earlier = lastCheck ?? answers.saved.get(key);
+    if (isEarlier(earlier)) {
+      before.set(key, earlier);
+    }
+  }
+  const slot = monthSlotOf(monthStart);
+  await context.saveQuotes(
+    storeConnectionId,
+    [...answers.now]
+      .filter(([, quote]) => quote.readAt >= monthStart)
+      .map(([key, quote]) => ({ quoteKey: `${slot}:${key}`, ...quote })),
+  );
+  return before;
 }
 
 async function readStore(
@@ -234,9 +296,10 @@ async function readStore(
   const { storeConnectionId } = access;
   const askers = askersFor(context, access, product);
   const quoteKeys = [...askers.keys()];
+  const saved = await context.findQuotes(storeConnectionId, quoteKeys);
   const reading = await readQuotes({
     quoteKeys,
-    saved: await context.findQuotes(storeConnectionId, quoteKeys),
+    saved,
     now,
     readSince: product.readSince,
     ask: loggedAsk(context, storeConnectionId, askers),
@@ -248,17 +311,24 @@ async function readStore(
   await context.saveQuotes(storeConnectionId, reading.asked);
   const commissionKey = quoteKeys.find((key) => key.startsWith("commission:")) ?? null;
   const mercadoEnviosOff = context.storesWithoutMercadoEnvios.isResting(storeConnectionId, now);
-  return storeReadingFrom(
-    reading.quotes,
-    { commission: commissionKey, shipping: quoteKeys.filter((key) => key.startsWith("shipping:")) },
-    estimateFor(product),
-    {
-      mercadoEnviosOff,
-      incomplete: reading.unanswered.some(
-        (key) => !mercadoEnviosOff || !key.startsWith("shipping:"),
-      ),
-    },
-  );
+  const keys = {
+    commission: commissionKey,
+    shipping: quoteKeys.filter((key) => key.startsWith("shipping:")),
+  };
+  const estimate = estimateFor(product);
+  const gaps = {
+    mercadoEnviosOff,
+    incomplete: reading.unanswered.some((key) => !mercadoEnviosOff || !key.startsWith("shipping:")),
+  };
+  const current = storeReadingFrom(reading.quotes, keys, estimate, gaps);
+  if (product.readSince === undefined) {
+    return current;
+  }
+  const before = await quotesBeforeMonth(context, storeConnectionId, product.readSince, {
+    now: reading.quotes,
+    saved,
+  });
+  return { ...current, previousRates: storeReadingFrom(before, keys, estimate, gaps).rates };
 }
 
 /** A store that cannot be asked at all (its token unreadable) prices on the estimate. */
@@ -277,6 +347,7 @@ async function readStoreOrEstimate(
     });
     return {
       rates: estimateFor(product),
+      previousRates: estimateFor(product),
       liveCommission: false,
       liveShipping: false,
       mercadoEnviosOff: false,
@@ -319,7 +390,12 @@ async function readRates(
   if (rates === null) {
     return null;
   }
+  const previousRates =
+    request.readSince === undefined
+      ? null
+      : costliestMercadoLivreRates(readings.map((reading) => reading.previousRates));
   return {
+    ...(previousRates === null ? {} : { previousRates }),
     rates,
     liveCommission: readings.every((reading) => reading.liveCommission),
     liveShipping: readings.every((reading) => reading.liveShipping),

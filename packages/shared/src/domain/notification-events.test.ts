@@ -9,6 +9,7 @@ import {
   invoiceAuthorizedContent,
   listingFailedContent,
   listingLossPausedContent,
+  marketplaceFeeRaisedContent,
   newTicketContent,
   orderDeliveredContent,
   orderMessageContent,
@@ -37,6 +38,14 @@ it("uses Mercado Livre instructions in the pickup address notification", () => {
   });
 
   expect(content.preview).toBe("Confira o endereço de coleta da loja no Mercado Livre.");
+  expect(notificationContentSchema.safeParse(content).success).toBe(true);
+});
+
+it("says which marketplace raised its fee and that the listings that still pay stay on sale", () => {
+  const content = marketplaceFeeRaisedContent("mercado_livre");
+
+  expect(content.subject).toBe("A tarifa do Mercado Livre subiu");
+  expect(content.preview).toBe("Anúncios no ar, mas com lucro menor.");
   expect(notificationContentSchema.safeParse(content).success).toBe(true);
 });
 

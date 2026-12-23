@@ -9,6 +9,7 @@
 - **Shopee:** ela não informa a taxa de hoje. A conferência é a cada venda, com a taxa cobrada de verdade. Só vale a venda de um produto só, sem cupom, pelo preço atual do anúncio. A comissão de afiliados fica de fora, porque é escolha de quem vende.
 - **TikTok Shop:** a taxa não vem na venda, só no repasse. Por enquanto ele é conferido todo dia 1º pela tabela de taxas do código, e a Shopee também passa por essa tabela.
 - **Tabela da Shopee desatualizada:** se uma venda dá prejuízo e a tabela dizia que o preço pagava, a equipe recebe um aviso em Problemas.
+- **Subiu e ainda dá lucro** (Guilherme, 23/12/2026: "Se subir e ainda der lucro, ele mantém. E avisa"): o anúncio continua no ar e o revendedor recebe um aviso só por aumento, no sino. No Mercado Livre, a taxa do dia 1º é comparada com a do mês anterior, guardada na própria tabela de leituras. Na Shopee, a taxa cobrada na venda é comparada com a tabela do código; enquanto a tabela não for corrigida, o aviso não se repete. Diferença de até R$ 0,50 por venda não conta.
 - **O preço nunca muda sozinho:** quem escolhe o preço novo é o revendedor. Com o preço ajustado, o anúncio volta a vender.
 - Código em `marketplace-fee-check.ts` e `sale-loss-check.ts` (`apps/worker/src/processors`).
 

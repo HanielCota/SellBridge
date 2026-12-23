@@ -1,4 +1,6 @@
+import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
+import { createTestUsers } from "@sellbridge/database/testing";
 import type { MercadoLivreRatesReader, MercadoLivreRatesReading } from "@sellbridge/marketplaces";
 import { DEFAULT_FEE_SCHEDULE } from "@sellbridge/shared/fee-model";
 import { mercadoLivreShippingBands } from "@sellbridge/shared/mercado-livre-shipping";
@@ -19,6 +21,7 @@ const NOW = new Date("2027-01-02T07:00:00.000Z");
 
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let product: Awaited<ReturnType<typeof createTestProduct>>;
+let reseller: Awaited<ReturnType<typeof createTestUsers>>;
 let targetId = "";
 
 const readRates = vi.fn<MercadoLivreRatesReader>();
@@ -83,22 +86,53 @@ async function targetState(id = targetId) {
   return row;
 }
 
+/** The bell's copies of the fee notice the reseller has, oldest first. */
+async function feeNotices() {
+  return database
+    .select({ dedupeKey: schema.notificationDeliveries.dedupeKey })
+    .from(schema.notificationDeliveries)
+    .where(
+      and(
+        eq(schema.notificationDeliveries.tenantId, tenants.first),
+        eq(schema.notificationDeliveries.event, "marketplace_fee_raised"),
+      ),
+    );
+}
+
+/** Mercado Livre now charges 14%; the last check read the commission given. */
+function risenFrom(previousBasisPoints: number) {
+  const { rates } = reading(previousBasisPoints);
+  return reading(1_400, { previousRates: rates });
+}
+
 const ON_SALE = { status: "published", pauseReason: null };
 const PAUSED_AT_LOSS = { status: "paused", pauseReason: "price_below_floor" };
 
 beforeAll(async () => {
   tenants = await createTestTenants(database, 1);
   product = await createTestProduct(database, { sku: "FEE-CHECK", title: "Fone", stock: 5 });
+  reseller = await createTestUsers(database, 1);
+  await database.insert(schema.member).values({
+    id: randomUUID(),
+    organizationId: tenants.first,
+    userId: reseller.ids[0] ?? "",
+    role: "owner",
+    createdAt: new Date(),
+  });
 });
 
 beforeEach(async () => {
   vi.clearAllMocks();
   await database.delete(schema.listings).where(eq(schema.listings.tenantId, tenants.first));
+  await database
+    .delete(schema.notificationDeliveries)
+    .where(eq(schema.notificationDeliveries.tenantId, tenants.first));
   targetId = await publishOn("mercado_livre");
 });
 
 afterAll(async () => {
   await tenants.cleanup();
+  await reseller.cleanup();
   await product.cleanup();
   await database.$client.end();
 });
@@ -180,12 +214,50 @@ describe("monthly marketplace fee check", () => {
     expect(await targetState()).toEqual(ON_SALE);
   });
 
+  it("tells the reseller once of a raised fee, with every listing that still pays on sale", async () => {
+    const secondTarget = await publishOn("mercado_livre");
+    mercadoLivreAnswers(risenFrom(1_200));
+
+    const summary = await processorWith()();
+    await processorWith()();
+
+    expect(summary.feeRaised).toBe(2);
+    expect(await feeNotices()).toEqual([
+      { dedupeKey: "marketplace-fee:mercado_livre:raised:2027-01" },
+    ]);
+    expect(await targetState()).toEqual(ON_SALE);
+    expect(await targetState(secondTarget)).toEqual(ON_SALE);
+  });
+
+  it.each([
+    ["stayed the same", risenFrom(1_400)],
+    ["went down", risenFrom(1_600)],
+    ["rose by cents", risenFrom(1_395)],
+    ["was never read before", reading(1_400)],
+    ["is only partly answered", { ...risenFrom(1_200), incomplete: true }],
+  ])("tells nothing when the fee %s", async (_case, answer) => {
+    mercadoLivreAnswers(answer);
+
+    await processorWith()();
+
+    expect(await feeNotices()).toEqual([]);
+  });
+
+  it("leaves a listing the raised fee put at a loss to its own notice", async () => {
+    mercadoLivreAnswers(reading(6_000, { previousRates: reading(1_200).rates }));
+
+    await processorWith()();
+
+    expect(await targetState()).toEqual(PAUSED_AT_LOSS);
+    expect(await feeNotices()).toEqual([]);
+  });
+
   it("starts no listing once the worker is stopping", async () => {
     mercadoLivreAnswers(reading(6_000));
 
     const summary = await processorWith({ stopSignal: AbortSignal.abort() })();
 
-    expect(summary).toEqual({ checked: 0, losing: 0, unanswered: 0 });
+    expect(summary).toEqual({ checked: 0, losing: 0, feeRaised: 0, unanswered: 0 });
     expect(await targetState()).toEqual(ON_SALE);
   });
 });
