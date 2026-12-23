@@ -8,7 +8,13 @@ export interface SubmitFailure {
 }
 
 /** What she can change to fix a refusal, besides the price; the AI cover arrives by itself. */
-const FIELDS_SHE_FIXES = ["title", "description", "storeConnectionIds", "shopeeAnswers"] as const;
+const FIELDS_SHE_FIXES = [
+  "title",
+  "description",
+  "storeConnectionIds",
+  "ownCoverFile",
+  "shopeeAnswers",
+] as const;
 
 /** The refusal to show: gone once she changed the listing it was about. */
 export function failureToShow(

@@ -23,6 +23,7 @@ function openForm(title: string) {
     priceChoice: "custom",
     storeConnectionIds: [],
     aiPhotos: [],
+    ownCoverFile: null,
     shopeeAnswers: [],
   };
   const form = new FormApi({ defaultValues, validators: { onSubmit: listingFormSchema } });

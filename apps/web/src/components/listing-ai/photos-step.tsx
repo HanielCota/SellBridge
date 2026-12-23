@@ -1,8 +1,10 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
-import { Icon } from "@/components/icons/icon";
-import { RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
+import { Icon, type IconData } from "@/components/icons/icon";
+import { GalleryIcon, RefreshCircleIcon, StarsIcon } from "@/components/icons/solar";
+import type { OwnCover } from "@/components/own-cover/use-own-cover";
+import { Button } from "@/components/ui/button";
 import {
   COVER_POSITION,
   coverState,
@@ -94,12 +96,15 @@ function PhotoStage({
   source,
   text,
   busy,
+  onAdjust,
 }: {
   name: string;
   source: string | null;
   /** Over the photo while another one is made, or in its place while there is none. */
   text: string | null;
   busy: boolean;
+  /** Only her own photo can be framed again. */
+  onAdjust: (() => void) | null;
 }) {
   return (
     // Sized by the height of the screen, so the button under it shows without scrolling.
@@ -131,21 +136,54 @@ function PhotoStage({
           {text}
         </p>
       )}
+      {onAdjust === null ? null : (
+        <Button
+          type="button"
+          variant="outline"
+          className="absolute right-2 bottom-2 min-h-11 bg-background shadow-md"
+          onClick={onAdjust}
+        >
+          Ajustar foto
+        </Button>
+      )}
     </div>
   );
 }
 
-/** The covers made so far, once there is more than one to pick from. */
-function CoverVersions({
-  slot,
-  chosenDraftId,
-  onChoose,
-}: {
-  slot: ListingAiSlot;
-  chosenDraftId: string | null;
-  onChoose: (draftId: string) => void;
-}) {
-  if (slot.versions.length < 2) {
+interface CoverChoice {
+  readonly id: string;
+  readonly label: string;
+  readonly inUse: boolean;
+  readonly choose: () => void;
+}
+
+/** Every cover she can publish with: the AI ones so far and, once sent, her own photo. */
+function coverChoices(cover: ListingCover, own: OwnCover): CoverChoice[] {
+  const usesOwn = own.source !== null;
+  const versions = cover.slot.versions;
+  const fromAi = versions.map(({ draftId }, index) => ({
+    id: draftId,
+    label: versions.length === 1 ? "Capa da IA" : `Capa ${index + 1}`,
+    inUse: !usesOwn && draftId === cover.chosenDraftId,
+    choose: () => {
+      cover.onChoose(draftId);
+      own.chooseAi();
+    },
+  }));
+
+  if (!own.wasSent) {
+    return fromAi;
+  }
+
+  // The AI may still be on its first cover: the way back to it exists all the same.
+  const pending = { id: "ai", label: "Capa da IA", inUse: !usesOwn, choose: own.chooseAi };
+  const mine = { id: "own", label: "Minha foto", inUse: usesOwn, choose: own.chooseOwn };
+  return [...(fromAi.length === 0 ? [pending] : fromAi), mine];
+}
+
+/** The covers made or sent so far, once there is more than one to pick from. */
+function CoverChoices({ choices }: { choices: readonly CoverChoice[] }) {
+  if (choices.length < 2) {
     return null;
   }
 
@@ -153,15 +191,15 @@ function CoverVersions({
     <fieldset className="mx-auto w-full max-w-105">
       <legend className="sr-only">Qual capa usar</legend>
       <div className="flex gap-1 rounded-xl bg-muted p-1">
-        {slot.versions.map(({ draftId }, index) => (
+        {choices.map((choice) => (
           <button
-            key={draftId}
+            key={choice.id}
             type="button"
-            aria-pressed={draftId === chosenDraftId}
-            onClick={() => onChoose(draftId)}
+            aria-pressed={choice.inUse}
+            onClick={choice.choose}
             className="min-h-11 flex-1 rounded-lg text-sm font-medium text-muted-foreground transition-colors outline-none hover:text-foreground focus-visible:ring-3 focus-visible:ring-ring/50 aria-pressed:bg-background aria-pressed:font-semibold aria-pressed:text-foreground aria-pressed:shadow-sm"
           >
-            Capa {index + 1}
+            {choice.label}
           </button>
         ))}
       </div>
@@ -177,30 +215,31 @@ function attemptsText(attemptsLeft: number): string {
   return attemptsLeft === 1 ? "com a IA, só mais uma vez" : "com a IA";
 }
 
-function AnotherCoverButton({
-  slot,
-  busy,
-  onCreate,
+/** One of the two ways to get another cover, side by side and the same size. */
+function CoverTile({
+  icon,
+  title,
+  detail,
+  disabled = false,
+  onClick,
 }: {
-  slot: ListingAiSlot;
-  busy: boolean;
-  onCreate: () => void;
+  icon: IconData;
+  title: string;
+  detail: string;
+  disabled?: boolean;
+  onClick: () => void;
 }) {
   return (
     <button
       type="button"
-      disabled={busy || slot.attemptsLeft === 0}
-      onClick={onCreate}
-      className="mx-auto flex min-h-16 w-full max-w-105 items-center gap-3 rounded-2xl border border-field-border bg-background px-4 py-3 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50"
+      disabled={disabled}
+      onClick={onClick}
+      className="flex min-h-16 flex-1 flex-col items-start gap-2 rounded-2xl border border-field-border bg-background px-4 py-3 text-left transition-colors outline-none hover:bg-muted focus-visible:ring-3 focus-visible:ring-ring/50 disabled:pointer-events-none disabled:opacity-50 @lg:flex-row @lg:items-center @lg:gap-3"
     >
-      <Icon icon={StarsIcon} className="size-6 shrink-0 text-brand-text" aria-hidden="true" />
+      <Icon icon={icon} className="size-6 shrink-0 text-brand-text" aria-hidden="true" />
       <span>
-        <span className="block font-semibold">
-          {slot.versions.length === 0 ? "Tentar de novo" : "Fazer outra"}
-        </span>
-        <span className="block text-sm text-muted-foreground">
-          {attemptsText(slot.attemptsLeft)}
-        </span>
+        <span className="block font-semibold">{title}</span>
+        <span className="block text-sm text-muted-foreground">{detail}</span>
       </span>
     </button>
   );
@@ -267,7 +306,11 @@ export function useListingCover({
 export type ListingCover = ReturnType<typeof useListingCover>;
 
 /** What the cover's place shows: its photo, and the words over it while it is not final. */
-function coverOnStage(cover: ListingCover, supplierCover: string | null) {
+function coverOnStage(cover: ListingCover, own: OwnCover, supplierCover: string | null) {
+  if (own.source !== null) {
+    return { source: own.source, text: null };
+  }
+
   if (cover.chosenDraftId !== null) {
     return {
       source: aiPhotoPath(cover.chosenDraftId),
@@ -282,16 +325,36 @@ function coverOnStage(cover: ListingCover, supplierCover: string | null) {
   return { source: supplierCover, text: null };
 }
 
-function CoverActions({ cover }: { cover: ListingCover }) {
-  const { slot, chosenDraftId, state } = cover;
+function CoverActions({ cover, own }: { cover: ListingCover; own: OwnCover }) {
+  const { slot, state } = cover;
   const busy = state === "making" || cover.redoing || cover.asking;
   return (
     <>
-      <CoverVersions slot={slot} chosenDraftId={chosenDraftId} onChoose={cover.onChoose} />
-      {state === "making" || state === "supplier" ? null : (
-        <AnotherCoverButton slot={slot} busy={busy} onCreate={cover.createAnother} />
-      )}
-      {busy || slot.failure === null ? null : (
+      <CoverChoices choices={coverChoices(cover, own)} />
+      <div className="mx-auto flex max-w-105 gap-2">
+        {state === "making" || state === "supplier" ? null : (
+          <CoverTile
+            icon={StarsIcon}
+            title={slot.versions.length === 0 ? "Tentar de novo" : "Fazer outra"}
+            detail={attemptsText(slot.attemptsLeft)}
+            disabled={busy || slot.attemptsLeft === 0}
+            onClick={() => {
+              own.chooseAi();
+              cover.createAnother();
+            }}
+          />
+        )}
+        <CoverTile
+          icon={GalleryIcon}
+          title={own.wasSent ? "Trocar a minha" : "Usar minha foto"}
+          detail="do seu aparelho"
+          onClick={own.picker.pick}
+        />
+      </div>
+      <p className="mx-auto max-w-105 text-center text-sm text-muted-foreground">
+        Se usar a sua, mostre o produto como ele é: mesma cor, mesmo logo, mesmos detalhes.
+      </p>
+      {busy || slot.failure === null || own.source !== null ? null : (
         <p role="alert" className="mx-auto max-w-105 text-sm text-destructive">
           {AI_FAILURE_TEXTS[slot.failure]}
         </p>
@@ -300,24 +363,29 @@ function CoverActions({ cover }: { cover: ListingCover }) {
   );
 }
 
-export function photosStepSubtitle(cover: ListingCover): string {
-  return SUBTITLES[cover.state];
+export function photosStepSubtitle(cover: ListingCover, own: OwnCover): string {
+  return own.source === null
+    ? SUBTITLES[cover.state]
+    : "A capa é a sua foto. Se gostou, toque em Continuar.";
 }
 
 /**
  * First step of the publish screen: the listing's photos in order, the open one large. Only the
- * cover can be made again by the AI (decision of 22/12/2026); the others are there to look at.
+ * cover can change, by the AI or with a photo of hers (decision of 22/12/2026); the others are
+ * there to look at.
  */
 export function PhotosStep({
   supplierImages,
   cover,
+  own,
 }: {
   supplierImages: readonly string[];
   cover: ListingCover;
+  own: OwnCover;
 }) {
   const [openPosition, setOpenPosition] = useState(COVER_POSITION);
   const listingImages = supplierImages.slice(0, MAX_LISTING_PHOTOS);
-  const stageCover = coverOnStage(cover, listingImages[COVER_POSITION] ?? null);
+  const stageCover = coverOnStage(cover, own, listingImages[COVER_POSITION] ?? null);
   const openImage = listingImages[openPosition];
 
   if (openImage === undefined) {
@@ -345,14 +413,16 @@ export function PhotosStep({
         source={isCover ? stageCover.source : openImage}
         text={isCover ? stageCover.text : null}
         busy={cover.state === "making" || cover.redoing}
+        onAdjust={isCover && own.source !== null ? own.picker.adjust : null}
       />
       {isCover ? (
-        <CoverActions cover={cover} />
+        <CoverActions cover={cover} own={own} />
       ) : (
         <p className="text-center text-sm text-muted-foreground">
           Esta foto é do fornecedor e vai junto no anúncio.
         </p>
       )}
+      {own.picker.element}
     </div>
   );
 }

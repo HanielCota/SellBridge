@@ -30,6 +30,8 @@ import { supplierAccounts } from "./supplier-accounts";
  */
 
 const PHONE = { width: 375, height: 812 };
+/** Other specs add listings to the demo account meanwhile and push older ones off a page of 12. */
+const ALL_LISTINGS = "/publicacoes?pageSize=48";
 const database = e2eDatabase();
 const accounts = supplierAccounts(database);
 
@@ -144,7 +146,7 @@ test("on a phone the store figures keep their labels whole", async ({ page }) =>
 test("on a phone the sold-out tag stays clear of the state pill", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await page.setViewportSize(PHONE);
-  await gotoHydrated(page, "/publicacoes");
+  await gotoHydrated(page, ALL_LISTINGS);
   const card = page
     .locator("main article")
     .filter({ hasText: "Sem estoque no fornecedor" })
@@ -157,7 +159,7 @@ test("on a phone the sold-out tag stays clear of the state pill", async ({ page 
 test("a narrow desktop card keeps the sold-out tag clear of the state pill", async ({ page }) => {
   await signIn(page, DEMO_USER);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await gotoHydrated(page, "/publicacoes");
+  await gotoHydrated(page, ALL_LISTINGS);
   const card = page
     .locator("main article")
     .filter({ hasText: "Sem estoque no fornecedor" })

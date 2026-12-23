@@ -1,7 +1,7 @@
 import { logger } from "@sellbridge/shared/logger";
-import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { z } from "zod";
 import { isRetryableError, marketplaceError } from "../errors.ts";
+import { publicPhotoUrl } from "../images/public-photo-url.ts";
 import {
   downloadPublicFile,
   MAX_IMAGE_BYTES,
@@ -101,21 +101,6 @@ function logDownloadFailure(
   logger.warn("shopee.image_download_failed", { position, host, reason, ...detail });
 }
 
-function acceptedUrl(source: string): URL | null {
-  const url = URL.parse(source);
-  if (
-    url === null ||
-    url.protocol !== "https:" ||
-    url.username !== "" ||
-    url.password !== "" ||
-    isNonPublicAddress(hostnameWithoutBrackets(url.hostname))
-  ) {
-    return null;
-  }
-
-  return url;
-}
-
 function thrownFailureReason(error: unknown, tooLarge: Error): DownloadFailureReason {
   if (error === tooLarge) {
     return "too_large";
@@ -167,7 +152,7 @@ function rejectedPhotoReason(
 }
 
 async function uploadImage(context: ShopeeContext, source: string, position: number) {
-  const url = acceptedUrl(source);
+  const url = publicPhotoUrl(source);
   if (url === null) {
     logDownloadFailure(position, URL.parse(source)?.hostname ?? null, "rejected_url");
     throw downloadError(position, false);

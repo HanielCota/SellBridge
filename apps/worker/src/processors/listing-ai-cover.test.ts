@@ -145,6 +145,25 @@ describe("prepareAiCover", () => {
     expect(runDraft).not.toHaveBeenCalled();
   });
 
+  it("makes the cover when the reseller's gallery still opens with the supplier's photo", async () => {
+    const gallery = [SUPPLIER_PHOTOS[0] ?? "", "https://app.example.com/other-photo.png"];
+    const publication = { ...(await newPublication()), listingImageUrls: gallery };
+    await database
+      .update(schema.listings)
+      .set({ imageUrls: gallery })
+      .where(eq(schema.listings.id, publication.listingId));
+
+    const outcome = await prepareAiCover(
+      { database, appUrl: APP_URL, runDraft: aiThatFinishes() },
+      publication,
+    );
+
+    const saved = await listingGallery(publication.listingId);
+    expect(outcome).toEqual({ kind: "ai_cover" });
+    expect(saved?.[0]).toMatch(/^https:\/\/app\.example\.com\/api\/publicacao\/fotos-ia\//);
+    expect(saved?.[1]).toBe(gallery[1]);
+  });
+
   it("holds the publication instead of using the supplier cover when the AI fails", async () => {
     const publication = await newPublication();
     const runDraft = aiThatFails("out_of_credit");

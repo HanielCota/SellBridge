@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from "vitest";
 import type { StoredFile } from "@/lib/server/storage";
+import { DISK_FULL_MESSAGE } from "@/lib/server/image-folder-quota";
 import {
-  DISK_FULL_MESSAGE,
   IMAGE_SPACE_FULL_MESSAGE,
   MAX_SUPPLIER_IMAGE_BYTES,
   MAX_SUPPLIER_IMAGE_FILES,

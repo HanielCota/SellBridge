@@ -20,6 +20,7 @@ import {
 } from "@/features/supplier-payments/reseller-price.server";
 import { galleryForChosenAiPhotos } from "@/features/listing-ai/listing-ai.server";
 import type { ChosenAiPhoto } from "@/features/listing-ai/listing-ai-gallery";
+import { ownCoverLink } from "@/features/own-cover/listing-own-cover.server";
 import { type DraftOverrides, resolveListingDraft } from "./listing-draft";
 import { readMercadoLivreRates } from "./mercado-livre-rates.server";
 import { type ResumeOutcome, resumeListingsForTenant } from "./listing-resume.server";
@@ -38,6 +39,7 @@ export interface CreateListingCommand extends DraftOverrides {
   productId: string;
   storeConnectionIds: readonly string[];
   aiPhotos?: readonly ChosenAiPhoto[] | undefined;
+  ownCoverFile?: string | null | undefined;
   shopeeAttributeAnswers?: ShopeeAttributeAnswer[] | undefined;
 }
 
@@ -52,6 +54,20 @@ export async function createListingForTenant(
 ): Promise<CreatedListing> {
   const { draft, storeIds } = await prepareListingForTenant(tenantId, command);
   return publishListing(tenantId, draft, storeIds);
+}
+
+/** The gallery the reseller chose; null keeps the supplier's until the AI cover is ready. */
+async function chosenGallery(
+  tenantId: string,
+  product: { id: string; imageUrls: readonly string[] },
+  { aiPhotos = [], ownCoverFile = null }: CreateListingCommand,
+): Promise<string[] | null> {
+  if (ownCoverFile === null) {
+    return galleryForChosenAiPhotos(tenantId, product, aiPhotos);
+  }
+
+  const cover = await ownCoverLink(tenantId, product.id, ownCoverFile);
+  return [cover, ...product.imageUrls.slice(1)];
 }
 
 export async function prepareListingForTenant(
@@ -77,7 +93,7 @@ export async function prepareListingForTenant(
     feeScheduleFrom(environment),
     channels,
   );
-  const imageUrls = await galleryForChosenAiPhotos(tenantId, product, command.aiPhotos ?? []);
+  const imageUrls = await chosenGallery(tenantId, product, command);
   return {
     draft: { ...draft, imageUrls, shopeeAttributeAnswers: command.shopeeAttributeAnswers ?? null },
     storeIds,

@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { renderToStaticMarkup } from "react-dom/server";
 import { describe, expect, it, vi } from "vitest";
+import type { OwnCover } from "@/components/own-cover/use-own-cover";
 import type { ListingAiSlot } from "@/features/listing-ai/draft-summary";
 
 vi.mock("@/features/listing-ai/listing-ai.functions", () => ({
@@ -27,7 +28,25 @@ const idle: ListingAiSlot = {
 };
 const automatic = { draftId: automaticId, attempt: 0, description: null, title: null };
 
-function Step({ chosenDraftId, images }: { chosenDraftId: string | null; images: string[] }) {
+const noOwnCover: OwnCover = {
+  picker: { element: <></>, pick: () => undefined, adjust: () => undefined },
+  source: null,
+  wasSent: false,
+  chooseOwn: () => undefined,
+  chooseAi: () => undefined,
+};
+const ownSource = "/api/publicacao/foto-propria/tenant/photo.jpg";
+
+interface StepOptions {
+  readonly own?: OwnCover;
+  readonly images?: readonly string[];
+}
+
+function Step({
+  chosenDraftId,
+  own = noOwnCover,
+  images = supplierImages,
+}: StepOptions & { chosenDraftId: string | null }) {
   const cover = useListingCover({
     productId,
     hasSupplierPhoto: true,
@@ -36,13 +55,13 @@ function Step({ chosenDraftId, images }: { chosenDraftId: string | null; images:
   });
   return (
     <>
-      <p>{photosStepSubtitle(cover)}</p>
-      <PhotosStep supplierImages={images} cover={cover} />
+      <p>{photosStepSubtitle(cover, own)}</p>
+      <PhotosStep supplierImages={images} cover={cover} own={own} />
     </>
   );
 }
 
-function render(cover: ListingAiSlot, chosenDraftId: string | null, images = supplierImages) {
+function render(cover: ListingAiSlot, chosenDraftId: string | null, options: StepOptions = {}) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["listing-ai", productId], {
     description: idle,
@@ -51,7 +70,7 @@ function render(cover: ListingAiSlot, chosenDraftId: string | null, images = sup
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <Step chosenDraftId={chosenDraftId} images={images} />
+      <Step chosenDraftId={chosenDraftId} {...options} />
     </QueryClientProvider>,
   );
 }
@@ -91,13 +110,38 @@ describe("PhotosStep", () => {
     expect(html).not.toContain("Fazer outra");
   });
 
+  it("offers her own photo beside the AI, which stays the default", () => {
+    const html = render({ ...idle, versions: [automatic] }, automaticId);
+
+    expect(html).toContain("Usar minha foto");
+    expect(html).not.toContain("Ajustar foto");
+    expect(html).not.toContain("Minha foto");
+  });
+
+  it("shows her photo as the cover and keeps the way back to the AI one", () => {
+    const own = { ...noOwnCover, source: ownSource, wasSent: true };
+
+    const html = render({ ...idle, versions: [automatic] }, automaticId, { own });
+
+    expect(html).toContain(`src="${ownSource}" alt="Capa"`);
+    expect(html).toContain("A capa é a sua foto.");
+    expect(html).toContain("Ajustar foto");
+    expect(html).toContain("Trocar a minha");
+    expect(html).toMatch(/aria-pressed="false"[^>]*>Capa da IA</);
+    expect(html).toMatch(/aria-pressed="true"[^>]*>Minha foto</);
+  });
+
+  it("lets her use her own photo while the AI is still on the first cover", () => {
+    expect(render({ ...idle, running: true }, null)).toContain("Usar minha foto");
+  });
+
   it("leaves out the photos past the most a store takes, which never go out", () => {
     const images = Array.from(
       { length: 12 },
       (_, index) => `https://media.example.com/photo-${index}.png`,
     );
 
-    const html = render({ ...idle, versions: [automatic] }, automaticId, images);
+    const html = render({ ...idle, versions: [automatic] }, automaticId, { images });
 
     expect(html).toContain("Foto 9");
     expect(html).not.toContain("Foto 10");

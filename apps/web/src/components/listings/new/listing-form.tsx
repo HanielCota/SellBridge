@@ -9,6 +9,7 @@ import {
   useListingCover,
 } from "@/components/listing-ai/photos-step";
 import { ShopeeQuestionsSection } from "@/components/listings/shopee-questions";
+import { type OwnCover, useOwnCover } from "@/components/own-cover/use-own-cover";
 import { Card, CardContent } from "@/components/ui/card";
 import { COVER_POSITION } from "@/features/listing-ai/cover";
 import {
@@ -92,6 +93,24 @@ async function advance(form: ListingFormApi, steps: PublishSteps): Promise<void>
   await steps.goTo(steps.next);
 }
 
+/** The cover the published listing goes out with, or that it still waits for the AI's. */
+function publishedCover(cover: ListingCover, own: OwnCover) {
+  if (own.source !== null) {
+    return { coverSrc: own.source, waitsForAi: false };
+  }
+
+  return {
+    coverSrc: cover.chosenDraftId === null ? null : aiPhotoPath(cover.chosenDraftId),
+    waitsForAi: cover.state === "making" || cover.state === "late",
+  };
+}
+
+function coverBlockedReason(cover: ListingCover, own: OwnCover): string | null {
+  return cover.redoing && own.source === null
+    ? "A IA está fazendo outra capa. Espere terminar para publicar."
+    : null;
+}
+
 export function ListingForm({
   product,
   stores,
@@ -112,13 +131,13 @@ export function ListingForm({
     showStep: steps.goTo,
   });
   const cover = useFormCover(form, product);
+  const own = useOwnCover(product.id, (file) => form.setFieldValue("ownCoverFile", file));
 
   if (published !== null) {
     return (
       <PublishedScreen
         stores={stores.filter((store) => published.storeIds.includes(store.id))}
-        coverSrc={cover.chosenDraftId === null ? null : aiPhotoPath(cover.chosenDraftId)}
-        waitsForAi={cover.state === "making" || cover.state === "late"}
+        {...publishedCover(cover, own)}
       />
     );
   }
@@ -140,15 +159,14 @@ export function ListingForm({
           stores={stores}
           step={step}
           cover={cover}
+          own={own}
           shopeeErrorsShown={shopeeErrorsShown}
         />
       </div>
       <PublishBar
         form={form}
         steps={steps}
-        blockedReason={
-          cover.redoing ? "A IA está fazendo outra capa. Espere terminar para publicar." : null
-        }
+        blockedReason={coverBlockedReason(cover, own)}
         submitError={submitError}
         hasNextProduct={queue.step !== null && queue.step.nextProductId !== null}
       />
@@ -162,11 +180,13 @@ function Steps({
   stores,
   step,
   cover,
+  own,
   shopeeErrorsShown,
 }: Pick<NewListingData, "product" | "stores"> & {
   readonly form: ListingFormApi;
   readonly step: PublishStep;
   readonly cover: ListingCover;
+  readonly own: OwnCover;
   readonly shopeeErrorsShown: boolean;
 }) {
   return (
@@ -175,9 +195,9 @@ function Steps({
         step="fotos"
         current={step}
         title="Confira as fotos"
-        subtitle={photosStepSubtitle(cover)}
+        subtitle={photosStepSubtitle(cover, own)}
       >
-        <PhotosStep supplierImages={product.imageUrls} cover={cover} />
+        <PhotosStep supplierImages={product.imageUrls} cover={cover} own={own} />
         <div className="mt-4 text-center">
           <ProductHeatTag unitsSold={product.recentUnitsSold} detailed />
         </div>
