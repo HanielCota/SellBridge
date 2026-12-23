@@ -43,13 +43,17 @@ const FIXED_COLORS = [
   "terracota",
   "fucsia",
   "caqui",
-  "black",
-  "white",
-  "red",
-  "blue",
-  "green",
-  "gold",
-  "silver",
+] as const;
+
+/** The AI writes in Portuguese, so a supplier's "black" comes back as "preto": the same colour. */
+const TRANSLATED_COLORS = [
+  ["black", "preto"],
+  ["white", "branco"],
+  ["red", "vermelho"],
+  ["blue", "azul"],
+  ["green", "verde"],
+  ["gold", "dourado"],
+  ["silver", "prateado"],
 ] as const;
 
 const COLOR_OF_WORD: ReadonlyMap<string, string> = new Map([
@@ -58,6 +62,7 @@ const COLOR_OF_WORD: ReadonlyMap<string, string> = new Map([
     return ["o", "a", "os", "as"].map((ending) => [`${stem}${ending}`, color] as const);
   }),
   ...FIXED_COLORS.flatMap((color) => [[color, color] as const, [`${color}s`, color] as const]),
+  ...TRANSLATED_COLORS,
   ["azuis", "azul"],
   ["marrons", "marrom"],
 ]);
