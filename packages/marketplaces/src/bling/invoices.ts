@@ -97,6 +97,8 @@ export interface BlingInvoice {
     readonly sku: string;
     readonly cfop: string | null;
     readonly quantity?: number | null;
+    /** The price per unit (`itens[].valor`), in cents, without freight or taxes on top. */
+    readonly unitPriceCents?: number | null;
   }[];
 }
 
@@ -157,6 +159,7 @@ const invoiceResponseSchema = z.object({
           codigo: z.string(),
           cfop: z.union([z.string(), z.number()]).nullish(),
           quantidade: z.number().nullish(),
+          valor: z.number().nullish(),
         }),
       )
       .nullish(),
@@ -424,6 +427,7 @@ function noteCalls(call: BlingCall) {
           sku: line.codigo,
           cfop: presentText(line.cfop),
           quantity: line.quantidade ?? null,
+          unitPriceCents: centsOf(line.valor),
         })),
       };
     },

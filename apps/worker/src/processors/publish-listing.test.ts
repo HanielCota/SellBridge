@@ -9,7 +9,7 @@ import {
   failListingAiDraft,
   saveShopeeProductCategory,
 } from "@sellbridge/database/repositories";
-import { PUBLISH_COVER_RETRY_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
+import { PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
 import {
@@ -165,7 +165,7 @@ describe("publish-listing processor", () => {
         imageMimeType: "image/png",
       });
     });
-    now = new Date(Date.now() + PUBLISH_COVER_RETRY_AFTER_IN_MS + 1);
+    now = new Date(Date.now() + PUBLISH_COVER_RETRY_WITHOUT_CREDIT_AFTER_IN_MS + 1);
 
     await expect(publish(job)).resolves.toBe("published");
     expect(publishProduct.mock.lastCall?.[1].imageUrls[0]).toMatch(/fotos-ia/);

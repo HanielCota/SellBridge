@@ -1,7 +1,6 @@
 import { describe, expect, it, vi } from "vitest";
 import type { CameraAngle, GeneratedPhoto, ListingAiUsage } from "../lib/listing-ai-provider.ts";
 import {
-  COVER_RETRY_ANGLES,
   COVER_TOO_SIMILAR_BELOW,
   type PhotoCheck,
   photoUnlikeEarlier,
@@ -43,7 +42,7 @@ function coverUnlikeSupplier(options: {
   return photoUnlikeEarlier({
     draftId: options.draftId,
     firstAngle: options.firstAngle,
-    retryAngles: COVER_RETRY_ANGLES,
+    retryAngles: ["front", "threeQuarter"],
     references: [{ kind: "supplier", image: SUPPLIER, tooSimilarBelow: COVER_TOO_SIMILAR_BELOW }],
     generate: options.generate,
     difference: async (_reference, image) => options.differenceFromSupplier(Buffer.from(image)),

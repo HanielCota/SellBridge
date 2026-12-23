@@ -106,7 +106,11 @@ function automaticFailures(rows: readonly CoverRow[], triesFrom: Date | null): C
         status === "failed" &&
         (triesFrom === null || createdAt >= triesFrom),
     )
-    .map(({ failureReason, createdAt }) => ({ reason: failureReason, failedAt: createdAt }));
+    .map(({ failureReason, createdAt, costUsdNanos }) => ({
+      reason: failureReason,
+      failedAt: createdAt,
+      wasPaid: costUsdNanos !== null,
+    }));
 }
 
 async function startAutomaticCover(
