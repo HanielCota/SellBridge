@@ -82,7 +82,7 @@ async function checkTarget(
 }
 
 /**
- * After a store's suppliers change or the store connects: makes its supplier's address the pickup
+ * After a store's suppliers change, the store connects or a label stops at its address: makes its supplier's address the pickup
  * and return address where the marketplace lets SellBridge, and records what the reseller still
  * has to do. Never stops the step that called it: a slow or failed check is logged.
  */

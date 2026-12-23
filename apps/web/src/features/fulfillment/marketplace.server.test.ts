@@ -37,6 +37,8 @@ const CURRENT_SHOP = [
 ] satisfies ShopeeShopAddress[];
 
 let shopLocked = false;
+/** The check takes the shop lock itself: called inside it, it would wait forever. */
+let checkedInsideLock = false;
 
 const mocks = vi.hoisted(() => ({
   withPickupAddressCheckTarget:
@@ -54,6 +56,7 @@ const mocks = vi.hoisted(() => ({
   setShopeePickupAndReturnAddress: vi.fn<(...input: unknown[]) => Promise<string>>(),
   shopeeLabel: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   shopeeBatch: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  checkPickupAddressAfterChange: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 
 vi.mock("@sellbridge/database/repositories", () => ({
@@ -88,6 +91,9 @@ vi.mock("./label-providers.server", () => ({
   labelProviders: { shopee: mocks.shopeeLabel },
   batchProviders: { shopee: mocks.shopeeBatch },
 }));
+vi.mock("@/features/stores/pickup-address.server", () => ({
+  checkPickupAddressAfterChange: mocks.checkPickupAddressAfterChange,
+}));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/marketplaces", () => ({
   shopeeApiConfig: {},
@@ -109,6 +115,11 @@ beforeEach(() => {
       }
     },
   );
+  checkedInsideLock = false;
+  mocks.checkPickupAddressAfterChange.mockReset();
+  mocks.checkPickupAddressAfterChange.mockImplementation(async () => {
+    checkedInsideLock ||= shopLocked;
+  });
   mocks.shopeeLabel.mockReset();
   mocks.orderSupplierProfiles.mockReset();
   mocks.orderSupplierProfiles.mockResolvedValue([{ fiscalProfile: { address: NEW_ADDRESS } }]);
@@ -298,5 +309,56 @@ describe("loadMarketplaceLabels", () => {
       loadMarketplaceLabels("tenant", ["order-1"], { format: "pdf", renewDocument: false }),
     ).rejects.toThrow("connection lost");
     expect(mocks.shopeeBatch).not.toHaveBeenCalled();
+  });
+});
+
+describe("the store's address check after a label", () => {
+  const batchAsk = { format: "pdf", renewDocument: false } as const;
+
+  it("is recorded when the pickup step stops at the missing address", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP]);
+
+    await shopeePickupStep("tenant", "order-1", null);
+
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledExactlyOnceWith(
+      "store-1",
+      "tenant",
+    );
+    expect(checkedInsideLock).toBe(false);
+  });
+
+  it("is recorded when the label itself is refused for the missing address", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP]);
+
+    await expect(
+      loadMarketplaceLabel("tenant", "order-1", { format: "pdf", allowGeneration: true }),
+    ).rejects.toThrow("CEP 35500-024");
+
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledExactlyOnceWith(
+      "store-1",
+      "tenant",
+    );
+    expect(checkedInsideLock).toBe(false);
+  });
+
+  it("is recorded once for a whole batch refused for the missing address", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue([OLD_PICKUP]);
+
+    await loadMarketplaceLabels("tenant", ["order-1", "order-2"], batchAsk);
+
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledExactlyOnceWith(
+      "store-1",
+      "tenant",
+    );
+    expect(checkedInsideLock).toBe(false);
+  });
+
+  it("is left alone when the shop has the address or could not be read", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValueOnce(CURRENT_SHOP);
+    await loadMarketplaceLabels("tenant", ["order-1"], batchAsk);
+    mocks.readShopeeShopAddresses.mockRejectedValueOnce(new Error("Shopee offline"));
+    await loadMarketplaceLabels("tenant", ["order-1"], batchAsk);
+
+    expect(mocks.checkPickupAddressAfterChange).not.toHaveBeenCalled();
   });
 });
