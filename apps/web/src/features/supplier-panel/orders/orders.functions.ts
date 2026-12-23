@@ -15,6 +15,7 @@ import { z } from "zod";
 import { blockedContactLogging } from "@/lib/server/blocked-contact-logging";
 import { supplierPanelMiddleware } from "@/lib/server/middleware";
 import { printSupplierLabels } from "./batch-labels.server";
+import { dispatchFromMarketplace, loadDispatchTrackingCode } from "./marketplace-dispatch.server";
 import { scanSupplierShipment } from "./scan.server";
 import {
   acceptSupplierShipments,
@@ -53,6 +54,25 @@ export const updateSupplierPanelShipmentFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware, blockedContactLogging("supplier_panel")])
   .validator(z.object({ supplierId: supplierIdSchema, update: shipmentUpdateSchema }))
   .handler(async ({ data }) => await writeSupplierShipmentUpdate(data));
+
+/** The code that fills the dispatch form of a parcel on the marketplace label. */
+export const getDispatchTrackingCodeFn = createServerFn({ method: "GET" })
+  .middleware([supplierPanelMiddleware])
+  .validator(supplierShipmentDetailSchema)
+  .handler(async ({ data }) => await loadDispatchTrackingCode(data));
+
+/** "Marcar como enviado" with no code in the form: the server reads it from the marketplace. */
+export const dispatchSupplierShipmentFromMarketplaceFn = createServerFn({ method: "POST" })
+  .middleware([supplierPanelMiddleware, blockedContactLogging("supplier_panel")])
+  .validator(
+    z.object({
+      supplierId: supplierIdSchema,
+      shipmentId: z.uuid(),
+      carrier: shipmentUpdateSchema.shape.carrier,
+      note: z.string().max(1000).default(""),
+    }),
+  )
+  .handler(async ({ data }) => await dispatchFromMarketplace(data));
 
 export const markSupplierParcelOutOfStockFn = createServerFn({ method: "POST" })
   .middleware([supplierPanelMiddleware])

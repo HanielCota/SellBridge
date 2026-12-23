@@ -33,6 +33,16 @@ export async function writeShipmentUpdate(update: ShipmentUpdate, scope: Shipmen
   return result;
 }
 
+/**
+ * Ships a parcel once. A repeated request, or one that waited on the marketplace while the code
+ * was typed elsewhere, finds the parcel already sent and changes nothing.
+ */
+export async function shipParcelOnce(update: ShipmentUpdate, scope: ShipmentScope) {
+  const result = await updateShipment(database, update, scope, { keepIfDispatched: true });
+  if (result.statusChanged) await requestStockSync("stock.sync_deferred");
+  return result;
+}
+
 /** Pulls the Mercado Livre shipment and applies it to the order. */
 export async function refreshMarketplaceShipment(tenantId: string, orderId: string) {
   const shipping = await loadMarketplaceShipping(tenantId, orderId);

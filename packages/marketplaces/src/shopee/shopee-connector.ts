@@ -35,6 +35,7 @@ import {
   getShopeeShippingLabel as readShippingLabel,
   type ShopeeLabelAsk,
   readShopeePickupOptions as readPickupOptions,
+  readShopeeTrackingNumber as readTrackingNumber,
 } from "./shipping.ts";
 import { parseStoredOrderEvent, verifyWebhook } from "./webhook.ts";
 import { getShopeeShippingLabels as readShippingLabels } from "./label-batch.ts";
@@ -141,6 +142,15 @@ export function readShopeePickupOptions(
   orderId: string,
 ) {
   return readPickupOptions(createContext(config), store, orderId);
+}
+
+/** The tracking number Shopee gave the order, or null while it has none (no label emitted). */
+export function readShopeeTrackingNumber(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  orderId: string,
+) {
+  return readTrackingNumber(createContext(config), store, orderId);
 }
 
 /**

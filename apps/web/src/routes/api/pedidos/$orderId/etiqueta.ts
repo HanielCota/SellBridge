@@ -33,6 +33,7 @@ import {
 } from "@/features/fulfillment/label-waiting-page";
 import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
 import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
+import { missingPickupReason, withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
@@ -262,6 +263,15 @@ async function pickupOrPage(
   if (step.kind === "proceed") {
     return { pickup: step.pickup };
   }
+  if (step.kind === "missing") {
+    logger.warn("web.label_refused", {
+      status: 409,
+      code: "CONFLICT",
+      ...labelRefusalSubject(orderId),
+      tenantId,
+      reason: missingPickupReason(step.missing),
+    });
+  }
   // The forward window cannot show these pages: it offers to open them in a new tab.
   if (isLabelReaderRequest(request)) {
     return labelReaderResponse({ kind: "pickup", message: pickupReaderMessage(step) }, 409);
@@ -364,10 +374,22 @@ async function labelOrWaitingPage(request: Request, labelOrder: LabelOrder): Pro
   }
 }
 
+/** The order a refusal belongs to, one Problemas row per order; nothing when the id is not one. */
+function labelRefusalSubject(orderId: string): { orderId?: string; problemKey?: string } {
+  const parsed = z.uuid().safeParse(orderId);
+  if (!parsed.success) {
+    return {};
+  }
+  return { orderId: parsed.data, problemKey: parsed.data };
+}
+
 async function handleLabel(request: Request, orderId: string) {
+  // Known once the request is authorized: the Problemas row then names the account.
+  let tenantId: string | undefined;
   try {
     const validOrderId = z.uuid().parse(orderId);
     const input = await labelRequest(request, validOrderId);
+    tenantId = input.tenantId;
     return await labelOrWaitingPage(request, { ...input, orderId: validOrderId });
   } catch (error) {
     const statuses: Partial<Record<string, number>> = {
@@ -377,14 +399,17 @@ async function handleLabel(request: Request, orderId: string) {
       CONFLICT: 409,
     };
     const status = isAppError(error) ? (statuses[error.code] ?? 400) : 400;
+    const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     // The reason only: never the token or the request URL. An error of ours keeps its message,
     // which support needs; it is scrubbed again before the Problemas page stores it.
     logger.warn("web.label_refused", {
       status,
       code: isAppError(error) ? error.code : "UNEXPECTED",
-      ...(isAppError(error) ? {} : { error }),
+      ...labelRefusalSubject(orderId),
+      ...(tenantId === undefined ? {} : { tenantId }),
+      ...(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE) ? { notReleased: true } : {}),
+      ...(isAppError(error) ? { reason: withoutSenderAddress(message) } : { error }),
     });
-    const message = isAppError(error) ? error.userMessage : "Não foi possível gerar a etiqueta";
     if (isLabelReaderRequest(request)) {
       return labelReaderResponse({ kind: "refused", message }, status);
     }

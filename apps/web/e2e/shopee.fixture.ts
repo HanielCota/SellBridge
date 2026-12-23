@@ -22,7 +22,10 @@ export const E2E_SHOPEE_ORDER_PREFIX = "E2ESHP";
 export const E2E_SHOPEE_NO_PICKUP_PREFIX = "E2ESHPX";
 /** Orders the seller takes to a drop-off point: Shopee asks for no pickup address. */
 export const E2E_SHOPEE_DROPOFF_PREFIX = "E2ESHPD";
+/** Drop-off orders whose parcel has no tracking code yet. */
+export const E2E_SHOPEE_NO_TRACKING_PREFIX = "E2ESHPDT";
 export const E2E_SHOPEE_CARRIER = "Shopee Xpress";
+export const E2E_SHOPEE_TRACKING_CODE = "BR-E2E-001";
 /** Drop-off orders whose label Shopee leaves processing until it is asked for a new one. */
 export const E2E_SHOPEE_SLOW_DOCUMENT_PREFIX = "E2ESHPDS";
 /** Orders that wait for the reseller's note (INVOICE_PENDING) until its XML is uploaded. */
@@ -182,7 +185,12 @@ const routes: Record<string, (orderNumber: string) => Response> = {
     success({
       result_list: [{ ...parcelOf(orderNumber), status: documentStatus(orderNumber) }],
     }),
-  "/api/v2/logistics/get_tracking_number": () => success({ tracking_number: "BR-E2E-001" }),
+  "/api/v2/logistics/get_tracking_number": (orderNumber) =>
+    success({
+      tracking_number: orderNumber.startsWith(E2E_SHOPEE_NO_TRACKING_PREFIX)
+        ? ""
+        : E2E_SHOPEE_TRACKING_CODE,
+    }),
   "/api/v2/logistics/get_shipping_document_parameter": (orderNumber) =>
     success({
       result_list: [

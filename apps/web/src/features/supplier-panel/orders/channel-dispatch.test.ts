@@ -1,6 +1,6 @@
 import { shipmentUpdateSchema } from "@sellbridge/shared/schemas";
 import { describe, expect, it } from "vitest";
-import { channelDispatch } from "./channel-dispatch";
+import { channelCodeLookup, channelDispatch } from "./channel-dispatch";
 
 const parcel = {
   marketplace: "mercado_livre",
@@ -8,7 +8,30 @@ const parcel = {
   trackingCode: null,
   dispatched: false,
   labelFromChannel: true,
+  lookup: null,
 };
+
+describe("channelCodeLookup", () => {
+  it("keeps the code already read when a later read fails", () => {
+    const lookup = channelCodeLookup("shopee", { code: "BR001", failure: "Sem conexão." });
+
+    expect(lookup).toEqual({ kind: "found", trackingCode: "BR001" });
+  });
+
+  it("is searching until the first answer", () => {
+    expect(channelCodeLookup("shopee", { code: undefined, failure: null })).toEqual({
+      kind: "searching",
+    });
+  });
+
+  it("tells a failed read from a marketplace that has no code yet", () => {
+    const failed = channelCodeLookup("shopee", { code: undefined, failure: "Sem conexão." });
+    const none = channelCodeLookup("shopee", { code: null, failure: null });
+
+    expect(failed).toMatchObject({ reason: expect.stringContaining("Sem conexão.") });
+    expect(none).toMatchObject({ reason: expect.stringContaining("ainda não liberou") });
+  });
+});
 
 describe("channelDispatch", () => {
   it("lets a Mercado Livre parcel ship with the channel's code when the channel named no carrier", () => {
@@ -39,6 +62,45 @@ describe("channelDispatch", () => {
     expect(dispatch.trackingHint).toContain("depois que você imprime a etiqueta do marketplace");
   });
 
+  it("fills carrier and code with what was read from the marketplace", () => {
+    const lookup = { kind: "found", trackingCode: "BR2512345678Q" } as const;
+
+    const dispatch = channelDispatch({ ...parcel, marketplace: "shopee", lookup });
+
+    expect(dispatch).toEqual({
+      trackingFromChannel: "da Shopee",
+      carrier: "Envio da Shopee",
+      trackingCode: "BR2512345678Q",
+      trackingHint: null,
+    });
+  });
+
+  it("keeps the parcel's own code over the one read from the marketplace", () => {
+    const lookup = { kind: "found", trackingCode: "BR9999999999Z" } as const;
+
+    const dispatch = channelDispatch({ ...parcel, trackingCode: "AA1BR", lookup });
+
+    expect(dispatch.trackingCode).toBe("AA1BR");
+  });
+
+  it("says the code is being searched, with the carrier already filled", () => {
+    const dispatch = channelDispatch({ ...parcel, lookup: { kind: "searching" } });
+
+    expect(dispatch.trackingCode).toBeNull();
+    expect(dispatch.trackingHint).toBe("Buscando o código...");
+    expect(dispatch.carrier).toBe("Envio do Mercado Livre");
+  });
+
+  it("gives the reason under the field when the marketplace has no code", () => {
+    const lookup = { kind: "missing", reason: "A Shopee ainda não liberou o código." } as const;
+
+    const dispatch = channelDispatch({ ...parcel, marketplace: "shopee", lookup });
+
+    expect(dispatch.trackingCode).toBeNull();
+    expect(dispatch.trackingFromChannel).toBeNull();
+    expect(dispatch.trackingHint).toBe("A Shopee ainda não liberou o código.");
+  });
+
   it("gives no hint when the supplier ships with its own label", () => {
     const dispatch = channelDispatch({ ...parcel, marketplace: "shopee", labelFromChannel: false });
 
@@ -49,6 +111,11 @@ describe("channelDispatch", () => {
   it("leaves a dispatched parcel as it is", () => {
     const dispatch = channelDispatch({ ...parcel, dispatched: true, trackingCode: "AA1BR" });
 
-    expect(dispatch).toEqual({ trackingFromChannel: null, carrier: null, trackingHint: null });
+    expect(dispatch).toEqual({
+      trackingFromChannel: null,
+      carrier: null,
+      trackingCode: "AA1BR",
+      trackingHint: null,
+    });
   });
 });

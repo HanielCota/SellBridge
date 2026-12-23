@@ -759,11 +759,15 @@ async function assertPreparationReleased(
   }
 }
 
-/** All writes lock the parent order first, so separate supplier parcels cannot race. */
+/**
+ * All writes lock the parent order first, so separate supplier parcels cannot race. With
+ * `keepIfDispatched`, a parcel that already left keeps its carrier, code and history.
+ */
 export async function updateShipment(
   database: Database,
   input: z.infer<typeof shipmentUpdateSchema>,
   access: ShipmentAccess,
+  options: { keepIfDispatched?: boolean } = {},
 ) {
   return database.transaction(async (transaction) => {
     const accessFilter = shipmentAccessFilter(access);
@@ -790,6 +794,12 @@ export async function updateShipment(
       .where(and(eq(orderShipments.id, candidate.id), accessFilter))
       .for("update");
     if (!shipment) throw notFoundError("Link revogado ou expirado");
+    if (
+      options.keepIfDispatched === true &&
+      DISPATCHED_FULFILLMENT_STATUSES.includes(shipment.status)
+    ) {
+      return { statusChanged: false };
+    }
     await assertPreparationReleased(transaction, shipment, input.status);
     await writeShipmentStatus(
       transaction,

@@ -36,7 +36,14 @@ export interface DispatchFieldErrors {
  * The fields the dispatch still needs, checked before sending so the warning shows next to the
  * field instead of in a passing toast.
  */
-export function dispatchFieldErrors(typed: DispatchFields): DispatchFieldErrors {
+export function dispatchFieldErrors(
+  typed: DispatchFields,
+  fromMarketplaceLabel = false,
+): DispatchFieldErrors {
+  // With no code in the form, the server reads both from the marketplace as a last try.
+  if (fromMarketplaceLabel && typed.trackingCode.trim() === "") {
+    return { carrier: null, trackingCode: null };
+  }
   return {
     carrier:
       typed.carrier.trim() === ""
