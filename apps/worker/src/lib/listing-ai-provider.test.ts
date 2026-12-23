@@ -95,6 +95,29 @@ describe("description colours", () => {
   });
 });
 
+/** The title request sent to the AI for a product with this brand. */
+async function requestedTitle(brand: string | null) {
+  const { provider, fetchImplementation } = providerAnswering("Bolsa Pequena para Festa", "");
+
+  await provider.titles({
+    sourceTitle: "Bolsa Pequena de Festa",
+    brand,
+    grouped: false,
+    avoidTitles: [],
+    requiredWords: ["Bolsa"],
+    sourceDescription: "Bolsa pequena de festa.",
+    sheetFacts: [],
+    approach: "Start with the product type, then the brand.",
+  });
+
+  const init = fetchImplementation.mock.calls[0]?.[1];
+  const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
+  return {
+    instruction: body.messages[0].content,
+    brand: JSON.parse(body.messages[1].content).brand,
+  };
+}
+
 describe("title", () => {
   it("shows the AI every title it must not repeat, not only the first twenty", async () => {
     const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
@@ -134,6 +157,23 @@ describe("title", () => {
     });
 
     expect(result.value).toEqual(["Tênis para Corrida Leve", "Tênis Leve de Corrida"]);
+  });
+
+  it.each(["Generica", "GENÉRICA", "Genérico", "Sem marca", "NOVO", "", null])(
+    "asks for a title without a brand when the supplier's brand is %j",
+    async (brand) => {
+      const request = await requestedTitle(brand);
+
+      expect(request.brand).toBeNull();
+      expect(request.instruction).toContain("No brand was supplied");
+    },
+  );
+
+  it("gives the AI a real brand to keep in the title", async () => {
+    const request = await requestedTitle("Tramontina");
+
+    expect(request.brand).toBe("Tramontina");
+    expect(request.instruction).not.toContain("No brand was supplied");
   });
 });
 
