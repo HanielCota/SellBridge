@@ -1,6 +1,6 @@
 import { type StoreCredentials } from "@sellbridge/marketplaces";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
-import { isLabelMarketplace } from "@sellbridge/shared/supplier-order-labels";
+import { isLabelMarketplace, MANUAL_SALE_LABEL } from "@sellbridge/shared/supplier-order-labels";
 import { findOnBehalfLabelParcels, findOrderLabelParcels } from "@sellbridge/database/repositories";
 import { onBehalfLabelRefusal } from "@sellbridge/shared/reseller-invoice";
 import { labelSharingRefusal } from "@/features/fulfillment/label-sharing";
@@ -40,6 +40,7 @@ export async function labelAccess(tenantId: string, orderId: string) {
     throw conflictError(
       "Etiqueta de postagem disponível para Mercado Livre, Shopee e TikTok Shop. Nos demais envios, registre a transportadora e o rastreio manualmente.",
     );
+  if (row.store.manual) throw conflictError(MANUAL_SALE_LABEL.description);
   if (isShippingBlocked(row.orderStatus)) throw conflictError("Pedido sem liberação para envio");
   const notesRefusal = onBehalfLabelRefusal(
     await findOnBehalfLabelParcels(database, { tenantId, orderId }),

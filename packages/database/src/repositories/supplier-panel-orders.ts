@@ -89,6 +89,7 @@ const rowColumns = {
   labelPrintCount: orderShipments.labelPrintCount,
   labelWaitingSince: orderShipments.labelWaitingSince,
   splitOrder: splitOrderSql,
+  manualSale: storeConnections.manual,
   hasUnreadStoreMessage,
   emailFailed,
   invoiceStatus,
@@ -126,8 +127,18 @@ function orderFor(tab: SupplierOrderTab, sort: SupplierOrderSort = "deadline") {
 type ShipmentRow = Awaited<ReturnType<ReturnType<typeof shipmentsFrom>["where"]>>[number];
 
 /** A marketplace label the system emits for this parcel and nobody printed yet. */
-function labelToPrint(row: { marketplace: string; splitOrder: boolean; labelPrintCount: number }) {
-  return isLabelMarketplace(row.marketplace) && !row.splitOrder && row.labelPrintCount === 0;
+function labelToPrint(row: {
+  marketplace: string;
+  splitOrder: boolean;
+  manualSale: boolean;
+  labelPrintCount: number;
+}) {
+  return (
+    isLabelMarketplace(row.marketplace) &&
+    !row.splitOrder &&
+    !row.manualSale &&
+    row.labelPrintCount === 0
+  );
 }
 
 /** The row with its deadline-first reading and its problems, both from the shared domain. */

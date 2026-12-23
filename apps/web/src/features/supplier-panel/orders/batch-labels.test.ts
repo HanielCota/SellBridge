@@ -10,6 +10,7 @@ const candidate: LabelCandidate = {
   storeId: "store-a",
   shopName: "Ana Moda",
   marketplace: "mercado_livre",
+  manualSale: false,
   preparationHold: null,
 };
 
@@ -38,6 +39,12 @@ describe("labelRefusal", () => {
     expect(labelRefusal({ ...candidate, marketplace: "tiktok_shop" }, "pdf")).toBe(
       "A etiqueta do TikTok Shop sai uma por vez: abra o pedido e imprima por lá.",
     );
+  });
+
+  it("sends the supplier to the reseller for the label of a sale typed in by hand", () => {
+    const typedIn = { ...candidate, marketplace: "shopee", manualSale: true };
+
+    expect(labelRefusal(typedIn, "pdf")).toMatch(/Peça a ele o PDF da etiqueta/);
   });
 
   it("refuses a parcel that already left", () => {
