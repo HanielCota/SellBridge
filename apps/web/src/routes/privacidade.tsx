@@ -38,6 +38,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: "5. Por quanto tempo guardamos",
     paragraphs: [
       "Guardamos os dados enquanto sua conta estiver ativa. Depois do encerramento, mantemos apenas o que a lei exigir, pelo prazo exigido.",
+      "Etiqueta de envio: o arquivo que o revendedor manda em uma venda registrada à mão fica criptografado, e só ele, o fornecedor daquele pacote e a nossa equipe de suporte abrem. Apagamos em até 1 hora depois da entrega ou da devolução, 7 dias depois do cancelamento, 30 dias depois do envio sem confirmação de entrega ou 60 dias depois de recebido, se o pacote não sair. Cópias de segurança podem guardar o arquivo, criptografado, até serem substituídas.",
     ],
   },
   {
