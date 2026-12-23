@@ -1,6 +1,7 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
 import { COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
 import { failedListingFix } from "./failed-listing-fix";
 
@@ -29,6 +30,7 @@ function store(
     storeName,
     marketplace: "mock",
     storeDisconnected: false,
+    closed: false,
   };
 }
 
@@ -72,6 +74,12 @@ function refused(fixer: ListingStoreStatus["errorFixedBy"], notifiedAt: Date | n
 }
 
 describe("failedListingFix", () => {
+  it("offers nothing for a closed listing, which only a new publication replaces", () => {
+    const closed = { ...store("Loja A", "error", CLOSED_LISTING_REASON), closed: true };
+
+    expect(failedListingFix(listing([closed]))).toEqual({ kind: "closed" });
+  });
+
   it("offers to make the AI cover again when the automatic cover stopped", () => {
     const stopped = store("Shopee", "error", COVER_CHOICE_NEEDED_REASON);
 

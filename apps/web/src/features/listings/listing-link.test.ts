@@ -25,6 +25,7 @@ function store(storeName: string, overrides: Partial<ListingStoreStatus> = {}): 
     storeName,
     marketplace: "mercado_livre",
     storeDisconnected: false,
+    closed: false,
     ...overrides,
   };
 }

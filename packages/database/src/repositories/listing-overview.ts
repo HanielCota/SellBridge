@@ -84,6 +84,8 @@ export interface ListingStoreStatus {
   marketplace: (typeof storeConnections.$inferSelect)["marketplace"];
   /** The reseller disconnected this store: nothing on it can be paused, resumed or synced. */
   storeDisconnected: boolean;
+  /** SellBridge ended it before it went out: nothing publishes it again. */
+  closed: boolean;
 }
 
 /** The grouped publication a listing belongs to: one marketplace ad with its variations. */
@@ -300,6 +302,7 @@ async function selectStoreStatuses(database: Database, ids: string[]) {
       storeName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
       storeDisconnected: sql<boolean>`${storeConnections.status} = 'disconnected'`,
+      closed: sql<boolean>`${listingTargets.closedAt} is not null`,
     })
     .from(listingTargets)
     .innerJoin(storeConnections, eq(storeConnections.id, listingTargets.storeConnectionId))

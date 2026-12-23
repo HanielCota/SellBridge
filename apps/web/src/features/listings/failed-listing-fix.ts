@@ -10,16 +10,20 @@ export type FailedListingFix =
   | { kind: "title" }
   | { kind: "delete" }
   | { kind: "cover" }
+  | { kind: "closed" }
   | { kind: "retry" };
 
 /**
  * The supplier's data missing: tell the supplier (once). The title refused, and still
  * editable: correct it. Shopee banned the item: delete the publication, since a retry would
  * publish a copy beside the banned item. The AI cover stopped: ask the AI again. Anything else, or a refusal saved before who fixes it was recorded:
- * only the retry.
+ * only the retry. An ended publication has no fix: the product is published anew.
  */
 export function failedListingFix(row: ListingOverviewRow): FailedListingFix {
-  const failed = row.stores.filter((store) => store.status === "error");
+  const failed = row.stores.filter((store) => store.status === "error" && !store.closed);
+  if (failed.length === 0 && row.stores.some((store) => store.closed)) {
+    return { kind: "closed" };
+  }
   if (failed.some((store) => isShopeeBannedNotice(store.errorReason))) {
     return { kind: "delete" };
   }

@@ -1,6 +1,7 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { unavailableListingMessage } from "@sellbridge/shared/catalog-availability";
 import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { SHOPEE_NO_CATEGORY_REFUSAL } from "@sellbridge/shared/shopee-attributes";
 import { describe, expect, it } from "vitest";
 import {
@@ -36,6 +37,7 @@ function store(
     storeName,
     marketplace: "mock",
     storeDisconnected: false,
+    closed: false,
   };
 }
 
@@ -95,6 +97,32 @@ describe("listingHealth", () => {
       tone: "attention",
       label: "Loja A desconectada",
       reason: "Reconecte a loja para voltar a vender este produto.",
+    });
+  });
+
+  it("says a closed listing ended, even on a disconnected store or out of the catalog", () => {
+    const closed = {
+      ...store("Loja A", "error", CLOSED_LISTING_REASON),
+      closed: true,
+      storeDisconnected: true,
+    };
+    const ended = { tone: "error", label: "Encerrado", reason: CLOSED_LISTING_REASON };
+
+    expect(listingHealth(listing([closed]))).toEqual(ended);
+    expect(listingHealth(listing([closed], 0, "supplier_inactive"))).toEqual(ended);
+    expect(listingNamedState(listing([closed]))).toBe("closed");
+  });
+
+  it("keeps a listing live elsewhere as live, with the store where it was closed", () => {
+    const row = listing([
+      store("Loja A", "published"),
+      { ...store("Loja B", "error", CLOSED_LISTING_REASON), closed: true },
+    ]);
+
+    expect(listingHealth(row)).toEqual({
+      tone: "live",
+      label: "No ar na Loja A",
+      reason: "Encerrado na Loja B. Para vender lá, publique de novo pelo Catálogo.",
     });
   });
 
