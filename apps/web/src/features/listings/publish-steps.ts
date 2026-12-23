@@ -6,6 +6,8 @@ export const PUBLISH_STEPS = ["fotos", "texto", "preco"] as const;
 
 export type PublishStep = (typeof PUBLISH_STEPS)[number];
 
+export const FIRST_PUBLISH_STEP: PublishStep = "fotos";
+
 /** The step in the address (`?passo=texto`), so the phone's back button returns one step. */
 export const publishStepSchema = z.enum(PUBLISH_STEPS);
 

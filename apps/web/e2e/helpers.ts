@@ -37,7 +37,7 @@ export function controlsOwnedByReact(): boolean {
 }
 
 // With the AI off, the automatic cover and description still start and the worker ends them in a
-// few seconds; "Publicar" waits for them (decision of 01/12/2026), as the reseller does.
+// few seconds; waiting for that keeps their late notices out of what each test checks.
 const LISTING_AI_SETTLE_TIMEOUT_MS = 30_000;
 
 /**

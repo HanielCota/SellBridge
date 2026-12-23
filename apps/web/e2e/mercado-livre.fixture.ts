@@ -17,6 +17,9 @@ export const E2E_MERCADO_LIVRE_ORDER_PREFIX = "7700";
  */
 export const E2E_MERCADO_LIVRE_NOTE_SELLER_ID = "770005678";
 export const E2E_MERCADO_LIVRE_NOTE_ORDER_PREFIX = "7701";
+/** Orders of the first seller whose shipment already has a tracking number. */
+export const E2E_MERCADO_LIVRE_TRACKED_ORDER_PREFIX = "7702";
+export const E2E_MERCADO_LIVRE_TRACKING_CODE = "MEL45071234567";
 
 /** What every ZPL label of the stand-in prints, so a test can find its download. */
 export function standInZpl(shipmentId: string): string {
@@ -29,7 +32,8 @@ function knownOrder(id: string | undefined): id is string {
   return (
     id !== undefined &&
     (id.startsWith(E2E_MERCADO_LIVRE_ORDER_PREFIX) ||
-      id.startsWith(E2E_MERCADO_LIVRE_NOTE_ORDER_PREFIX))
+      id.startsWith(E2E_MERCADO_LIVRE_NOTE_ORDER_PREFIX) ||
+      id.startsWith(E2E_MERCADO_LIVRE_TRACKED_ORDER_PREFIX))
   );
 }
 
@@ -61,7 +65,9 @@ function shipment(id: string): Response {
     substatus: "ready_to_print",
     mode: "me2",
     logistic_type: "drop_off",
-    tracking_number: null,
+    tracking_number: id.startsWith(E2E_MERCADO_LIVRE_TRACKED_ORDER_PREFIX)
+      ? E2E_MERCADO_LIVRE_TRACKING_CODE
+      : null,
     tracking_method: null,
   });
 }

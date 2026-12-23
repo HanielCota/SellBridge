@@ -75,7 +75,8 @@ export function NewListingScreen({
       </output>
     );
   }
-  if (query.isError) {
+  // A refresh that fails later keeps what she typed, and "Pronto!", on screen.
+  if (query.isLoadingError) {
     return <ErrorState message={errorMessage(query.error)} onRetry={() => void query.refetch()} />;
   }
 

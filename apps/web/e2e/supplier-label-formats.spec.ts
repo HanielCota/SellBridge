@@ -18,6 +18,8 @@ import { tokenCipher } from "./marketplaces.server";
 import {
   E2E_MERCADO_LIVRE_ORDER_PREFIX,
   E2E_MERCADO_LIVRE_SELLER_ID,
+  E2E_MERCADO_LIVRE_TRACKED_ORDER_PREFIX,
+  E2E_MERCADO_LIVRE_TRACKING_CODE,
   standInZpl,
 } from "./mercado-livre.fixture";
 import { giveTestBrand, supplierAccounts } from "./supplier-accounts";
@@ -76,13 +78,16 @@ function resellerStore() {
 interface Sale {
   status: FulfillmentStatus;
   dispatchDeadlineAt: Date;
+  /** Which orders of the stand-in the sale is one of; without a tracking number by default. */
+  orderPrefix?: string;
 }
 
 async function insertSale(
   place: { tenantId: string; storeId: string; supplierId: string; productId: string },
   sale: Sale,
 ) {
-  const externalOrderId = `${E2E_MERCADO_LIVRE_ORDER_PREFIX}${randomInt(10_000_000, 99_999_999)}`;
+  const prefix = sale.orderPrefix ?? E2E_MERCADO_LIVRE_ORDER_PREFIX;
+  const externalOrderId = `${prefix}${randomInt(10_000_000, 99_999_999)}`;
   const [order] = await database
     .insert(orders)
     .values({
@@ -246,4 +251,23 @@ test("o fornecedor baixa a etiqueta em ZPL, de um pedido e em lote", async ({ pa
       .map((child) => `${child.tagName} "${child.textContent.trim().slice(0, 40)}"`);
   });
   expect(pastTheEdge).toEqual([]);
+});
+
+test("o pacote do Mercado Livre abre com o código que o Mercado Livre já tem", async ({ page }) => {
+  const [orderNumber] = await supplierWithSales(page, [
+    {
+      status: "ready",
+      dispatchDeadlineAt: new Date(Date.now() + 3 * DAY_MILLISECONDS),
+      orderPrefix: E2E_MERCADO_LIVRE_TRACKED_ORDER_PREFIX,
+    },
+  ]);
+  if (orderNumber === undefined) throw new Error("Sale missing");
+
+  await orderButton(page, orderNumber).click();
+
+  const dialog = page.getByRole("dialog");
+  await expect(dialog.getByLabel("Código de rastreio")).toHaveValue(
+    E2E_MERCADO_LIVRE_TRACKING_CODE,
+  );
+  await expect(dialog.getByLabel("Transportadora")).toHaveValue("Envio do Mercado Livre");
 });

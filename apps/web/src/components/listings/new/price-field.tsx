@@ -2,7 +2,7 @@ import { formatCents, formatCentsForInput, parseBrlToCents } from "@sellbridge/s
 import { firstErrorMessage } from "@/components/form/form-field";
 import { Label } from "@/components/ui/label";
 import { type ListingProduct } from "@/features/listings/listing-form-schema";
-import { missingWeightNote, type RatesSource } from "@/features/listings/mercado-livre-rates-note";
+import { hasEstimatedFees, type RatesSource } from "@/features/listings/mercado-livre-rates-note";
 import { type PriceChoice, readyPrices } from "@/features/listings/opening-price";
 import { earningsNote, lossWarning, priceNote } from "@/features/listings/price-guidance";
 import { estimateProfit, type SaleChannels } from "@/features/listings/profit";
@@ -72,7 +72,7 @@ function PriceField({
   const estimate = estimateProfit(priceCents, product, schedule, channels);
   const priceProblem = usePriceProblem(priceCents, product, channels);
   const problem = firstErrorMessage(errors) ?? priceProblem;
-  const isApproximate = ratesSource === null || missingWeightNote(product.weightGrams) !== null;
+  const isApproximate = hasEstimatedFees(ratesSource, product.weightGrams);
   return (
     <div className="grid gap-4">
       <div>

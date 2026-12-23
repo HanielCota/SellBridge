@@ -89,6 +89,34 @@ export function supplierAddressLines(
   ];
 }
 
+const SENDER_TO_REGISTER = "O revendedor precisa cadastrar e marcar como coleta e devolução";
+const NO_LABEL_MADE = "Nenhuma etiqueta foi gerada.";
+
+/** The refusal of a label whose shop does not have the supplier's address, with it to copy. */
+export function senderToRegisterMessage(
+  shopName: string,
+  address: Parameters<typeof supplierAddressLines>[0],
+): string {
+  return `A loja ${shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. ${SENDER_TO_REGISTER}: ${supplierAddressLines(address).join(" · ")}. ${NO_LABEL_MADE}`;
+}
+
+/** Why the pickup step stopped the label, for support: the page shows the address, this does not. */
+export function missingPickupReason(missing: { shopName: string; ambiguous: boolean }): string {
+  if (missing.ambiguous) {
+    return `A loja ${missing.shopName} tem mais de um endereço igual ao do fornecedor na Shopee. ${NO_LABEL_MADE}`;
+  }
+  return `A loja ${missing.shopName} não tem o endereço atual do fornecedor para a coleta na Shopee. ${NO_LABEL_MADE}`;
+}
+
+/** A label refusal as the logs may keep it: addresses never go there. */
+export function withoutSenderAddress(reason: string): string {
+  const start = reason.indexOf(`${SENDER_TO_REGISTER}: `);
+  if (start === -1) {
+    return reason;
+  }
+  return `${reason.slice(0, start)}${SENDER_TO_REGISTER}. ${NO_LABEL_MADE}`;
+}
+
 /** Shopee's pickup address in lines, as the carrier will read it. */
 export function pickupAddressLines(choice: ShopeePickupChoice): string[] {
   const place = [choice.district, [choice.city, choice.state].filter(Boolean).join(" - ")]

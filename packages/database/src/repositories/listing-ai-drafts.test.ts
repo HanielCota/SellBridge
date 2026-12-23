@@ -1,6 +1,7 @@
 import { randomUUID } from "node:crypto";
+import { eq } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
-import { listings } from "../schema/index.ts";
+import { listingAiDrafts, listings } from "../schema/index.ts";
 import {
   createTestDatabase,
   createTestSupplierProduct,
@@ -8,9 +9,11 @@ import {
 } from "../testing/fixtures.ts";
 import {
   completeListingAiDraft,
+  countCoversPaidOrAhead,
   failListingAiDraft,
   findListingAiDraftImage,
   findReadyListingAiPhotos,
+  listCoverFingerprints,
   listListingAiDrafts,
   listOtherResellersTitles,
   reserveAutomaticListingAiDraft,
@@ -263,5 +266,104 @@ describe("reserveAutomaticListingAiDraft", () => {
     const manual = await reserveListingAiDraft(database, coverRequest(tenantB, 8));
 
     expect(manual).toEqual({ outcome: "already_running" });
+  });
+});
+
+/** A new product whose covers were accepted for one reseller after the other. */
+async function coverOfNewProduct(fingerprints: readonly string[]) {
+  const product = await createTestSupplierProduct(database, {
+    sku: `AI-${randomUUID().slice(0, 8)}`,
+    title: "Caneca",
+    costCents: 1_000,
+    suggestedPriceCents: 2_990,
+  });
+  cleanups.push(product.cleanup);
+  const owners = [tenantA, tenantB];
+
+  for (const [index, coverFingerprint] of fingerprints.entries()) {
+    const reservation = await reserveListingAiDraft(database, {
+      ...coverRequest(owners[index % owners.length] ?? tenantA),
+      supplierProductId: product.productId,
+    });
+
+    if (reservation.outcome !== "reserved") {
+      throw new Error(`Expected a reserved attempt, got ${reservation.outcome}`);
+    }
+
+    await completeListingAiDraft(database, reservation.id, {
+      image: Buffer.from([1]),
+      imageMimeType: "image/png",
+      coverFingerprint,
+      costUsdNanos: 1,
+    });
+  }
+
+  return product.productId;
+}
+
+/** Reserves one cover of a product of its own, so every reservation is accepted. */
+async function reserveNewCover(): Promise<{ id: string; supplierProductId: string }> {
+  const supplierProductId = await coverOfNewProduct([]);
+  const reservation = await reserveListingAiDraft(database, {
+    ...coverRequest(tenantB),
+    supplierProductId,
+  });
+
+  if (reservation.outcome !== "reserved") {
+    throw new Error(`Expected a reserved attempt, got ${reservation.outcome}`);
+  }
+
+  return { id: reservation.id, supplierProductId };
+}
+
+async function statusOfCoverStartedMinutesAgo(minutes: number) {
+  const { id, supplierProductId } = await reserveNewCover();
+  await database
+    .update(listingAiDrafts)
+    .set({ createdAt: new Date(Date.now() - minutes * 60_000) })
+    .where(eq(listingAiDrafts.id, id));
+  const [draft] = await listListingAiDrafts(database, tenantB, supplierProductId);
+  return draft?.status;
+}
+
+describe("covers of every reseller of a product", () => {
+  it("lists the fingerprints of all resellers, only for that product", async () => {
+    const first = await coverOfNewProduct(["00000000000000aa", "00000000000000bb"]);
+    await coverOfNewProduct(["00000000000000cc"]);
+
+    const fingerprints = await listCoverFingerprints(database, first);
+
+    expect(fingerprints.toSorted()).toEqual(["00000000000000aa", "00000000000000bb"]);
+  });
+
+  it("counts the paid covers and the ones reserved before, never the ones reserved after", async () => {
+    const since = new Date(Date.now() - 60_000);
+    const { id: first } = await reserveNewCover();
+    const before = await countCoversPaidOrAhead(database, { draftId: first, since });
+    await coverOfNewProduct(["00000000000000dd"]);
+    const { id: second } = await reserveNewCover();
+
+    expect(await countCoversPaidOrAhead(database, { draftId: first, since })).toBe(before + 1);
+    expect(await countCoversPaidOrAhead(database, { draftId: second, since })).toBe(before + 2);
+  });
+
+  it("counts a cover that may have been paid, but not one refused before any payment", async () => {
+    const since = new Date(Date.now() - 60_000);
+    const { id: stopped } = await reserveNewCover();
+    const { id: refused } = await reserveNewCover();
+    const { id: next } = await reserveNewCover();
+    const before = await countCoversPaidOrAhead(database, { draftId: next, since });
+
+    await failListingAiDraft(database, stopped, { reason: "generation_failed" });
+    await failListingAiDraft(database, refused, { reason: "rate_limited" });
+
+    expect(await countCoversPaidOrAhead(database, { draftId: next, since })).toBe(before - 1);
+  });
+});
+
+describe("listListingAiDrafts", () => {
+  it("keeps a slow cover running past its nine minutes and frees one whose worker died", async () => {
+    expect(await statusOfCoverStartedMinutesAgo(12)).toBe("pending");
+    expect(await statusOfCoverStartedMinutesAgo(16)).toBe("failed");
   });
 });

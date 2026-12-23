@@ -51,4 +51,18 @@ describe("dispatchFieldErrors", () => {
   it("finds nothing missing when both are typed", () => {
     expect(dispatchFieldErrors(typed)).toEqual({ carrier: null, trackingCode: null });
   });
+
+  it("leaves an empty code to the server when the parcel ships on the marketplace label", () => {
+    const blank = { carrier: "", trackingCode: "", trackingUrl: "" };
+
+    const errors = dispatchFieldErrors(blank, true);
+
+    expect(errors).toEqual({ carrier: null, trackingCode: null });
+  });
+
+  it("still asks for the carrier of a code typed over the marketplace label", () => {
+    const errors = dispatchFieldErrors({ ...typed, carrier: "" }, true);
+
+    expect(errors.carrier).toContain("Escreva a transportadora");
+  });
 });

@@ -1,21 +1,34 @@
-import { type MouseEvent } from "react";
+import { type MouseEvent, useRef } from "react";
 import { ACTION_ICONS } from "@/components/icons/action-icons";
 import { Icon } from "@/components/icons/icon";
 import { Button } from "@/components/ui/button";
 import { pluralize } from "@/features/listings/listing-count";
+import { isRepeatedPress } from "@/features/listings/repeated-press";
 import { type ListingFormApi } from "@/features/listings/use-listing-form";
 import { type PublishSteps } from "@/features/listings/use-publish-steps";
 
 const PublishIcon = ACTION_ICONS.publish.icon;
 
 /**
- * "Continuar" and "Publicar" share one spot: the second click of a double click must not skip a
- * step, much less publish.
+ * "Continuar" and "Publicar" share one spot: the second half of a double click or double tap must
+ * not skip a step, much less publish.
  */
-function ignoreRepeatedClick(event: MouseEvent) {
-  if (event.detail > 1) {
-    event.preventDefault();
-  }
+function useSinglePress() {
+  const pointerType = useRef<string | null>(null);
+  const previousAt = useRef<number | null>(null);
+
+  const ignoreRepeatedPress = (event: MouseEvent) => {
+    const pressedAt = event.timeStamp;
+    const press = { clickCount: event.detail, pointerType: pointerType.current, pressedAt };
+    if (isRepeatedPress(previousAt.current, press)) {
+      event.preventDefault();
+    }
+    previousAt.current = pressedAt;
+  };
+  const notePointer = (type: string) => {
+    pointerType.current = type;
+  };
+  return { ignoreRepeatedPress, notePointer };
 }
 
 function publishLabel(count: number): string {
@@ -39,11 +52,13 @@ export function PublishBar({
   readonly hasNextProduct: boolean;
 }) {
   const { previous } = steps;
+  const { ignoreRepeatedPress, notePointer } = useSinglePress();
   const isLastStep = steps.next === null;
   const message = isLastStep ? (blockedReason ?? submitError) : null;
   return (
     <section
       aria-label="Publicar"
+      onPointerDown={(event) => notePointer(event.pointerType)}
       className="sticky bottom-0 z-20 -mx-4 border-t border-border bg-background px-4 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] md:-mx-8 md:px-8"
     >
       <div className="mx-auto max-w-140 space-y-3">
@@ -63,9 +78,10 @@ export function PublishBar({
               form={form}
               blocked={blockedReason !== null}
               hasNextProduct={hasNextProduct}
+              onPress={ignoreRepeatedPress}
             />
           ) : (
-            <Button type="submit" size="lg" className="ml-auto" onClick={ignoreRepeatedClick}>
+            <Button type="submit" size="lg" className="ml-auto" onClick={ignoreRepeatedPress}>
               Continuar
             </Button>
           )}
@@ -79,10 +95,12 @@ function PublishButton({
   form,
   blocked,
   hasNextProduct,
+  onPress,
 }: {
   readonly form: ListingFormApi;
   readonly blocked: boolean;
   readonly hasNextProduct: boolean;
+  readonly onPress: (event: MouseEvent) => void;
 }) {
   return (
     <form.Subscribe
@@ -97,7 +115,7 @@ function PublishButton({
           size="lg"
           className="ml-auto"
           disabled={isSubmitting || blocked}
-          onClick={ignoreRepeatedClick}
+          onClick={onPress}
         >
           <Icon icon={PublishIcon} aria-hidden="true" />
           <SubmitLabel isSubmitting={isSubmitting} count={count} hasNextProduct={hasNextProduct} />

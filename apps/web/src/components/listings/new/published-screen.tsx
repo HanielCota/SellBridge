@@ -1,7 +1,11 @@
 import { Link } from "@tanstack/react-router";
+import { useEffect } from "react";
 import { Button } from "@/components/ui/button";
 import { type ListingStore } from "@/features/listings/listing-form-schema";
 import { publishedMessage } from "@/features/listings/published-message";
+import { showFromTop } from "@/features/listings/use-publish-steps";
+
+const TITLE_ID = "published-title";
 
 /** The end of the publish screen: what happens now, and the two places to go from here. */
 export function PublishedScreen({
@@ -14,8 +18,10 @@ export function PublishedScreen({
   readonly coverSrc: string | null;
   readonly waitsForAi: boolean;
 }) {
+  useEffect(() => showFromTop(TITLE_ID), []);
+
   return (
-    <section aria-labelledby="published-title" className="mx-auto grid max-w-100 gap-4 py-4">
+    <section aria-labelledby={TITLE_ID} className="mx-auto grid max-w-100 gap-4 py-4">
       {coverSrc === null ? null : (
         <img
           src={coverSrc}
@@ -26,7 +32,7 @@ export function PublishedScreen({
         />
       )}
       <div className="space-y-1">
-        <h1 id="published-title" className="page-title">
+        <h1 id={TITLE_ID} tabIndex={-1} className="page-title outline-none">
           Pronto!
         </h1>
         <p className="text-muted-foreground">
