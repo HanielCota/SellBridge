@@ -7,18 +7,20 @@ import {
 } from "./marketplace-dispatch";
 
 describe("dispatchesFromMarketplace", () => {
+  const parcel = { marketplace: "shopee", splitOrder: false, manualSale: false };
+
   it("ships Shopee and Mercado Livre parcels on the marketplace label", () => {
-    expect(dispatchesFromMarketplace({ marketplace: "shopee", splitOrder: false })).toBe(true);
-    expect(dispatchesFromMarketplace({ marketplace: "mercado_livre", splitOrder: false })).toBe(
-      true,
-    );
+    expect(dispatchesFromMarketplace(parcel)).toBe(true);
+    expect(dispatchesFromMarketplace({ ...parcel, marketplace: "mercado_livre" })).toBe(true);
   });
 
   it("keeps the typed code for a split order and for TikTok Shop", () => {
-    expect(dispatchesFromMarketplace({ marketplace: "shopee", splitOrder: true })).toBe(false);
-    expect(dispatchesFromMarketplace({ marketplace: "tiktok_shop", splitOrder: false })).toBe(
-      false,
-    );
+    expect(dispatchesFromMarketplace({ ...parcel, splitOrder: true })).toBe(false);
+    expect(dispatchesFromMarketplace({ ...parcel, marketplace: "tiktok_shop" })).toBe(false);
+  });
+
+  it("keeps the typed code for a sale typed in by hand", () => {
+    expect(dispatchesFromMarketplace({ ...parcel, manualSale: true })).toBe(false);
   });
 });
 

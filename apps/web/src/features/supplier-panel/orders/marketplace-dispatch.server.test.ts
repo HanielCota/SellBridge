@@ -32,6 +32,7 @@ const parcel = {
   trackingCode: null,
   marketplace: "shopee",
   splitOrder: false,
+  manualSale: false,
 };
 
 beforeEach(() => {
@@ -51,6 +52,15 @@ describe("loadDispatchTrackingCode", () => {
 
     await expect(loadDispatchTrackingCode(input)).rejects.toThrow("Pacote não encontrado");
     expect(mocks.findParcel).toHaveBeenCalledWith({}, input);
+    expect(mocks.readShopee).not.toHaveBeenCalled();
+  });
+
+  it("asks for the typed code of a sale typed in by hand, never the marketplace", async () => {
+    mocks.findParcel.mockResolvedValue({ ...parcel, manualSale: true });
+
+    await expect(loadDispatchTrackingCode(input)).rejects.toThrow(
+      "Escreva a transportadora e o código de rastreio",
+    );
     expect(mocks.readShopee).not.toHaveBeenCalled();
   });
 

@@ -209,6 +209,7 @@ export async function findSupplierDispatchParcel(
       trackingCode: orderShipments.trackingCode,
       marketplace: storeConnections.marketplace,
       splitOrder: splitOrderSql,
+      manualSale: storeConnections.manual,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
