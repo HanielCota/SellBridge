@@ -48,7 +48,10 @@ import { Link } from "@tanstack/react-router";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
-import { SplitLabelNotice } from "@/components/fulfillment/split-order-notice";
+import {
+  ManualSaleLabelNotice,
+  SplitLabelNotice,
+} from "@/components/fulfillment/split-order-notice";
 import { LabelFormatMenu } from "./label-format-menu";
 import { LabelStatus, PostingDeadlineStatus } from "./order-row-parts";
 import { SupplierParcelNotes } from "./supplier-parcel-notes";
@@ -268,6 +271,11 @@ function DispatchInvoiceAlert({ shipment }: { shipment: PanelShipment }) {
   );
 }
 
+/** One marketplace label for this parcel alone, from a store connected here. */
+function hasChannelLabel(shipment: PanelShipment): boolean {
+  return isLabelMarketplace(shipment.marketplace) && !shipment.splitOrder && !shipment.manualSale;
+}
+
 /** Before dispatch only the marketplace writes the tracking: people type it when shipping. */
 function dispatchFromChannel(shipment: PanelShipment, dispatched: boolean) {
   return channelDispatch({
@@ -275,7 +283,7 @@ function dispatchFromChannel(shipment: PanelShipment, dispatched: boolean) {
     carrier: shipment.carrier,
     trackingCode: shipment.trackingCode,
     dispatched,
-    labelFromChannel: isLabelMarketplace(shipment.marketplace) && !shipment.splitOrder,
+    labelFromChannel: hasChannelLabel(shipment),
   });
 }
 
@@ -363,6 +371,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
       />
       <StopAlert saleStop={saleStop} hold={hold} shipment={query.data} />
       {query.data.splitOrder ? <SplitLabelNotice /> : null}
+      {query.data.manualSale && !tracked && !blocked ? <ManualSaleLabelNotice /> : null}
       {tracked ? <SupplierParcelTracking supplierId={supplierId} shipmentId={shipmentId} /> : null}
       <ShipmentPanel
         shipment={{ ...query.data, ...fromChannel }}
@@ -372,7 +381,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         showHistory={!tracked}
         onUpdate={onUpdate}
       >
-        {!isLabelMarketplace(query.data.marketplace) || query.data.splitOrder || blocked ? null : (
+        {!hasChannelLabel(query.data) || blocked ? null : (
           <MarketplaceLabelForm
             supplierId={supplierId}
             shipmentId={shipmentId}

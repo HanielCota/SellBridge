@@ -53,6 +53,13 @@ export function individualLabelMessage(marketplace: string): string | null {
   return null;
 }
 
+/** What the supplier does for the label of a sale the reseller typed in: no store holds it here. */
+export const MANUAL_SALE_LABEL = {
+  title: "Peça a etiqueta ao revendedor",
+  description:
+    "O revendedor registrou esta venda à mão, então a etiqueta não sai pelo SellBridge. Peça a ele o PDF da etiqueta do pedido.",
+} as const;
+
 /** Steps where the label still matters: once the parcel leaves, it was already used. */
 export const LABEL_STATUSES = [
   "forwarded",
@@ -70,6 +77,8 @@ export interface LabelRecord {
   overdue: boolean;
   /** The order, or the marketplace cart it was bought in, has another supplier's parcel too. */
   splitOrder: boolean;
+  /** The reseller typed the sale in: no connected store to ask the label from. */
+  manualSale: boolean;
 }
 
 /** The label state of a parcel; null when there is no marketplace label to speak of. */
@@ -78,7 +87,8 @@ export function supplierLabelState(record: LabelRecord): SupplierLabelState | nu
   if (
     !isLabelMarketplace(record.marketplace) ||
     !statuses.includes(record.status) ||
-    record.splitOrder
+    record.splitOrder ||
+    record.manualSale
   ) {
     return null;
   }

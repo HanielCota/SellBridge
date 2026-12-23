@@ -1,3 +1,4 @@
+import { MANUAL_SALE_LABEL } from "@sellbridge/shared/supplier-order-labels";
 import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -51,6 +52,17 @@ export function SplitLabelNotice() {
         O comprador levou produtos de outro fornecedor no mesmo pedido ou carrinho, e a etiqueta do
         Mercado Livre vale para um pacote só. Depois de despachar, digite o rastreio.
       </AlertDescription>
+    </Alert>
+  );
+}
+
+/** On the supplier's parcel of a sale the reseller typed in: only the reseller has the label. */
+export function ManualSaleLabelNotice() {
+  return (
+    <Alert className={NOTICE_CLASS}>
+      <Icon icon={LayersIcon} aria-hidden="true" />
+      <AlertTitle>{MANUAL_SALE_LABEL.title}</AlertTitle>
+      <AlertDescription className="text-current">{MANUAL_SALE_LABEL.description}</AlertDescription>
     </Alert>
   );
 }
