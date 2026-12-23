@@ -33,7 +33,7 @@ import {
 } from "@/features/fulfillment/label-waiting-page";
 import { LABEL_RENEW_FIELD } from "@/features/fulfillment/label-request-fields";
 import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
-import { withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
+import { missingPickupReason, withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import { slowLabelReport } from "@/features/fulfillment/label-slow-report";
 import { isLabelReaderRequest, labelReaderResponse } from "@/features/fulfillment/label-reader";
 import {
@@ -262,6 +262,15 @@ async function pickupOrPage(
   );
   if (step.kind === "proceed") {
     return { pickup: step.pickup };
+  }
+  if (step.kind === "missing") {
+    logger.warn("web.label_refused", {
+      status: 409,
+      code: "CONFLICT",
+      ...labelRefusalSubject(orderId),
+      tenantId,
+      reason: missingPickupReason(step.missing),
+    });
   }
   // The forward window cannot show these pages: it offers to open them in a new tab.
   if (isLabelReaderRequest(request)) {

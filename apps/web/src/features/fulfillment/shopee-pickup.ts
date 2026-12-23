@@ -100,6 +100,14 @@ export function senderToRegisterMessage(
   return `A loja ${shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. ${SENDER_TO_REGISTER}: ${supplierAddressLines(address).join(" · ")}. ${NO_LABEL_MADE}`;
 }
 
+/** Why the pickup step stopped the label, for support: the page shows the address, this does not. */
+export function missingPickupReason(missing: { shopName: string; ambiguous: boolean }): string {
+  if (missing.ambiguous) {
+    return `A loja ${missing.shopName} tem mais de um endereço igual ao do fornecedor na Shopee. ${NO_LABEL_MADE}`;
+  }
+  return `A loja ${missing.shopName} não tem o endereço atual do fornecedor para a coleta na Shopee. ${NO_LABEL_MADE}`;
+}
+
 /** A label refusal as the logs may keep it: addresses never go there. */
 export function withoutSenderAddress(reason: string): string {
   const start = reason.indexOf(`${SENDER_TO_REGISTER}: `);

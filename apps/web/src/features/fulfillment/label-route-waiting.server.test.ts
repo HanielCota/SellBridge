@@ -274,6 +274,36 @@ describe("reseller label request", () => {
     );
   });
 
+  it.each([
+    ["the tab", {}],
+    ["the forward window", { [LABEL_READER_HEADER]: "1" }],
+  ])("records a label stopped by the missing pickup address in %s", async (_place, headers) => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
+    mocks.shopeePickupStep.mockResolvedValue({
+      kind: "missing",
+      missing: {
+        externalOrderId: "261201QMVW46EB",
+        shopName: "Loja Centro",
+        supplierAddress: ["Rua das Fábricas, 250"],
+        ambiguous: false,
+      },
+    });
+
+    const response = await postLabel(resellerLabelRequest(headers));
+
+    expect(response.status).toBe(409);
+    expect(await response.text()).toContain("Rua das Fábricas, 250");
+    expect(warn).toHaveBeenCalledExactlyOnceWith("web.label_refused", {
+      status: 409,
+      code: "CONFLICT",
+      orderId: ORDER_ID,
+      problemKey: ORDER_ID,
+      tenantId: "tenant",
+      reason:
+        "A loja Loja Centro não tem o endereço atual do fornecedor para a coleta na Shopee. Nenhuma etiqueta foi gerada.",
+    });
+  });
+
   it("leaves a supplier's parcel to the supplier and does not reach Shopee", async () => {
     mocks.supplierShipsOrder.mockResolvedValue(true);
 
