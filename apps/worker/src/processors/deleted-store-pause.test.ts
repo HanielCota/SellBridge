@@ -67,6 +67,22 @@ describe("deleted store pause", () => {
     ]);
   });
 
+  // Regression: only seeded accounts have a UUID; sign-up gives 32 letters and digits.
+  it("pauses the listings of an account made by sign-up", async () => {
+    const zeroed: string[] = [];
+    const process = createDeletedStorePauseProcessor({
+      cipher,
+      connectors: connectorsWith(async ({ externalId, stock }) => {
+        if (stock === 0) zeroed.push(externalId);
+      }),
+    });
+    const job = jobFor(["MLB1", "MLB2"]);
+
+    await process({ ...job, data: { ...job.data, tenantId: "znGb72cXj3SLdgG5xgxvvvERzQhQWQZC" } });
+
+    expect(zeroed).toEqual(["MLB1", "MLB2"]);
+  });
+
   // Regression: a deleted account's listing that is still live is tried again.
   it("fails the attempt while a listing is still live, so it is tried again", async () => {
     const process = createDeletedStorePauseProcessor({

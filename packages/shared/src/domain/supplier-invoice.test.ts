@@ -7,6 +7,7 @@ import {
   invoiceFileName,
   invoiceCfopProblem,
   invoiceStopReason,
+  invoiceValueProblem,
   MissingInvoiceDataError,
   nextInvoiceAttemptAt,
   onBehalfCfop,
@@ -184,6 +185,61 @@ describe("invoiceCfopProblem", () => {
     const problem = invoiceCfopProblem([{ sku: "SB-1", expectedCfop: "5102", actualCfop: null }]);
 
     expect(problem).toContain("sem CFOP");
+  });
+});
+
+describe("invoiceValueProblem", () => {
+  const EXPECTED = [{ sku: "SB-1", quantity: 2, unitPriceCents: 1790 }];
+
+  it("returns null when each product adds up to the supplier's price", () => {
+    const problem = invoiceValueProblem(EXPECTED, [
+      { sku: "SB-1", quantity: 1, unitPriceCents: 1790 },
+      { sku: "SB-1", quantity: 1, unitPriceCents: 1790 },
+    ]);
+
+    expect(problem).toBeNull();
+  });
+
+  it("names the product and both values when the draft has another price", () => {
+    const problem = invoiceValueProblem(EXPECTED, [
+      { sku: "SB-1", quantity: 2, unitPriceCents: 3990 },
+    ]);
+
+    expect(problem).toContain("SB-1");
+    expect(problem).toContain("79,80");
+    expect(problem).toContain("35,80");
+  });
+
+  it("holds the draft when two products swapped prices and the total stays the same", () => {
+    const problem = invoiceValueProblem(
+      [
+        { sku: "SB-1", quantity: 1, unitPriceCents: 1000 },
+        { sku: "SB-2", quantity: 1, unitPriceCents: 2000 },
+      ],
+      [
+        { sku: "SB-1", quantity: 1, unitPriceCents: 2000 },
+        { sku: "SB-2", quantity: 1, unitPriceCents: 1000 },
+      ],
+    );
+
+    expect(problem).toContain("SB-1");
+  });
+
+  it.each([
+    ["the ERP gave no price", [{ sku: "SB-1", quantity: 2, unitPriceCents: null }]],
+    ["the ERP gave no quantity", [{ sku: "SB-1", quantity: null, unitPriceCents: 1790 }]],
+    ["the product is not on the draft", []],
+  ])("holds the draft when %s", (_case, actual) => {
+    expect(invoiceValueProblem(EXPECTED, actual)).toContain("Não deu para conferir");
+  });
+
+  it("holds the draft when it carries a product of another parcel", () => {
+    const problem = invoiceValueProblem(EXPECTED, [
+      ...EXPECTED,
+      { sku: "SB-9", quantity: 1, unitPriceCents: 500 },
+    ]);
+
+    expect(problem).toContain("SB-9");
   });
 });
 

@@ -216,7 +216,7 @@ describe("Bling sale order and NF-e calls", () => {
           situacao: 5,
           contato: { nome: "Maria Silva" },
           valorNota: 99.8,
-          itens: [{ codigo: "SB-1", quantidade: 2 }],
+          itens: [{ codigo: "SB-1", quantidade: 2, valor: 49.9 }],
         },
       }),
     );
@@ -226,7 +226,7 @@ describe("Bling sale order and NF-e calls", () => {
     expect(invoice).toMatchObject({
       recipientName: "Maria Silva",
       totalCents: 9980,
-      lines: [{ sku: "SB-1", quantity: 2 }],
+      lines: [{ sku: "SB-1", quantity: 2, unitPriceCents: 4990 }],
     });
   });
 
@@ -265,7 +265,7 @@ describe("Bling sale order and NF-e calls", () => {
       series: "1",
       accessKey: "31261111222333000181550010000012341000012345",
       danfeUrl: "https://www.bling.com.br/doc.view.php?id=abc",
-      lines: [{ sku: "SB-1", cfop: "6108", quantity: null }],
+      lines: [{ sku: "SB-1", cfop: "6108", quantity: null, unitPriceCents: null }],
     });
   });
 
