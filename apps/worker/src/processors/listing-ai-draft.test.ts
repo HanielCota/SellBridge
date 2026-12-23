@@ -6,10 +6,11 @@ import {
   listCoverFingerprints,
   reserveListingAiDraft,
 } from "@sellbridge/database/repositories";
-import type { downloadPublicImage } from "@sellbridge/marketplaces";
+import { coverFingerprint, type downloadPublicImage, placedUnlike } from "@sellbridge/marketplaces";
 import { and, eq, inArray } from "drizzle-orm";
 import { logger } from "@sellbridge/shared/logger";
 import { afterAll, beforeAll, describe, expect, it, vi } from "vitest";
+import { seedFrom } from "../lib/cover-scene.ts";
 import {
   createTestProduct,
   createTestTenants,
@@ -271,6 +272,38 @@ describe("createListingAiDraftProcessor", () => {
     const fingerprints = await listCoverFingerprints(database, productId);
     expect(fingerprints).toHaveLength(2);
     expect(new Set(fingerprints).size).toBe(2);
+  });
+
+  it("stays unlike a cover another reseller got while this one was being made", async () => {
+    const reseller = await createTestTenants(database, 1);
+    const other = await createTestTenants(database, 1);
+    cleanups.unshift(reseller.cleanup, other.cleanup);
+    const id = await reserve("photo", 0, reseller.first);
+    const otherId = await reserve("photo", 0, other.first);
+    const known = [
+      await coverFingerprint(SUPPLIER_PHOTO),
+      ...(await listCoverFingerprints(database, productId)),
+    ];
+    const { image, fingerprint } = await placedUnlike(PRODUCT_ON_WHITE, known, seedFrom(id));
+    const answer = openAiAnswering(PRODUCT_ON_WHITE, true);
+    const process = createListingAiDraftProcessor({
+      database,
+      keys: KEYS,
+      fetchImplementation: async (address, request) => {
+        await completeListingAiDraft(database, otherId, {
+          image,
+          imageMimeType: "image/png",
+          coverFingerprint: fingerprint,
+        });
+        return answer(address, request);
+      },
+      downloadImage: supplierPhotoDownload(),
+    });
+
+    await process({ data: { draftId: id }, attemptsMade: 0, maxAttempts: 1 });
+
+    const fingerprints = await listCoverFingerprints(database, productId);
+    expect(fingerprints.filter((saved) => saved === fingerprint)).toHaveLength(1);
   });
 
   it("never saves a cover whose product changed and keeps what the three tries cost", async () => {

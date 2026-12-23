@@ -172,24 +172,18 @@ async function isCoverLimitReached(database: Database, draftId: string): Promise
 }
 
 /**
- * What the new cover must not look like. A supplier photo we cannot measure (damaged, or too large
- * for us) is left out: the image AI may still read it, so it must not cost the reseller her cover.
+ * The supplier photo's fingerprint, or none when we cannot measure it (damaged, or too large for
+ * us): the image AI may still read it, so it must not cost the reseller her cover.
  */
-async function knownFingerprints(
-  database: Database,
-  draft: DraftJob,
-  supplierPhoto: Photo,
-): Promise<string[]> {
-  const covers = await listCoverFingerprints(database, draft.supplierProductId);
-
+async function supplierFingerprints(draft: DraftJob, supplierPhoto: Photo): Promise<string[]> {
   try {
-    return [await coverFingerprint(supplierPhoto.bytes), ...covers];
+    return [await coverFingerprint(supplierPhoto.bytes)];
   } catch (error) {
     logger.warn("listing_ai.supplier_photo_unmeasurable", {
       draftId: draft.id,
       reason: error instanceof Error ? error.message : "unknown",
     });
-    return covers;
+    return [];
   }
 }
 
@@ -241,7 +235,7 @@ async function checkCover(
 async function photographCover(job: PhotoJob, access: CheckAccess): Promise<Outcome> {
   const { database, provider, draft, supplierPhoto } = job;
   const references = await referencesFor(database, draft, supplierPhoto.bytes);
-  const known = await knownFingerprints(database, draft, supplierPhoto);
+  const supplierPrint = await supplierFingerprints(draft, supplierPhoto);
   const { cover, usage, error } = await makeDistinctCover({
     draftId: draft.id,
     scenes: coverScenes({
@@ -251,7 +245,11 @@ async function photographCover(job: PhotoJob, access: CheckAccess): Promise<Outc
       attempt: draft.attempt,
     }),
     generate: (scene) => provider.image(supplierPhoto, coverPrompt(scene)),
-    place: (image) => placedUnlike(image, known, seedFrom(draft.id)),
+    // Read again on each try: other resellers' covers get ready during the minutes the AI takes.
+    place: async (image) => {
+      const covers = await listCoverFingerprints(database, draft.supplierProductId);
+      return placedUnlike(image, [...supplierPrint, ...covers], seedFrom(draft.id));
+    },
     check: (image) => checkCover(job, access, image),
     distinctness: async (image) =>
       (await photoDistinctness(
