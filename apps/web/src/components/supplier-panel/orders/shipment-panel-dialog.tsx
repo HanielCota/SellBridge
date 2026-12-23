@@ -6,6 +6,7 @@ import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { type ReactNode, useEffect, useRef } from "react";
 import { DISPATCHED_FULFILLMENT_STATUSES } from "@sellbridge/shared/schemas";
 import {
+  hasPrintableLabel,
   ZPL_LABEL_MARKETPLACE,
   isLabelMarketplace,
 } from "@sellbridge/shared/supplier-order-labels";
@@ -52,13 +53,14 @@ import {
   useSupplierShipmentUpdate,
 } from "@/features/supplier-panel/orders/use-order-actions";
 import { errorMessage } from "@/lib/errors";
+import { supplierLabelButton } from "@/features/fulfillment/supplier-label-button";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { Link } from "@tanstack/react-router";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
 import {
-  ManualSaleLabelNotice,
+  TypedSaleLabelNotice,
   SplitLabelNotice,
 } from "@/components/fulfillment/split-order-notice";
 import { LabelFormatMenu } from "./label-format-menu";
@@ -207,29 +209,26 @@ function useRefreshAfterLabel(supplierId: string) {
 const LABEL_BUTTON_CLASS = "h-auto min-h-9 max-w-full py-1.5 whitespace-normal";
 
 /**
- * Opens the marketplace label in a new tab, like the supplier link's page does, but from the
+ * Opens the parcel's label (the marketplace's, or the reseller's file) in a new tab, like the supplier link's page does, but from the
  * signed-in panel: the ids go in the form body and the server checks the panel session. The PDF
  * opens there, the browser downloads the ZPL, and an error shows in the tab. A channel with only
  * a PDF label (TikTok Shop) gets a plain button instead of the printer menu.
  */
-function MarketplaceLabelForm({
+function ParcelLabelForm({
   supplierId,
-  shipmentId,
-  orderId,
-  printed,
-  pdfOnly,
+  shipment,
 }: {
   supplierId: string;
-  shipmentId: string;
-  orderId: string;
-  printed: boolean;
-  pdfOnly: boolean;
+  shipment: PanelShipment;
 }) {
+  // The reseller's own file has one format; Mercado Livre's label comes in the one asked for.
+  const oneFormat = shipment.manualSale || shipment.marketplace !== ZPL_LABEL_MARKETPLACE;
   const withProfile = useTabProfileLink();
   const refreshAfterPrint = useRefreshAfterLabel(supplierId);
-  const buttonText = printed
-    ? "Reimprimir etiqueta do marketplace"
-    : "Imprimir etiqueta do marketplace";
+  const buttonText = supplierLabelButton(
+    shipment.resellerLabelFormat,
+    shipment.labelPrintCount > 0,
+  );
   const formRef = useRef<HTMLFormElement>(null);
   const formatRef = useRef<HTMLInputElement>(null);
   const print = (format: LabelFormat) => {
@@ -243,16 +242,16 @@ function MarketplaceLabelForm({
     <form
       ref={formRef}
       method="post"
-      action={withProfile(`/api/pedidos/${orderId}/etiqueta`)}
+      action={withProfile(`/api/pedidos/${shipment.orderId}/etiqueta`)}
       target="_blank"
       rel="noopener noreferrer"
       onSubmit={refreshAfterPrint}
     >
       <input type="hidden" name="supplierId" value={supplierId} />
-      <input type="hidden" name="shipmentId" value={shipmentId} />
+      <input type="hidden" name="shipmentId" value={shipment.id} />
       <input ref={formatRef} type="hidden" name="formato" defaultValue="pdf" />
       {/* Wraps like the panel's other buttons, which the panel styles only as its own children. */}
-      {pdfOnly ? (
+      {oneFormat ? (
         <Button type="submit" variant="outline" className={LABEL_BUTTON_CLASS}>
           {buttonText}
         </Button>
@@ -278,6 +277,11 @@ function DispatchInvoiceAlert({ shipment }: { shipment: PanelShipment }) {
       <AlertDescription>{reminder.description}</AlertDescription>
     </Alert>
   );
+}
+
+/** The reseller's file closes with the parcel, as the buyer's address does. */
+function printsLabelHere(shipment: PanelShipment): boolean {
+  return hasPrintableLabel(shipment) && (!shipment.manualSale || shipment.address !== null);
 }
 
 /** One marketplace label for this parcel alone, from a store connected here. */
@@ -381,12 +385,12 @@ function StockMark({
   return null;
 }
 
-/** Where the label of a parcel comes from when it is not printed here. */
+/** What the supplier must know of the parcel's label besides the print button. */
 function OtherLabelNotice({ shipment, waiting }: { shipment: PanelShipment; waiting: boolean }) {
   return (
     <>
-      {shipment.splitOrder ? <SplitLabelNotice /> : null}
-      {shipment.manualSale && waiting ? <ManualSaleLabelNotice /> : null}
+      {shipment.splitOrder && !shipment.manualSale ? <SplitLabelNotice /> : null}
+      {waiting ? <TypedSaleLabelNotice shipment={shipment} /> : null}
     </>
   );
 }
@@ -435,14 +439,8 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         onUpdate={onUpdate}
         marketplaceDispatch={dispatchesFromMarketplace(query.data) ? dispatch : null}
       >
-        {!hasChannelLabel(query.data) || blocked ? null : (
-          <MarketplaceLabelForm
-            supplierId={supplierId}
-            shipmentId={shipmentId}
-            orderId={query.data.orderId}
-            printed={query.data.labelPrintCount > 0}
-            pdfOnly={query.data.marketplace !== ZPL_LABEL_MARKETPLACE}
-          />
+        {blocked || !printsLabelHere(query.data) ? null : (
+          <ParcelLabelForm supplierId={supplierId} shipment={query.data} />
         )}
       </ShipmentPanel>
       {saleStop === null ? (
