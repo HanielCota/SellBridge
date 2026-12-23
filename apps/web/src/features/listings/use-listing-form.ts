@@ -85,6 +85,7 @@ function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput,
           priceCents,
           storeConnectionIds: value.storeConnectionIds,
           aiPhotos: value.aiPhotos,
+          ownCoverFile: value.ownCoverFile,
           shopeeAttributeAnswers: shopee.answers,
         },
       });

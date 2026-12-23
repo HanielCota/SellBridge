@@ -4,6 +4,7 @@ import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "@sellbridge
 import { SHOPEE_NO_CATEGORY_REFUSAL } from "@sellbridge/shared/shopee-attributes";
 import { describe, expect, it } from "vitest";
 import {
+  COVER_WAITING_REASON,
   isBeingDeleted,
   listingHealth,
   listingNamedState,
@@ -137,7 +138,7 @@ describe("listingHealth", () => {
     expect(listingHealth(row)).toEqual({
       tone: "error",
       label: "Esperando a capa",
-      reason: COVER_CHOICE_NEEDED_REASON,
+      reason: COVER_WAITING_REASON,
     });
   });
 

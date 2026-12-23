@@ -10,6 +10,13 @@ export function listingAiPhotoUrl(appUrl: string, draftId: string): string {
   return new URL(`/api/publicacao/fotos-ia/${draftId}`, appUrl).toString();
 }
 
+/**
+ * Below this difference (0 = same picture, 1 = opposite) a cover still repeats the supplier's
+ * photo. Measured on 04/12/2026 on test photos: the same photo re-saved or resized scored up to
+ * 0.03, one turned 10 degrees about 0.05; recalibrate from the `listing_ai.photo_similarity` logs.
+ */
+export const COVER_TOO_SIMILAR_BELOW = 0.05;
+
 /** Failures only the team can end (credit, keys) or that pass by themselves (rate limit). */
 const FAILURES_THE_COVER_WAITS_OUT: ReadonlySet<string> = new Set([
   "out_of_credit",

@@ -1,4 +1,4 @@
-import { conflictError } from "@sellbridge/shared/errors";
+import { type AppError, type AppErrorDetails, conflictError } from "@sellbridge/shared/errors";
 import type { BillingRules } from "@sellbridge/shared/billing";
 import { and, eq, inArray } from "drizzle-orm";
 import type { OrderEventData } from "@sellbridge/shared/public-api";
@@ -22,6 +22,7 @@ import { reconciledOrderStatus } from "./fulfillment-status.ts";
 import { recordApiEvent } from "./api-events.ts";
 import { assertBillingSaleAccess, lockBillingTenant, nextFreeSaleSlot } from "./billing.ts";
 import { syncMarketplaceRefund } from "./marketplace-refunds.ts";
+import { findOrderBySaleNumber, lockSaleNumber, type SaleNumber } from "./order-number.ts";
 import { recordOrderStatusChange } from "./order-status-changes.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
 import { applyStockMoves, reserveShortItems } from "./stock-reservations.ts";
@@ -169,6 +170,7 @@ interface OrderWrite {
   readonly transaction: Transaction;
   readonly tenantId: string;
   readonly storeConnectionId: string;
+  readonly marketplace: (typeof storeConnections.$inferSelect)["marketplace"];
   readonly order: IncomingOrder;
   readonly listingsByExternalId: Map<string, ResolvedListing>;
   /** When the marketplace store was connected; null for sales typed in by hand. */
@@ -399,6 +401,14 @@ function keptProgress(
   return incoming;
 }
 
+function saleNumberOf(write: OrderWrite): SaleNumber {
+  return {
+    tenantId: write.tenantId,
+    marketplace: write.marketplace,
+    externalOrderId: write.order.externalOrderId,
+  };
+}
+
 async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
   // Locked so two syncs of the same order run one after the other: each sees the status the
   // other wrote, and a status change is recorded (and announced) once.
@@ -440,6 +450,7 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     await announceOrderChange(settled, updated, existing.orderedAt);
     return { ...updated, stockMoves };
   }
+  await lockSaleNumber(write.transaction, saleNumberOf(write));
   const created = await createOrder(write);
   if (!created) {
     // Two notifications of a new order: the other one inserted it first (no row existed to lock).
@@ -482,6 +493,17 @@ async function announceOrderChange(
   });
 }
 
+async function storeOfOrder(database: Database, storeConnectionId: string) {
+  const store = await database.query.storeConnections.findFirst({
+    where: eq(storeConnections.id, storeConnectionId),
+    columns: { connectedAt: true, marketplace: true },
+  });
+  if (store === undefined) {
+    throw new Error(`Store connection ${storeConnectionId} not found`);
+  }
+  return store;
+}
+
 /**
  * Idempotent upsert of a marketplace order: the first delivery creates it with its items,
  * later deliveries (status changes, retries) only update status, totals and fee.
@@ -501,20 +523,17 @@ export async function upsertMarketplaceOrder(
     storeConnectionId,
     order.items,
   );
-  const store = await database.query.storeConnections.findFirst({
-    where: eq(storeConnections.id, storeConnectionId),
-    columns: { connectedAt: true },
-  });
-  const storeConnectedAt = store?.connectedAt ?? null;
+  const store = await storeOfOrder(database, storeConnectionId);
   // The account is locked only when the order becomes paid (see nextFreeSaleSlot).
   const result = await database.transaction(async (transaction) =>
     writeOrder({
       transaction,
       tenantId,
       storeConnectionId,
+      marketplace: store.marketplace,
       order,
       listingsByExternalId,
-      storeConnectedAt,
+      storeConnectedAt: store.connectedAt,
     }),
   );
   // Reclaim released units before the worker offers them on marketplaces. Retried terminal
@@ -573,11 +592,38 @@ function checkedManualTotalCents(order: ManualOrder): number {
   return totalCents;
 }
 
+function typedTwiceError(externalOrderId: string, details: AppErrorDetails = {}): AppError {
+  return conflictError(
+    `Já existe uma venda com o número ${externalOrderId} neste canal. Confira o número do pedido.`,
+    details,
+  );
+}
+
+/**
+ * Stops a typed sale the reseller already has: the supplier would get the parcel twice. The
+ * orders list shows the store's one, so the message sends the reseller there.
+ */
+async function assertSaleNotRecorded(write: OrderWrite): Promise<void> {
+  const existing = await findOrderBySaleNumber(write.transaction, saleNumberOf(write));
+  if (existing === undefined) {
+    return;
+  }
+  const details = { existingOrderId: existing.id };
+  if (existing.typedByHand) {
+    throw typedTwiceError(write.order.externalOrderId, details);
+  }
+  throw conflictError(
+    "Esta venda já chegou sozinha da sua loja e está em Pedidos. Não precisa registrar de novo.",
+    details,
+  );
+}
+
 /**
  * Records a sale the reseller made on a channel without integration as a paid order of its manual
  * store, so it is forwarded, paid and shipped like a synced one, and reserves its stock.
  *
- * @throws {ConflictError} When the store already has an order with that number.
+ * @throws {AppError} `CONFLICT` with `details.existingOrderId` when the reseller already has that
+ * number on the same marketplace, typed by hand or brought by a connected store.
  */
 export async function recordManualOrder(
   database: Database,
@@ -610,25 +656,27 @@ export async function recordManualOrder(
       unitPriceCents: item.unitPriceCents,
     })),
   };
+  const store = await storeOfOrder(database, storeConnectionId);
   const result = await database.transaction(async (transaction) => {
+    const write = {
+      transaction,
+      tenantId,
+      storeConnectionId,
+      marketplace: store.marketplace,
+      order: incoming,
+      listingsByExternalId,
+      storeConnectedAt: null,
+    };
+    await lockSaleNumber(transaction, saleNumberOf(write));
+    await assertSaleNotRecorded(write);
     const tenantCreatedAt = await lockBillingTenant(transaction, tenantId);
     if (order.billing != null) {
       await assertBillingSaleAccess(transaction, tenantId, order.billing, tenantCreatedAt);
     }
 
-    const write = {
-      transaction,
-      tenantId,
-      storeConnectionId,
-      order: incoming,
-      listingsByExternalId,
-      storeConnectedAt: null,
-    };
     const created = await createOrder(write);
     if (created === null) {
-      throw conflictError(
-        `Já existe uma venda com o número ${order.externalOrderId} neste canal. Confira o número do pedido.`,
-      );
+      throw typedTwiceError(order.externalOrderId);
     }
     const stockMoves = await applyStockMoves(transaction, created.orderId, "paid");
     await announceOrderChange(write, created, incoming.orderedAt);

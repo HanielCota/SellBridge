@@ -233,12 +233,12 @@ export async function findListingsHeldWithoutAiCredit(
 }
 
 /**
- * Puts a gallery with the AI cover on a listing that still uses the supplier photos; a gallery the
- * reseller chose on the publish screen is never replaced.
+ * Puts a gallery with the AI cover on a listing whose cover is still the supplier's; a cover the
+ * reseller chose is never replaced.
  */
 export async function putAiGalleryOnListing(
   database: Database,
-  scope: { tenantId: string; listingId: string },
+  scope: { tenantId: string; listingId: string; supplierCover: string },
   imageUrls: readonly string[],
 ): Promise<void> {
   await database
@@ -248,7 +248,7 @@ export async function putAiGalleryOnListing(
       and(
         eq(listings.id, scope.listingId),
         eq(listings.tenantId, scope.tenantId),
-        isNull(listings.imageUrls),
+        or(isNull(listings.imageUrls), sql`${listings.imageUrls}[1] = ${scope.supplierCover}`),
       ),
     );
 }

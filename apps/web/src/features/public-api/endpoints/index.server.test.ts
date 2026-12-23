@@ -9,6 +9,7 @@ vi.mock("@/lib/server/database", () => ({ database: {} }));
 vi.mock("@/lib/server/environment", () => ({
   environment: {
     APP_URL: "https://app.test",
+    UPLOADS_DIR: "./uploads-test",
     NODE_ENV: "test",
     TOKEN_ENCRYPTION_KEY: Buffer.alloc(32).toString("base64"),
   },

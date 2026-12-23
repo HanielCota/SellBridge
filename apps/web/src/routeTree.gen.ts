@@ -149,6 +149,7 @@ import { Route as ApiOauthMarketplaceCallbackRouteImport } from './routes/api/oa
 import { Route as ApiOauthMarketplaceStartRouteImport } from './routes/api/oauth/$marketplace/start'
 import { Route as ApiPedidosOrderIdEtiquetaRouteImport } from './routes/api/pedidos/$orderId/etiqueta'
 import { Route as ApiPedidosOrderIdNotaFiscalRouteImport } from './routes/api/pedidos/$orderId/nota-fiscal'
+import { Route as ApiPublicacaoFotoPropriaIndexRouteImport } from './routes/api/publicacao/foto-propria/index'
 import { Route as ApiPublicacaoFotosIaDraftIdRouteImport } from './routes/api/publicacao/fotos-ia/$draftId'
 import { Route as ApiPublicacaoImagensImageIdRouteImport } from './routes/api/publicacao/imagens/$imageId'
 import { Route as ApiSuporteAnexosAttachmentIdRouteImport } from './routes/api/suporte/anexos/$attachmentId'
@@ -175,6 +176,7 @@ import { Route as ApiDevV1TermsCurrentRouteImport } from './routes/api/dev/v1/te
 import { Route as ApiMarcasLogosSupplierIdFileNameRouteImport } from './routes/api/marcas/logos/$supplierId/$fileName'
 import { Route as ApiPerfilFotoUserIdFileNameRouteImport } from './routes/api/perfil/foto/$userId/$fileName'
 import { Route as ApiProdutosImagensSupplierIdFileNameRouteImport } from './routes/api/produtos/imagens/$supplierId/$fileName'
+import { Route as ApiPublicacaoFotoPropriaTenantIdFileNameRouteImport } from './routes/api/publicacao/foto-propria/$tenantId/$fileName'
 import { Route as ApiSuporteChamadosTicketIdMensagensRouteImport } from './routes/api/suporte/chamados/$ticketId/mensagens'
 import { Route as ApiSuporteConversasTicketIdMensagensRouteImport } from './routes/api/suporte/conversas/$ticketId/mensagens'
 import { Route as ApiV1CatalogProductsIndexRouteImport } from './routes/api/v1/catalog/products/index'
@@ -943,6 +945,12 @@ const ApiPedidosOrderIdNotaFiscalRoute =
     path: '/api/pedidos/$orderId/nota-fiscal',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiPublicacaoFotoPropriaIndexRoute =
+  ApiPublicacaoFotoPropriaIndexRouteImport.update({
+    id: '/api/publicacao/foto-propria/',
+    path: '/api/publicacao/foto-propria/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const ApiPublicacaoFotosIaDraftIdRoute =
   ApiPublicacaoFotosIaDraftIdRouteImport.update({
     id: '/api/publicacao/fotos-ia/$draftId',
@@ -1088,6 +1096,12 @@ const ApiProdutosImagensSupplierIdFileNameRoute =
   ApiProdutosImagensSupplierIdFileNameRouteImport.update({
     id: '/api/produtos/imagens/$supplierId/$fileName',
     path: '/api/produtos/imagens/$supplierId/$fileName',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const ApiPublicacaoFotoPropriaTenantIdFileNameRoute =
+  ApiPublicacaoFotoPropriaTenantIdFileNameRouteImport.update({
+    id: '/api/publicacao/foto-propria/$tenantId/$fileName',
+    path: '/api/publicacao/foto-propria/$tenantId/$fileName',
     getParentRoute: () => rootRouteImport,
   } as any)
 const ApiSuporteChamadosTicketIdMensagensRoute =
@@ -1376,6 +1390,7 @@ export interface FileRoutesByFullPath {
   '/admin/problemas/': typeof AppAdminProblemasIndexRoute
   '/fornecedor/painel/': typeof AppFornecedorPainelIndexRoute
   '/suporte/fornecedores/': typeof AppSuporteFornecedoresIndexRoute
+  '/api/publicacao/foto-propria/': typeof ApiPublicacaoFotoPropriaIndexRoute
   '/api/suporte/chamados/': typeof ApiSuporteChamadosIndexRoute
   '/api/suporte/conversas/': typeof ApiSuporteConversasIndexRoute
   '/api/v1/listings/': typeof ApiV1ListingsIndexRoute
@@ -1389,6 +1404,7 @@ export interface FileRoutesByFullPath {
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
+  '/api/publicacao/foto-propria/$tenantId/$fileName': typeof ApiPublicacaoFotoPropriaTenantIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
   '/api/suporte/conversas/$ticketId/mensagens': typeof ApiSuporteConversasTicketIdMensagensRoute
   '/api/v1/catalog/products/$productId': typeof ApiV1CatalogProductsProductIdRoute
@@ -1561,6 +1577,7 @@ export interface FileRoutesByTo {
   '/admin/problemas': typeof AppAdminProblemasIndexRoute
   '/fornecedor/painel': typeof AppFornecedorPainelIndexRoute
   '/suporte/fornecedores': typeof AppSuporteFornecedoresIndexRoute
+  '/api/publicacao/foto-propria': typeof ApiPublicacaoFotoPropriaIndexRoute
   '/api/suporte/chamados': typeof ApiSuporteChamadosIndexRoute
   '/api/suporte/conversas': typeof ApiSuporteConversasIndexRoute
   '/api/v1/listings': typeof ApiV1ListingsIndexRoute
@@ -1574,6 +1591,7 @@ export interface FileRoutesByTo {
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
+  '/api/publicacao/foto-propria/$tenantId/$fileName': typeof ApiPublicacaoFotoPropriaTenantIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
   '/api/suporte/conversas/$ticketId/mensagens': typeof ApiSuporteConversasTicketIdMensagensRoute
   '/api/v1/catalog/products/$productId': typeof ApiV1CatalogProductsProductIdRoute
@@ -1753,6 +1771,7 @@ export interface FileRoutesById {
   '/_app/admin/problemas/': typeof AppAdminProblemasIndexRoute
   '/_app/fornecedor/painel/': typeof AppFornecedorPainelIndexRoute
   '/_app/suporte/fornecedores/': typeof AppSuporteFornecedoresIndexRoute
+  '/api/publicacao/foto-propria/': typeof ApiPublicacaoFotoPropriaIndexRoute
   '/api/suporte/chamados/': typeof ApiSuporteChamadosIndexRoute
   '/api/suporte/conversas/': typeof ApiSuporteConversasIndexRoute
   '/api/v1/listings/': typeof ApiV1ListingsIndexRoute
@@ -1766,6 +1785,7 @@ export interface FileRoutesById {
   '/api/marcas/logos/$supplierId/$fileName': typeof ApiMarcasLogosSupplierIdFileNameRoute
   '/api/perfil/foto/$userId/$fileName': typeof ApiPerfilFotoUserIdFileNameRoute
   '/api/produtos/imagens/$supplierId/$fileName': typeof ApiProdutosImagensSupplierIdFileNameRoute
+  '/api/publicacao/foto-propria/$tenantId/$fileName': typeof ApiPublicacaoFotoPropriaTenantIdFileNameRoute
   '/api/suporte/chamados/$ticketId/mensagens': typeof ApiSuporteChamadosTicketIdMensagensRoute
   '/api/suporte/conversas/$ticketId/mensagens': typeof ApiSuporteConversasTicketIdMensagensRoute
   '/api/v1/catalog/products/$productId': typeof ApiV1CatalogProductsProductIdRoute
@@ -1944,6 +1964,7 @@ export interface FileRouteTypes {
     | '/admin/problemas/'
     | '/fornecedor/painel/'
     | '/suporte/fornecedores/'
+    | '/api/publicacao/foto-propria/'
     | '/api/suporte/chamados/'
     | '/api/suporte/conversas/'
     | '/api/v1/listings/'
@@ -1957,6 +1978,7 @@ export interface FileRouteTypes {
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
+    | '/api/publicacao/foto-propria/$tenantId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
     | '/api/suporte/conversas/$ticketId/mensagens'
     | '/api/v1/catalog/products/$productId'
@@ -2129,6 +2151,7 @@ export interface FileRouteTypes {
     | '/admin/problemas'
     | '/fornecedor/painel'
     | '/suporte/fornecedores'
+    | '/api/publicacao/foto-propria'
     | '/api/suporte/chamados'
     | '/api/suporte/conversas'
     | '/api/v1/listings'
@@ -2142,6 +2165,7 @@ export interface FileRouteTypes {
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
+    | '/api/publicacao/foto-propria/$tenantId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
     | '/api/suporte/conversas/$ticketId/mensagens'
     | '/api/v1/catalog/products/$productId'
@@ -2320,6 +2344,7 @@ export interface FileRouteTypes {
     | '/_app/admin/problemas/'
     | '/_app/fornecedor/painel/'
     | '/_app/suporte/fornecedores/'
+    | '/api/publicacao/foto-propria/'
     | '/api/suporte/chamados/'
     | '/api/suporte/conversas/'
     | '/api/v1/listings/'
@@ -2333,6 +2358,7 @@ export interface FileRouteTypes {
     | '/api/marcas/logos/$supplierId/$fileName'
     | '/api/perfil/foto/$userId/$fileName'
     | '/api/produtos/imagens/$supplierId/$fileName'
+    | '/api/publicacao/foto-propria/$tenantId/$fileName'
     | '/api/suporte/chamados/$ticketId/mensagens'
     | '/api/suporte/conversas/$ticketId/mensagens'
     | '/api/v1/catalog/products/$productId'
@@ -2435,6 +2461,7 @@ export interface RootRouteChildren {
   ApiV1FinancialsSummaryRoute: typeof ApiV1FinancialsSummaryRoute
   ApiV1ListingsListingIdRoute: typeof ApiV1ListingsListingIdRoute
   ApiV1OrdersOrderIdRoute: typeof ApiV1OrdersOrderIdRoute
+  ApiPublicacaoFotoPropriaIndexRoute: typeof ApiPublicacaoFotoPropriaIndexRoute
   ApiSuporteChamadosIndexRoute: typeof ApiSuporteChamadosIndexRoute
   ApiSuporteConversasIndexRoute: typeof ApiSuporteConversasIndexRoute
   ApiV1ListingsIndexRoute: typeof ApiV1ListingsIndexRoute
@@ -2445,6 +2472,7 @@ export interface RootRouteChildren {
   ApiDevV1TermsCurrentRoute: typeof ApiDevV1TermsCurrentRoute
   ApiMarcasLogosSupplierIdFileNameRoute: typeof ApiMarcasLogosSupplierIdFileNameRoute
   ApiProdutosImagensSupplierIdFileNameRoute: typeof ApiProdutosImagensSupplierIdFileNameRoute
+  ApiPublicacaoFotoPropriaTenantIdFileNameRoute: typeof ApiPublicacaoFotoPropriaTenantIdFileNameRoute
   ApiSuporteChamadosTicketIdMensagensRoute: typeof ApiSuporteChamadosTicketIdMensagensRoute
   ApiSuporteConversasTicketIdMensagensRoute: typeof ApiSuporteConversasTicketIdMensagensRoute
   ApiV1CatalogProductsProductIdRoute: typeof ApiV1CatalogProductsProductIdRoute
@@ -3457,6 +3485,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiPedidosOrderIdNotaFiscalRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/publicacao/foto-propria/': {
+      id: '/api/publicacao/foto-propria/'
+      path: '/api/publicacao/foto-propria'
+      fullPath: '/api/publicacao/foto-propria/'
+      preLoaderRoute: typeof ApiPublicacaoFotoPropriaIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/publicacao/fotos-ia/$draftId': {
       id: '/api/publicacao/fotos-ia/$draftId'
       path: '/api/publicacao/fotos-ia/$draftId'
@@ -3637,6 +3672,13 @@ declare module '@tanstack/react-router' {
       path: '/api/produtos/imagens/$supplierId/$fileName'
       fullPath: '/api/produtos/imagens/$supplierId/$fileName'
       preLoaderRoute: typeof ApiProdutosImagensSupplierIdFileNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/publicacao/foto-propria/$tenantId/$fileName': {
+      id: '/api/publicacao/foto-propria/$tenantId/$fileName'
+      path: '/api/publicacao/foto-propria/$tenantId/$fileName'
+      fullPath: '/api/publicacao/foto-propria/$tenantId/$fileName'
+      preLoaderRoute: typeof ApiPublicacaoFotoPropriaTenantIdFileNameRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/api/suporte/chamados/$ticketId/mensagens': {
@@ -4125,6 +4167,7 @@ const rootRouteChildren: RootRouteChildren = {
   ApiV1FinancialsSummaryRoute: ApiV1FinancialsSummaryRoute,
   ApiV1ListingsListingIdRoute: ApiV1ListingsListingIdRoute,
   ApiV1OrdersOrderIdRoute: ApiV1OrdersOrderIdRoute,
+  ApiPublicacaoFotoPropriaIndexRoute: ApiPublicacaoFotoPropriaIndexRoute,
   ApiSuporteChamadosIndexRoute: ApiSuporteChamadosIndexRoute,
   ApiSuporteConversasIndexRoute: ApiSuporteConversasIndexRoute,
   ApiV1ListingsIndexRoute: ApiV1ListingsIndexRoute,
@@ -4137,6 +4180,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiMarcasLogosSupplierIdFileNameRoute: ApiMarcasLogosSupplierIdFileNameRoute,
   ApiProdutosImagensSupplierIdFileNameRoute:
     ApiProdutosImagensSupplierIdFileNameRoute,
+  ApiPublicacaoFotoPropriaTenantIdFileNameRoute:
+    ApiPublicacaoFotoPropriaTenantIdFileNameRoute,
   ApiSuporteChamadosTicketIdMensagensRoute:
     ApiSuporteChamadosTicketIdMensagensRoute,
   ApiSuporteConversasTicketIdMensagensRoute:

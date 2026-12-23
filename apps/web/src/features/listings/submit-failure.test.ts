@@ -9,6 +9,7 @@ const values: ListingFormValues = {
   priceChoice: "custom",
   storeConnectionIds: ["store"],
   aiPhotos: [],
+  ownCoverFile: null,
   shopeeAnswers: [],
 };
 const failure = { message: "Responda o que a Shopee pede antes de publicar.", values };
@@ -35,6 +36,13 @@ describe("failureToShow", () => {
     const refused = { ...failure, values: { ...values, price: "50" } };
 
     expect(failureToShow(refused, { ...refused.values, price: "50,00" })).toBe(failure.message);
+  });
+
+  it("drops the refusal of her own photo once she sends another or goes back to the AI cover", () => {
+    const refused = { ...failure, values: { ...values, ownCoverFile: "first.jpg" } };
+
+    expect(failureToShow(refused, { ...values, ownCoverFile: "second.jpg" })).toBeNull();
+    expect(failureToShow(refused, values)).toBeNull();
   });
 
   it("keeps the refusal when only the AI cover arrives", () => {

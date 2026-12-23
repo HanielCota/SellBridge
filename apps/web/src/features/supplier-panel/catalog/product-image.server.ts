@@ -7,6 +7,7 @@ import { z } from "zod";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { assertSameOrigin, handleApi, jsonResponse } from "@/lib/server/http";
+import { fileNameOfLink } from "@/lib/server/image-folder-quota";
 import { assertSupplierPanelAccess } from "@/lib/server/supplier-panel-access";
 import { resolveSupplierPanelViewer } from "@/lib/server/supplier-panel-viewer";
 import { requireTenantRequest } from "@/lib/server/tenant-session";
@@ -50,12 +51,6 @@ async function readProductImage(request: Request) {
   return { supplierId: supplierId.data, bytes, type };
 }
 
-/** "https://…/imagens/<supplier>/<file>.png?v=1" → "<file>.png". */
-function fileNameOfLink(link: string): string {
-  const path = link.split(/[?#]/)[0] ?? "";
-  return path.split("/").at(-1) ?? "";
-}
-
 async function linkedFileNames(supplierId: string): Promise<ReadonlySet<string>> {
   const links = await listProductImageLinks(database, `${PRODUCT_IMAGE_PATH}/${supplierId}/`);
   return new Set(links.map((link) => fileNameOfLink(link)));
@@ -75,7 +70,11 @@ export function handleUploadProductImage(request: Request) {
     assertSupplierPanelAccess(await resolveSupplierPanelViewer(session), supplierId);
     await assertPanelSupplier(database, supplierId);
     await makeRoomForProductImage(
-      { storage: fileStorage, linkedFileNames, now: () => new Date() },
+      {
+        storage: fileStorage,
+        linkedFileNames: () => linkedFileNames(supplierId),
+        now: () => new Date(),
+      },
       { supplierId, incomingBytes: bytes.byteLength },
     );
     const fileName = `${randomUUID()}.${PRODUCT_IMAGE_TYPES[type]}`;

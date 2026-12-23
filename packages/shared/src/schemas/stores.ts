@@ -117,6 +117,8 @@ export const createListingSchema = z.object({
     .array(z.object({ position: listingAiPhotoPositionSchema, draftId: z.uuid() }))
     .max(LISTING_AI_MAX_PHOTOS)
     .optional(),
+  /** The reseller's own cover, by the name the upload answered; it wins over an AI cover. */
+  ownCoverFile: z.string().max(100).nullable().optional(),
   /** Answers to mandatory Shopee attributes the product sheet leaves unanswered. */
   shopeeAttributeAnswers: shopeeAttributeAnswersSchema.optional(),
 });
