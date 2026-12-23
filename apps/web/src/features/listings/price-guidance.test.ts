@@ -1,4 +1,4 @@
-import { DEFAULT_FEE_SCHEDULE } from "@sellbridge/shared/fee-model";
+import { DEFAULT_FEE_SCHEDULE, priceFloorProblemOnChannels } from "@sellbridge/shared/fee-model";
 import { parseBrlToCents } from "@sellbridge/shared/money";
 import { describe, expect, it } from "vitest";
 import { earningsNote, lossWarning, priceNote } from "./price-guidance";
@@ -49,6 +49,17 @@ describe("lossWarning", () => {
     const named = parseBrlToCents(/R\$ ([\d.,]+)\.$/.exec(warning)?.[1] ?? "");
     const estimate = estimateProfit(named, product, schedule, DEFAULT_SALE_CHANNELS);
     expect(estimate?.profitCents).toBeGreaterThanOrEqual(0);
+  });
+
+  it("names a price that pays on both stores when they charge by different price ranges", () => {
+    const product = { costCents: 3_474, weightGrams: 300 };
+    const channels = ["mercado_livre", "shopee"] as const;
+
+    const warning = plain(lossWarning(product, schedule, channels));
+
+    const named = parseBrlToCents(/R\$ ([\d.,]+)\.$/.exec(warning)?.[1] ?? "") ?? 0;
+    expect(priceFloorProblemOnChannels(named, product, schedule, channels)).toBeNull();
+    expect(priceFloorProblemOnChannels(named - 1, product, schedule, channels)).not.toBeNull();
   });
 
   it("names no price when none can pay", () => {

@@ -4,7 +4,7 @@ import { z } from "zod";
 import { newListingQueryOptions } from "@/features/listings/listings.queries";
 import { feeScheduleQueryOptions } from "@/features/reports/fee-schedule.queries";
 import { prefetchOnServer } from "@/lib/prefetch";
-import { publishStepSchema } from "@/features/listings/publish-steps";
+import { FIRST_PUBLISH_STEP, publishStepSchema } from "@/features/listings/publish-steps";
 import { usePublishQueue } from "@/features/listings/use-publish-queue";
 import { NewListingScreen } from "@/components/listings/new/new-listing-screen";
 
@@ -39,5 +39,11 @@ function NewListingPage() {
   const { productId } = Route.useRouteContext();
   const search = Route.useSearch();
   const queue = usePublishQueue(productId, search);
-  return <NewListingScreen productId={productId} queue={queue} step={search.passo ?? "fotos"} />;
+  return (
+    <NewListingScreen
+      productId={productId}
+      queue={queue}
+      step={search.passo ?? FIRST_PUBLISH_STEP}
+    />
+  );
 }

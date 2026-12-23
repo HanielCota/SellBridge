@@ -127,11 +127,17 @@ export function TextStep({
   );
 }
 
-/** Checks the text before leaving its step, and takes the reseller to what is wrong. */
-export async function textCanGoOut(form: ListingFormApi): Promise<boolean> {
+/**
+ * Checks the text before leaving its step, and takes the reseller to what is wrong. Only the text:
+ * the form's own check would already mark the store of the next step as missing.
+ */
+export async function textCanGoOut(
+  form: Pick<ListingFormApi, "getFieldInfo" | "getFieldMeta" | "setFieldMeta">,
+): Promise<boolean> {
   const fields = ["title", "description"] as const;
   for (const name of fields) {
-    await form.validateField(name, "submit");
+    form.setFieldMeta(name, (meta) => ({ ...meta, isTouched: true }));
+    await form.getFieldInfo(name).instance?.validate("submit", { skipFormValidation: true });
   }
   const wrong = fields.find((name) => (form.getFieldMeta(name)?.errors.length ?? 0) > 0);
 

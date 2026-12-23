@@ -37,7 +37,16 @@ const noOwnCover: OwnCover = {
 };
 const ownSource = "/api/publicacao/foto-propria/tenant/photo.jpg";
 
-function Step({ chosenDraftId, own }: { chosenDraftId: string | null; own: OwnCover }) {
+interface StepOptions {
+  readonly own?: OwnCover;
+  readonly images?: readonly string[];
+}
+
+function Step({
+  chosenDraftId,
+  own = noOwnCover,
+  images = supplierImages,
+}: StepOptions & { chosenDraftId: string | null }) {
   const cover = useListingCover({
     productId,
     hasSupplierPhoto: true,
@@ -47,12 +56,12 @@ function Step({ chosenDraftId, own }: { chosenDraftId: string | null; own: OwnCo
   return (
     <>
       <p>{photosStepSubtitle(cover, own)}</p>
-      <PhotosStep supplierImages={supplierImages} cover={cover} own={own} />
+      <PhotosStep supplierImages={images} cover={cover} own={own} />
     </>
   );
 }
 
-function render(cover: ListingAiSlot, chosenDraftId: string | null, own = noOwnCover) {
+function render(cover: ListingAiSlot, chosenDraftId: string | null, options: StepOptions = {}) {
   const queryClient = new QueryClient();
   queryClient.setQueryData(["listing-ai", productId], {
     description: idle,
@@ -61,7 +70,7 @@ function render(cover: ListingAiSlot, chosenDraftId: string | null, own = noOwnC
   });
   return renderToStaticMarkup(
     <QueryClientProvider client={queryClient}>
-      <Step chosenDraftId={chosenDraftId} own={own} />
+      <Step chosenDraftId={chosenDraftId} {...options} />
     </QueryClientProvider>,
   );
 }
@@ -112,7 +121,7 @@ describe("PhotosStep", () => {
   it("shows her photo as the cover and keeps the way back to the AI one", () => {
     const own = { ...noOwnCover, source: ownSource, wasSent: true };
 
-    const html = render({ ...idle, versions: [automatic] }, automaticId, own);
+    const html = render({ ...idle, versions: [automatic] }, automaticId, { own });
 
     expect(html).toContain(`src="${ownSource}" alt="Capa"`);
     expect(html).toContain("A capa é a sua foto.");
@@ -124,6 +133,18 @@ describe("PhotosStep", () => {
 
   it("lets her use her own photo while the AI is still on the first cover", () => {
     expect(render({ ...idle, running: true }, null)).toContain("Usar minha foto");
+  });
+
+  it("leaves out the photos past the most a store takes, which never go out", () => {
+    const images = Array.from(
+      { length: 12 },
+      (_, index) => `https://media.example.com/photo-${index}.png`,
+    );
+
+    const html = render({ ...idle, versions: [automatic] }, automaticId, { images });
+
+    expect(html).toContain("Foto 9");
+    expect(html).not.toContain("Foto 10");
   });
 
   it("closes the button once the three attempts are used", () => {

@@ -344,7 +344,7 @@ describe("captureProblem", () => {
     expect(captured).not.toBeNull();
   });
 
-  it("records a label that failed on an error of ours, but not a marketplace refusal", () => {
+  it("records a label that failed on an error of ours, but not an order that is not found", () => {
     const ours = captureProblem(
       entry("warn", "web.label_refused", { status: 400, code: "UNEXPECTED" }),
       "web",
@@ -358,6 +358,74 @@ describe("captureProblem", () => {
 
     expect(ours).toMatchObject({ area: "orders" });
     expect(refused).toBeNull();
+  });
+
+  it("records a label refused by one of our rules with the reason shown, one row per order", () => {
+    const reason = "Token da loja expirado. Aguarde a renovação ou reconecte a loja.";
+    const first = captureProblem(
+      entry("warn", "web.label_refused", {
+        status: 409,
+        code: "CONFLICT",
+        orderId: "order-a",
+        problemKey: "order-a",
+        reason,
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+    const second = captureProblem(
+      entry("warn", "web.label_refused", {
+        status: 409,
+        code: "CONFLICT",
+        orderId: "order-b",
+        problemKey: "order-b",
+        reason,
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(first).toMatchObject({ area: "orders", message: reason });
+    expect(second?.fingerprint).not.toBe(first?.fingerprint);
+  });
+
+  it.each(["EXTERNAL_PROVIDER", "EXTERNAL_PROVIDER_AUTH"])(
+    "records a label the marketplace refused (%s), except one it only has not released yet",
+    (code) => {
+      const fields = { status: 400, code, orderId: "order-a", problemKey: "order-a" };
+      const reason = "A Shopee não conseguiu gerar a etiqueta deste pedido.";
+
+      const refused = captureProblem(
+        entry("warn", "web.label_refused", { ...fields, reason }),
+        "web",
+        OCCURRED_AT,
+      );
+      const notReleased = captureProblem(
+        entry("warn", "web.label_refused", { ...fields, reason, notReleased: true }),
+        "web",
+        OCCURRED_AT,
+      );
+
+      expect(refused).toMatchObject({ area: "orders", message: reason });
+      expect(notReleased).toBeNull();
+    },
+  );
+
+  it("records each label the batch print refused, with the reason the supplier saw", () => {
+    const captured = captureProblem(
+      entry("warn", "supplier_panel.label_refused", {
+        shipmentId: "shipment-a",
+        problemKey: "shipment-a",
+        reason: "Reconecte a loja para consultar o envio",
+      }),
+      "web",
+      OCCURRED_AT,
+    );
+
+    expect(captured).toMatchObject({
+      area: "orders",
+      message: "Reconecte a loja para consultar o envio",
+    });
   });
 
   it("records a label still not released after the last automatic check, one row per order", () => {

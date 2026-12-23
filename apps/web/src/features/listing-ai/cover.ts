@@ -4,6 +4,9 @@ import type { ListingAiSlot } from "./draft-summary";
 /** The cover is the only photo the AI makes; the others go out as the supplier sent them. */
 export const COVER_POSITION = 0;
 
+/** Shopee and TikTok Shop take up to 9 photos, the most any store takes: the rest never go out. */
+export const MAX_LISTING_PHOTOS = 9;
+
 /** The cover to start with: the automatic one, else the newest the reseller asked for. */
 export function coverToChoose(slot: Pick<ListingAiSlot, "versions">): string | null {
   const automatic = slot.versions.find(({ attempt }) => attempt === LISTING_AI_AUTOMATIC_ATTEMPT);

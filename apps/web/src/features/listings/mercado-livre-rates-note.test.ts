@@ -1,8 +1,26 @@
 import { describe, expect, it } from "vitest";
-import { missingWeightNote, ratesNote } from "./mercado-livre-rates-note";
+import { hasEstimatedFees, missingWeightNote, ratesNote } from "./mercado-livre-rates-note";
 
 const now = new Date("2026-11-16T15:00:00Z");
 const threeHoursAgo = "2026-11-16T12:00:00.000Z";
+
+describe("hasEstimatedFees", () => {
+  const live = { liveCommission: true, liveShipping: true, readAt: threeHoursAgo };
+
+  it("is exact when the store answered the commission and the shipping", () => {
+    expect(hasEstimatedFees(live, 300)).toBe(false);
+  });
+
+  it("is an estimate when Mercado Livre answered only one of them", () => {
+    expect(hasEstimatedFees({ ...live, liveShipping: false }, 300)).toBe(true);
+    expect(hasEstimatedFees({ ...live, liveCommission: false }, 300)).toBe(true);
+  });
+
+  it("is an estimate before the answer and for a product without weight", () => {
+    expect(hasEstimatedFees(null, 300)).toBe(true);
+    expect(hasEstimatedFees(live, null)).toBe(true);
+  });
+});
 
 describe("ratesNote", () => {
   it("tells the reseller to turn on Mercado Envios when the store has none", () => {

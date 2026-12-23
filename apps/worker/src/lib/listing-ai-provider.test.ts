@@ -2,7 +2,7 @@ import { describe, expect, it, vi } from "vitest";
 import {
   createListingAiProvider,
   ListingAiProviderError,
-  photoPrompt,
+  galleryPrompt,
   providerRefusal,
 } from "./listing-ai-provider.ts";
 
@@ -82,6 +82,28 @@ describe("description", () => {
   });
 });
 
+/** The title request sent to the AI for a product with this brand. */
+async function requestedTitle(brand: string | null) {
+  const { provider, fetchImplementation } = providerAnswering("Bolsa Pequena para Festa", "");
+
+  await provider.titles({
+    sourceTitle: "Bolsa Pequena de Festa",
+    brand,
+    grouped: false,
+    avoidTitles: [],
+    requiredWords: ["Bolsa"],
+    sourceDescription: "Bolsa pequena de festa.",
+    approach: "Start with the product type, then the brand.",
+  });
+
+  const init = fetchImplementation.mock.calls[0]?.[1];
+  const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
+  return {
+    instruction: body.messages[0].content,
+    brand: JSON.parse(body.messages[1].content).brand,
+  };
+}
+
 describe("title", () => {
   it("shows the AI every title it must not repeat, not only the first twenty", async () => {
     const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
@@ -120,18 +142,28 @@ describe("title", () => {
 
     expect(result.value).toEqual(["Tênis para Corrida Leve", "Tênis Leve de Corrida"]);
   });
+
+  it.each(["Generica", "GENÉRICA", "Genérico", "Sem marca", "NOVO", "", null])(
+    "asks for a title without a brand when the supplier's brand is %j",
+    async (brand) => {
+      const request = await requestedTitle(brand);
+
+      expect(request.brand).toBeNull();
+      expect(request.instruction).toContain("No brand was supplied");
+    },
+  );
+
+  it("gives the AI a real brand to keep in the title", async () => {
+    const request = await requestedTitle("Tramontina");
+
+    expect(request.brand).toBe("Tramontina");
+    expect(request.instruction).not.toContain("No brand was supplied");
+  });
 });
 
-describe("photoPrompt", () => {
-  it("puts the cover on plain white seen from the front", () => {
-    const prompt = photoPrompt({ angle: "front", whiteBackground: true });
-
-    expect(prompt).toContain("straight-on front view");
-    expect(prompt).toContain("plain pure white (#FFFFFF)");
-  });
-
-  it("keeps the supplier's scene and changes only the angle on the other photos", () => {
-    const prompt = photoPrompt({ angle: "threeQuarter", whiteBackground: false });
+describe("galleryPrompt", () => {
+  it("keeps the supplier's scene and changes only the angle", () => {
+    const prompt = galleryPrompt("threeQuarter");
 
     expect(prompt).toContain("Change only the camera angle: a three-quarter view");
     expect(prompt).toContain("Background, lighting, the accessories");
@@ -147,12 +179,12 @@ describe("image", () => {
       }),
     );
     const provider = createListingAiProvider(KEYS, fetchImplementation);
-    const photo = { angle: "topDown", whiteBackground: false } as const;
+    const prompt = galleryPrompt("topDown");
 
-    const result = await provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+    const result = await provider.image({ bytes: PNG, mimeType: "image/png" }, prompt);
 
     const form = fetchImplementation.mock.calls[0]?.[1]?.body;
-    expect(form instanceof FormData ? form.get("prompt") : null).toBe(photoPrompt(photo));
+    expect(form instanceof FormData ? form.get("prompt") : null).toBe(prompt);
     expect(result.value?.imageMimeType).toBe("image/png");
   });
 });
@@ -205,9 +237,8 @@ describe("a refused image request", () => {
       ),
     );
     const provider = createListingAiProvider(KEYS, fetchImplementation);
-    const photo = { angle: "front", whiteBackground: true } as const;
 
-    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, "prompt");
 
     await expect(request).rejects.toMatchObject({
       provider: "OpenAI",
@@ -224,9 +255,8 @@ describe("a refused image request", () => {
       ),
     );
     const provider = createListingAiProvider(KEYS, fetchImplementation);
-    const photo = { angle: "front", whiteBackground: true } as const;
 
-    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, photo);
+    const request = provider.image({ bytes: PNG, mimeType: "image/png" }, "prompt");
 
     await expect(request).rejects.toBeInstanceOf(ListingAiProviderError);
     await expect(request).rejects.toMatchObject({ provider: "OpenAI", refusal: "out_of_credit" });

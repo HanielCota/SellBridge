@@ -1,7 +1,7 @@
 import { type FeeSchedule, priceFloorProblemOnChannels } from "@sellbridge/shared/fee-model";
 import { type ProductCost, type SaleChannels, shelfPriceForMargin } from "./profit";
 
-/** Decision of 04/12/2026: every new listing opens on this margin, the supplier's price a tap away. */
+/** Decision of 04/12/2026: every new listing opens on this margin. */
 export const OPENING_MARGIN_PERCENT = 30;
 
 /** How the reseller set the price: one of the two ready prices, or typed by hand. */

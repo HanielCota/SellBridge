@@ -117,7 +117,10 @@ test("conecta loja simulada, publica produto e acompanha o status", async ({ pag
   await writeTitleAndContinue(page, "Produto publicado pelo teste E2E");
   await expectRecommendedPrice(page);
   await expect(page.getByText(/^Você ganha (cerca de )?R\$\s[\d.,]+ em cada venda$/)).toBeVisible();
-  await publishAndSeeListings(page);
+  await page.getByRole("button", { name: "Publicar" }).click();
+  // A screen reader lands on what happened, not on the button that left the screen.
+  await expect(page.getByRole("heading", { name: "Pronto!" })).toBeFocused();
+  await page.getByRole("link", { name: "Ver minhas publicações" }).click();
   await expect(
     page.getByText("Produto publicado pelo teste E2E").filter({ visible: true }),
   ).toBeVisible();
@@ -411,6 +414,9 @@ test("recusa no servidor publicar um produto sem estoque", async ({ page }) => {
   await expect(
     page.getByText(/Este produto está sem estoque/).filter({ visible: true }),
   ).toBeVisible();
+  // The refusal was about the listing as it was: a change takes it away.
+  await page.getByLabel("Por quanto você quer vender?").fill("999,90");
+  await expect(page.getByText(/Este produto está sem estoque/)).toHaveCount(0);
 });
 
 test("publicar sem lojas conectadas leva à conexão de loja", async ({ page }) => {
@@ -541,4 +547,17 @@ test("volta um passo sem perder o que foi escrito, e o clique duplo não pula pa
   await expect(page.getByLabel("Título")).toHaveValue("Título escrito pela revendedora");
   await page.getByRole("button", { name: "Voltar", exact: true }).click();
   await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
+});
+
+test("recarregar no último passo volta às fotos, para ela rever o texto", async ({ page }) => {
+  await signUp(page, "Revendedora Recarrega");
+  await onboardWithBhBeauty(page);
+  await connectMockStore(page, "Loja Recarrega");
+  await openPublishFormForFirstProduct(page);
+  await writeTitleAndContinue(page, "Título que a página perde");
+
+  await page.reload();
+
+  await expect(page.getByRole("heading", { name: "Confira as fotos" })).toBeVisible();
+  await expect(page).toHaveURL(/passo=fotos/);
 });

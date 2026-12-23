@@ -12,8 +12,6 @@ import {
  * another angle 0.040 to 0.070.
  */
 export const SAME_SCENE_TOO_SIMILAR_BELOW = 0.03;
-/** Covers made again by themselves when too similar, front then three-quarter; never top-down. */
-export const COVER_RETRY_ANGLES: readonly CameraAngle[] = ["front", "threeQuarter"];
 
 interface ImageResult {
   readonly value: GeneratedPhoto | null;
@@ -47,11 +45,19 @@ interface Candidate {
 
 const NOTHING_TO_REPEAT = Number.POSITIVE_INFINITY;
 
-async function scored(check: PhotoCheck, value: GeneratedPhoto, angle: CameraAngle) {
+/**
+ * The closest reference's difference over its limit: below 1 the photo repeats that reference.
+ * Null when the photos cannot be compared.
+ */
+export async function photoDistinctness(
+  check: Pick<PhotoCheck, "draftId" | "references" | "difference">,
+  image: Uint8Array,
+  angle: CameraAngle | "cover",
+): Promise<number | null> {
   try {
     const comparisons = await Promise.all(
       check.references.map(async (reference) => {
-        const difference = await check.difference(reference.image, value.image);
+        const difference = await check.difference(reference.image, image);
 
         if (!Number.isFinite(difference)) {
           throw new Error(`photo difference is not a number: ${difference}`);
@@ -69,7 +75,7 @@ async function scored(check: PhotoCheck, value: GeneratedPhoto, angle: CameraAng
       difference: closest === undefined ? null : Number(closest.difference.toFixed(3)),
       tooSimilar: distinctness < 1,
     });
-    return { value, distinctness };
+    return distinctness;
   } catch (error) {
     logger.warn("listing_ai.photo_similarity_unreadable", {
       draftId: check.draftId,
@@ -77,6 +83,15 @@ async function scored(check: PhotoCheck, value: GeneratedPhoto, angle: CameraAng
     });
     return null;
   }
+}
+
+async function scored(
+  check: PhotoCheck,
+  value: GeneratedPhoto,
+  angle: CameraAngle,
+): Promise<Candidate | null> {
+  const distinctness = await photoDistinctness(check, value.image, angle);
+  return distinctness === null ? null : { value, distinctness };
 }
 
 /** One more photo from another angle; a failure keeps the photos already made. */

@@ -7,8 +7,8 @@ apps/web/uploads
 apps/web/test-results
 apps/web/playwright-report
 coverage
-.env
-.env.*
+**/.env
+**/.env.*
 .claude
 .agents
 # Keep test adapters and synthetic datasets out of runtime images.

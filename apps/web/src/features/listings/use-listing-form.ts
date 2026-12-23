@@ -1,6 +1,6 @@
 import { finishPublication } from "./finish-publication";
 import { parseBrlToCents } from "@sellbridge/shared/money";
-import { useForm } from "@tanstack/react-form";
+import { useForm, useStore } from "@tanstack/react-form";
 import { useQueryClient } from "@tanstack/react-query";
 import { useRef, useState } from "react";
 import { toast } from "sonner";
@@ -17,6 +17,7 @@ import {
 } from "./listing-form-schema";
 import { usePriceFloorCheck } from "./use-listing-price";
 import { type PublishStep, stepToFix } from "./publish-steps";
+import { failureToShow, type SubmitFailure } from "./submit-failure";
 import { useShopeeSubmitCheck } from "./use-shopee-submit-check";
 
 /** Said when the next product of the queue opens; the last one ends on "Pronto!" instead. */
@@ -51,7 +52,7 @@ type ListingFormInput = Pick<NewListingData, "product" | "stores"> & {
 
 function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput, "showStep">) {
   const queryClient = useQueryClient();
-  const [submitError, setSubmitError] = useState<string | null>(null);
+  const [failure, setFailure] = useState<SubmitFailure | null>(null);
   // Set once the server has the listing: a failed move to the next product must not send it again.
   const sent = useRef(false);
   const [published, setPublished] = useState<{ storeIds: string[] } | null>(null);
@@ -60,17 +61,18 @@ function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput,
 
   async function submit(value: ListingFormValues) {
     if (sent.current) return;
-    setSubmitError(null);
+    setFailure(null);
+    const refuse = (message: string) => setFailure({ message, values: value });
     const priceCents = parseBrlToCents(value.price);
     if (priceCents === null) {
-      setSubmitError("Digite o preço assim: 49,90");
+      refuse("Digite o preço assim: 49,90");
       return;
     }
     const chosen = stores.filter((store) => value.storeConnectionIds.includes(store.id));
     if (stopsAtPriceFloor(priceCents, chosen, value.storeConnectionIds)) {
       return;
     }
-    const shopee = await shopeeCheck.answersOrStop(chosen, value, setSubmitError);
+    const shopee = await shopeeCheck.answersOrStop(chosen, value, refuse);
     if (shopee === null) {
       return;
     }
@@ -88,7 +90,7 @@ function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput,
         },
       });
     } catch (error) {
-      setSubmitError(errorMessage(error));
+      refuse(errorMessage(error));
       return;
     }
     sent.current = true;
@@ -106,14 +108,14 @@ function useListingSubmission({ product, stores, queue }: Omit<ListingFormInput,
   return {
     submit,
     published,
-    submitError,
+    failure,
     shopeeErrorsShown: shopeeCheck.errorsShown,
   };
 }
 
 export function useListingForm(input: ListingFormInput) {
   const { product, stores, queue, showStep } = input;
-  const { submit, ...state } = useListingSubmission(input);
+  const { submit, failure, ...state } = useListingSubmission(input);
   const schedule = useFeeSchedule();
   const form = useForm({
     defaultValues: defaultListingValues(product, stores, schedule, queue.carriedStoreIds),
@@ -124,7 +126,8 @@ export function useListingForm(input: ListingFormInput) {
       if (step !== "preco") void showStep(step);
     },
   });
-  return { form, ...state };
+  const submitError = useStore(form.store, ({ values }) => failureToShow(failure, values));
+  return { form, submitError, ...state };
 }
 
 export type ListingFormApi = ReturnType<typeof useListingForm>["form"];
