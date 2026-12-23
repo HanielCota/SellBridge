@@ -407,6 +407,7 @@ async function handleLabel(request: Request, orderId: string) {
       code: isAppError(error) ? error.code : "UNEXPECTED",
       ...labelRefusalSubject(orderId),
       ...(tenantId === undefined ? {} : { tenantId }),
+      ...(hasMarketplaceCause(error, LABEL_NOT_READY_CAUSE) ? { notReleased: true } : {}),
       ...(isAppError(error) ? { reason: withoutSenderAddress(message) } : { error }),
     });
     if (isLabelReaderRequest(request)) {

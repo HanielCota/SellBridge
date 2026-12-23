@@ -111,6 +111,7 @@ describe("label route", () => {
   });
 
   it("shows the seller's step in the tab when the label waits on the seller, not the waiting page", async () => {
+    const warn = vi.spyOn(logger, "warn").mockImplementation(() => undefined);
     mocks.shopeePickupStep.mockRejectedValue(
       marketplaceError(
         "O pedido ainda não tem pacote no TikTok Shop. Organize o envio no TikTok Shop antes de baixar a etiqueta.",
@@ -123,6 +124,10 @@ describe("label route", () => {
     const page = await response.text();
     expect(response.status).not.toBe(202);
     expect(page).toContain("Organize o envio no TikTok Shop");
+    expect(warn).toHaveBeenCalledWith(
+      "web.label_refused",
+      expect.objectContaining({ code: "EXTERNAL_PROVIDER", notReleased: true }),
+    );
     expect(page).not.toContain("Ela abre nesta aba sozinha");
     expect(mocks.recordLabelsWaiting).toHaveBeenCalledWith({}, [ORDER_ID]);
   });

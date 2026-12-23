@@ -44,6 +44,14 @@ function isRecordedRefusalPath(path: unknown): boolean {
   return isFeeQuotePath(path) || (typeof path === "string" && CLAIM_SEARCH_PATH.test(path));
 }
 
+/** What stops a label; a session, access or form refusal is only a request that was wrong. */
+const RECORDED_LABEL_REFUSALS: ReadonlySet<string> = new Set([
+  "UNEXPECTED",
+  "CONFLICT",
+  "EXTERNAL_PROVIDER",
+  "EXTERNAL_PROVIDER_AUTH",
+]);
+
 /**
  * Warnings that are problems the team must see. A publication that failed for good is the case
  * the reseller found before the team on 12/11/2026; retries and refused requests stay out.
@@ -92,8 +100,11 @@ const RECORDED_WARNINGS: Readonly<Record<string, (fields: Record<string, unknown
   "claim.sweep_store_failed": () => true,
   // A connected store left out of the claims reading: its token expired and was not renewed.
   "claim.sweep_store_skipped": () => true,
-  // A label refused by one of our own rules too (21/12/2026): the person saw why, support did not.
-  "web.label_refused": (fields) => fields.code === "UNEXPECTED" || fields.code === "CONFLICT",
+  // A label refused by a rule of ours or by the marketplace: the person saw why, support did not.
+  "web.label_refused": (fields) =>
+    typeof fields.code === "string" &&
+    RECORDED_LABEL_REFUSALS.has(fields.code) &&
+    fields.notReleased !== true,
   "supplier_panel.label_refused": () => true,
   // A label still not released after the last automatic check: nothing else reports it (07/12/2026).
   "web.label_slow": () => true,

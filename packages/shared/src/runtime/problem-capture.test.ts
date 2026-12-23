@@ -344,7 +344,7 @@ describe("captureProblem", () => {
     expect(captured).not.toBeNull();
   });
 
-  it("records a label that failed on an error of ours, but not a marketplace refusal", () => {
+  it("records a label that failed on an error of ours, but not an order that is not found", () => {
     const ours = captureProblem(
       entry("warn", "web.label_refused", { status: 400, code: "UNEXPECTED" }),
       "web",
@@ -388,6 +388,28 @@ describe("captureProblem", () => {
     expect(first).toMatchObject({ area: "orders", message: reason });
     expect(second?.fingerprint).not.toBe(first?.fingerprint);
   });
+
+  it.each(["EXTERNAL_PROVIDER", "EXTERNAL_PROVIDER_AUTH"])(
+    "records a label the marketplace refused (%s), except one it only has not released yet",
+    (code) => {
+      const fields = { status: 400, code, orderId: "order-a", problemKey: "order-a" };
+      const reason = "A Shopee não conseguiu gerar a etiqueta deste pedido.";
+
+      const refused = captureProblem(
+        entry("warn", "web.label_refused", { ...fields, reason }),
+        "web",
+        OCCURRED_AT,
+      );
+      const notReleased = captureProblem(
+        entry("warn", "web.label_refused", { ...fields, reason, notReleased: true }),
+        "web",
+        OCCURRED_AT,
+      );
+
+      expect(refused).toMatchObject({ area: "orders", message: reason });
+      expect(notReleased).toBeNull();
+    },
+  );
 
   it("records each label the batch print refused, with the reason the supplier saw", () => {
     const captured = captureProblem(
