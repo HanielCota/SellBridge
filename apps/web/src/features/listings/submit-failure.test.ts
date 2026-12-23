@@ -27,6 +27,16 @@ describe("failureToShow", () => {
     expect(failureToShow(failure, answered)).toBeNull();
   });
 
+  it("drops the refusal once she charges another price", () => {
+    expect(failureToShow(failure, { ...values, price: "59,90" })).toBeNull();
+  });
+
+  it("keeps the refusal when leaving the field only tidies the same price", () => {
+    const refused = { ...failure, values: { ...values, price: "50" } };
+
+    expect(failureToShow(refused, { ...refused.values, price: "50,00" })).toBe(failure.message);
+  });
+
   it("keeps the refusal when only the AI cover arrives", () => {
     const withCover = { ...values, aiPhotos: [{ position: 0, draftId: "cover" }] };
 

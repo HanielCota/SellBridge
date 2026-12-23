@@ -1,3 +1,4 @@
+import { parseBrlToCents } from "@sellbridge/shared/money";
 import { type ListingFormValues } from "./listing-form-schema";
 
 /** Why "Publicar" was refused, with the listing it was refused for. */
@@ -6,14 +7,8 @@ export interface SubmitFailure {
   readonly values: ListingFormValues;
 }
 
-/** What the reseller can change to fix a refusal; the AI cover arrives by itself. */
-const FIELDS_SHE_FIXES = [
-  "title",
-  "description",
-  "price",
-  "storeConnectionIds",
-  "shopeeAnswers",
-] as const;
+/** What she can change to fix a refusal, besides the price; the AI cover arrives by itself. */
+const FIELDS_SHE_FIXES = ["title", "description", "storeConnectionIds", "shopeeAnswers"] as const;
 
 /** The refusal to show: gone once she changed the listing it was about. */
 export function failureToShow(
@@ -23,6 +18,9 @@ export function failureToShow(
   if (failure === null) {
     return null;
   }
-  const isUnchanged = FIELDS_SHE_FIXES.every((name) => failure.values[name] === current[name]);
+  // Leaving the field rewrites "50" as "50,00": the same price, so the refusal still stands.
+  const isSamePrice = parseBrlToCents(failure.values.price) === parseBrlToCents(current.price);
+  const isUnchanged =
+    isSamePrice && FIELDS_SHE_FIXES.every((name) => failure.values[name] === current[name]);
   return isUnchanged ? failure.message : null;
 }
