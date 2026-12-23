@@ -60,7 +60,7 @@ function processorWith(options: { stopSignal?: AbortSignal } = {}) {
   });
 }
 
-async function publishOn(marketplace: "mercado_livre" | "shopee"): Promise<string> {
+async function publishOn(marketplace: "mercado_livre" | "shopee" | "tiktok_shop"): Promise<string> {
   const store = await createTestStore(environment, tenants.first);
   await database
     .update(schema.storeConnections)
@@ -73,6 +73,18 @@ async function publishOn(marketplace: "mercado_livre" | "shopee"): Promise<strin
     title: "Fone",
     externalId: `FEE-${store.id}`,
   });
+}
+
+/** R$ 21,00 for a product that costs R$ 20,00: no marketplace's fee fits in between. */
+async function sellBelowTheFees(id: string): Promise<void> {
+  const [target] = await database
+    .select({ listingId: schema.listingTargets.listingId })
+    .from(schema.listingTargets)
+    .where(eq(schema.listingTargets.id, id));
+  await database
+    .update(schema.listings)
+    .set({ priceCents: 2_100 })
+    .where(eq(schema.listings.id, target?.listingId ?? ""));
 }
 
 async function targetState(id = targetId) {
@@ -196,6 +208,27 @@ describe("monthly marketplace fee check", () => {
     );
   });
 
+  it("prices a TikTok Shop listing on the fee table, without asking Mercado Livre", async () => {
+    mercadoLivreAnswers(null);
+    const tiktokTarget = await publishOn("tiktok_shop");
+    await sellBelowTheFees(tiktokTarget);
+
+    await processorWith()();
+
+    expect(await targetState(tiktokTarget)).toEqual(PAUSED_AT_LOSS);
+    expect(await targetState()).toEqual(ON_SALE);
+  });
+
+  it("leaves Shopee to its own sales, even at a price the fee table calls a loss", async () => {
+    mercadoLivreAnswers(reading(1_200));
+    const shopeeTarget = await publishOn("shopee");
+    await sellBelowTheFees(shopeeTarget);
+
+    await processorWith()();
+
+    expect(await targetState(shopeeTarget)).toEqual(ON_SALE);
+  });
+
   it("asks for the fee of the published item, not only of the product", async () => {
     mercadoLivreAnswers(reading(1_200));
 
@@ -204,24 +237,6 @@ describe("monthly marketplace fee check", () => {
     const [, asked] = readRates.mock.calls.find(([tenantId]) => tenantId === tenants.first) ?? [];
     const [storeId = ""] = asked?.storeIds ?? [];
     expect(asked?.itemIds).toEqual({ [storeId]: `FEE-${storeId}` });
-  });
-
-  it("prices a Shopee listing on the fee table, without asking Mercado Livre", async () => {
-    mercadoLivreAnswers(null);
-    const shopeeTarget = await publishOn("shopee");
-    const [target] = await database
-      .select({ listingId: schema.listingTargets.listingId })
-      .from(schema.listingTargets)
-      .where(eq(schema.listingTargets.id, shopeeTarget));
-    await database
-      .update(schema.listings)
-      .set({ priceCents: 2_100 })
-      .where(eq(schema.listings.id, target?.listingId ?? ""));
-
-    await processorWith()();
-
-    expect(await targetState(shopeeTarget)).toEqual(PAUSED_AT_LOSS);
-    expect(await targetState()).toEqual(ON_SALE);
   });
 
   it("tells the reseller once of a raised fee, with every listing that still pays on sale", async () => {

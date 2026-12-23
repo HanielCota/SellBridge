@@ -100,6 +100,13 @@ function feeRose(
   return isFeeRise({ beforeCents: feeAt(reading.previousRates), nowCents: feeAt(reading.rates) });
 }
 
+/** Where the listing sells and the month's check applies: Shopee is checked at each sale. */
+function checkedChannels(listing: LiveListing): FeeChannel[] {
+  const channels = new Set(listing.marketplaces.map(feeChannelOf));
+  channels.delete("shopee");
+  return [...channels];
+}
+
 interface ListingVerdict {
   problem: string | null;
   answered: boolean;
@@ -111,7 +118,7 @@ async function checkListing(
   listing: LiveListing,
   readSince: Date,
 ): Promise<ListingVerdict> {
-  const channels: FeeChannel[] = [...new Set(listing.marketplaces.map(feeChannelOf))];
+  const channels = checkedChannels(listing);
   const onMercadoLivre = channels.includes("mercado_livre");
   const reading = onMercadoLivre ? await confirmedRates(dependencies, listing, readSince) : null;
   const rates = reading?.rates ?? null;
@@ -126,11 +133,12 @@ async function checkListing(
   return { problem, answered, feeRaised };
 }
 
-/** The listings with the cost each reseller pays, the payment fee inside. */
+/** The listings the check covers, with the cost each reseller pays, the payment fee inside. */
 async function atResellerCost(
   dependencies: MarketplaceFeeCheckDependencies,
-  listings: readonly LiveListing[],
+  page: readonly LiveListing[],
 ): Promise<LiveListing[]> {
+  const listings = page.filter((listing) => checkedChannels(listing).length > 0);
   const priceOf = await dependencies.readResellerPricing(
     listings.map((listing) => listing.supplierId),
   );
@@ -144,7 +152,8 @@ async function atResellerCost(
  * Checks every live listing's price against what its marketplaces charge now, pausing the ones
  * that sell at a loss and telling their resellers. One that still pays under a higher Mercado
  * Livre fee stays on sale, and its reseller hears of the rise once. Mercado Livre is asked for
- * its fees; the other channels are priced on the fee table in the code, which has nothing to ask.
+ * its fees and TikTok Shop is priced on the fee table in the code. Shopee stays out: its real fee
+ * comes with each sale (Guilherme, 23/12/2026).
  */
 export function createMarketplaceFeeCheckProcessor(dependencies: MarketplaceFeeCheckDependencies) {
   const now = dependencies.now ?? (() => new Date());
