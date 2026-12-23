@@ -75,48 +75,89 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-type Review = Record<string, { score: number; invented?: boolean }>;
+/** What the stand-in says about the written titles; by default they are all right. */
+interface TitleVerdicts {
+  /** Titles that state something the supplier did not. */
+  readonly wrong?: readonly string[] | Error;
+  readonly scores?: Readonly<Record<string, number>> | Error;
+}
+
+type Question = "titles" | "facts" | "wording";
 
 function bodyOf(init: RequestInit | undefined) {
   return JSON.parse(typeof init?.body === "string" ? init.body : "{}");
 }
 
-function isReview(init: RequestInit | undefined): boolean {
-  return bodyOf(init).messages[0].content.includes("copy editor");
+function questionOf(init: RequestInit | undefined): Question {
+  const instruction = bodyOf(init).messages[0].content;
+
+  if (instruction.includes("against what the supplier states")) {
+    return "facts";
+  }
+
+  return instruction.includes("copy editor") ? "wording" : "titles";
 }
 
 function answer(content: string, usage?: { prompt_tokens: number; completion_tokens: number }) {
   return Response.json({ choices: [{ finish_reason: "stop", message: { content } }], usage });
 }
 
-function reviewAnswer(review: Review) {
-  const scores = Object.entries(review).map(([title, { score, invented = false }]) => ({
-    title,
-    score,
-    invented,
+function askedTitles(init: RequestInit | undefined): { index: number; title: string }[] {
+  return JSON.parse(bodyOf(init).messages[1].content).titles;
+}
+
+function factsAnswer(init: RequestInit | undefined, wrong: TitleVerdicts["wrong"] = []) {
+  if (wrong instanceof Error) {
+    throw wrong;
+  }
+
+  const titles = askedTitles(init).map(({ index, title }) => ({
+    index,
+    wrong: wrong.includes(title) ? [title] : [],
   }));
-  return answer(JSON.stringify({ scores }));
+  return answer(JSON.stringify({ titles }));
+}
+
+function wordingAnswer(init: RequestInit | undefined, scores: TitleVerdicts["scores"]) {
+  if (scores instanceof Error) {
+    throw scores;
+  }
+
+  if (scores === undefined) {
+    return answer("no scores");
+  }
+
+  const scored = askedTitles(init).map(({ index, title }) => ({
+    index,
+    score: scores[title] ?? 0,
+  }));
+  return answer(JSON.stringify({ scores: scored }));
 }
 
 /**
  * A DeepSeek stand-in, so no test ever calls the real AI: each title request gets the next
- * answer (the last one repeats), and a review request gets the given scores or no usable answer.
+ * answer (the last one repeats), and the questions about the titles get the given verdicts.
  */
-function aiConversation(answers: readonly (string | Error)[], review?: Review | Error) {
+function aiConversation(answers: readonly (string | Error)[], verdicts: TitleVerdicts = {}) {
   let asked = 0;
   return vi.fn<typeof fetch>(async (_input, init) => {
-    if (isReview(init)) {
-      if (review instanceof Error) {
-        throw review;
-      }
-      return review === undefined ? answer("no scores") : reviewAnswer(review);
+    const question = questionOf(init);
+
+    if (question === "facts") {
+      return factsAnswer(init, verdicts.wrong);
+    }
+
+    if (question === "wording") {
+      return wordingAnswer(init, verdicts.scores);
     }
 
     const next = answers[Math.min(asked, answers.length - 1)] ?? "";
     asked += 1;
+
     if (next instanceof Error) {
       throw next;
     }
+
     return answer(next, { prompt_tokens: 120, completion_tokens: 20 });
   });
 }
@@ -125,10 +166,10 @@ function aiAnswering(title: string) {
   return aiConversation([title]);
 }
 
-/** The bodies of the requests that ask for titles, without the reviews. */
+/** The bodies of the requests that ask for titles, without the questions about them. */
 function titleRequests(fetchImplementation: ReturnType<typeof aiConversation>) {
   return fetchImplementation.mock.calls
-    .filter(([, init]) => !isReview(init))
+    .filter(([, init]) => questionOf(init) === "titles")
     .map(([, init]) => bodyOf(init));
 }
 
@@ -421,9 +462,11 @@ describe("writeListingTitle", () => {
       aiConversation(
         ["Tênis Feminino Casuais\nTênis Casual para Feminino\nTênis Feminino Casual"],
         {
-          "Tênis Feminino Casuais": { score: 2 },
-          "Tênis Casual para Feminino": { score: 3 },
-          "Tênis Feminino Casual": { score: 10 },
+          scores: {
+            "Tênis Feminino Casuais": 2,
+            "Tênis Casual para Feminino": 3,
+            "Tênis Feminino Casual": 10,
+          },
         },
       ),
     );
@@ -438,9 +481,12 @@ describe("writeListingTitle", () => {
     const fetchImplementation = aiConversation(
       ["Tênis Feminino Modelo Casual\nTênis Feminino Tipo Casual\nTênis Feminino Leve"],
       {
-        "Tênis Feminino Modelo Casual": { score: 5 },
-        "Tênis Feminino Tipo Casual": { score: 3 },
-        "Tênis Feminino Leve": { score: 9, invented: true },
+        wrong: ["Tênis Feminino Leve"],
+        scores: {
+          "Tênis Feminino Modelo Casual": 5,
+          "Tênis Feminino Tipo Casual": 3,
+          "Tênis Feminino Leve": 9,
+        },
       },
     );
     const provider = createListingAiProvider(KEYS, fetchImplementation);
@@ -457,11 +503,11 @@ describe("writeListingTitle", () => {
     });
   });
 
-  it("keeps the title when the review fails", async () => {
+  it("keeps a checked title when only the wording scores fail", async () => {
     const title = "Tênis Feminino Casual";
     const provider = createListingAiProvider(
       KEYS,
-      aiConversation([title], new Error("The operation timed out")),
+      aiConversation([title], { scores: new Error("The operation timed out") }),
     );
     const draft = await titleDraft(PRODUCT_TITLE_POSITION, undefined, await shortNamedProduct());
 
@@ -485,5 +531,34 @@ describe("writeListingTitle", () => {
 
     const sent = JSON.parse(titleRequests(fetchImplementation)[0].messages[1].content);
     expect(sent.sheetFacts.toSorted()).toEqual(["Lona", "Preto"]);
+  });
+
+  it("writes no title when every option states something the supplier did not", async () => {
+    const options = ["Meia para Tênis Feminino", "Tênis Feminino Impermeável"];
+    const fetchImplementation = aiConversation([options.join("\n")], {
+      wrong: options,
+      scores: Object.fromEntries(options.map((title) => [title, 10])),
+    });
+    const provider = createListingAiProvider(KEYS, fetchImplementation);
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION, undefined, await shortNamedProduct());
+
+    const outcome = await writeListingTitle(database, provider, draft);
+
+    const requests = titleRequests(fetchImplementation);
+    expect(outcome).toMatchObject({ kind: "failed", reason: "unsupported_claims" });
+    expect(requests).toHaveLength(2);
+    expect(requests[1].messages[0].content).toContain("stated something the supplier did not");
+  });
+
+  it("never uses a title whose facts could not be checked", async () => {
+    const provider = createListingAiProvider(
+      KEYS,
+      aiConversation(["Tênis Feminino Casual"], { wrong: new Error("The operation timed out") }),
+    );
+    const draft = await titleDraft(PRODUCT_TITLE_POSITION, undefined, await shortNamedProduct());
+
+    const writing = writeListingTitle(database, provider, draft);
+
+    await expect(writing).rejects.toThrow("The operation timed out");
   });
 });

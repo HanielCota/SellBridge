@@ -23,7 +23,7 @@ import {
   type ListingAiUsage,
   sumUsage,
   type TitleRequest,
-  type TitleReview,
+  type TitleReviewRequest,
 } from "../lib/listing-ai-provider.ts";
 
 /** A title draft names the product itself (0) or the colour/size group it goes out in (1). */
@@ -52,13 +52,17 @@ const REFUSAL_HINTS: Record<TitleHint, string> = {
     "Your previous title dropped the product type: keep the first product word of the supplied title.",
   gender_changed:
     "Your previous title changed the gender words: keep masculino, feminino, infantil, unissex, menino or menina exactly as in the supplied title, and add none.",
+  color_changed:
+    "Your previous title changed or dropped the colour: keep the colours of the supplied title and add no other.",
   forbidden_word: "Your previous title had a forbidden promise word: remove it.",
   contact: "Your previous title had contact details: remove them.",
   symbol: "Your previous title had an emoji or a symbol: use only letters, numbers and spaces.",
   too_similar:
     "Your previous titles changed only one word compared with a title in avoidTitles: change at least two words compared with every one of them.",
   unnatural:
-    "Your previous titles did not read as correct, natural Portuguese or stated something the supplier did not: write complete product names a Brazilian shop would print, using only the supplied facts.",
+    "Your previous titles did not read as correct, natural Portuguese: write complete product names a Brazilian shop would print.",
+  unsupported:
+    "Your previous titles stated something the supplier did not: use only the supplied product, colour, material and features, and add none.",
 };
 
 /**
@@ -69,13 +73,10 @@ const REFUSAL_HINTS: Record<TitleHint, string> = {
 export const WANTED_CHANGED_WORDS = 2;
 /** From this review score (0 to 10) a title reads as one a Brazilian shop would print. */
 const NATURAL_TITLE_SCORE = 7;
-/** Without a review the titles are ranked only by how different they are, as before it existed. */
-const UNREVIEWED: TitleReview = { score: NATURAL_TITLE_SCORE, invented: false };
-const NOT_SCORED: TitleReview = { score: 0, invented: false };
 /** Other resellers' titles compared word by word with the new one, newest first. */
 const COMPARED_RECENT_TITLES = 20;
 
-type TitleHint = AiTitleRefusal | "too_similar" | "unnatural";
+type TitleHint = AiTitleRefusal | "too_similar" | "unnatural" | "unsupported";
 type DraftJob = NonNullable<Awaited<ReturnType<typeof findListingAiDraftJob>>>;
 type Provider = ReturnType<typeof createListingAiProvider>;
 type TitleOutcome =
@@ -145,10 +146,12 @@ export async function writeListingTitle(
     }),
   ]);
   const brand = draft.productAttributes["BRAND"] ?? null;
+  const sheetFacts = sheetFactsOf(draft);
   // A rewrite she asked for must not come back as one of her earlier AI titles either.
   const pool: TitlePool = {
     sourceTitle,
     brand,
+    sheetFacts,
     takenTitles: [...new Set([...otherResellers, ...accepted, ...ownEarlier])],
     recentTitles: otherResellers.slice(0, COMPARED_RECENT_TITLES),
   };
@@ -159,7 +162,7 @@ export async function writeListingTitle(
     avoidTitles: pool.takenTitles,
     requiredWords: requiredTitleWords(sourceTitle, brand),
     sourceDescription: draft.productDescription,
-    sheetFacts: sheetFactsOf(draft),
+    sheetFacts,
     approach: titleApproachFor(textAttempt),
   };
   const first = await askTitles(provider, draft, { request, pool });
@@ -179,14 +182,17 @@ export async function writeListingTitle(
 interface TitlePool {
   readonly sourceTitle: string;
   readonly brand: string | null;
+  readonly sheetFacts: readonly string[];
   /** Never to be repeated: the newest listings, accepted AI titles and her own. */
   readonly takenTitles: readonly string[];
   readonly recentTitles: readonly string[];
 }
 
-interface RankedTitle extends TitleReview {
+interface RankedTitle {
   readonly title: string;
   readonly changedWords: number;
+  /** How natural it reads, 0 to 10. */
+  readonly score: number;
 }
 
 interface TitleAnswer {
@@ -202,8 +208,8 @@ interface TitleQuestion {
   readonly pool: TitlePool;
 }
 
-function isNatural({ score, invented }: RankedTitle): boolean {
-  return invented ? false : score >= NATURAL_TITLE_SCORE;
+function isNatural({ score }: RankedTitle): boolean {
+  return score >= NATURAL_TITLE_SCORE;
 }
 
 function isGoodTitle(title: RankedTitle): boolean {
@@ -212,16 +218,12 @@ function isGoodTitle(title: RankedTitle): boolean {
 
 /**
  * Natural titles first. Among them, one different enough from the other resellers', then the
- * best written. When none is, the best written that invents nothing still goes, and an invented
- * one only when there is no other: the wording never holds a publication.
+ * best written. When none reads well the best written still goes: every title compared here was
+ * already checked against the supplier's facts, and the wording alone never holds a publication.
  */
 function compareTitles(first: RankedTitle, second: RankedTitle): number {
   if (isNatural(first) !== isNatural(second)) {
     return isNatural(first) ? -1 : 1;
-  }
-
-  if (first.invented !== second.invented) {
-    return first.invented ? 1 : -1;
   }
 
   const differentEnough = ({ changedWords }: RankedTitle) =>
@@ -257,16 +259,12 @@ function allowedTitles(options: readonly string[], pool: TitlePool) {
   return { allowed: [...allowed], firstRefusal };
 }
 
-/** A review that fails leaves the titles unscored: it only ranks, so it never costs the attempt. */
-async function reviewOf(
-  provider: Provider,
-  draft: DraftJob,
-  { request, titles }: { request: TitleRequest; titles: readonly string[] },
-) {
+/** Failed scores leave the titles unranked: the wording only ranks, so it never costs the attempt. */
+async function wordingScores(provider: Provider, draft: DraftJob, review: TitleReviewRequest) {
   try {
-    return await provider.reviewTitles({ ...request, titles });
+    return await provider.scoreTitleWording(review);
   } catch (cause) {
-    logger.warn("listing_ai.title_review_failed", {
+    logger.warn("listing_ai.title_scores_failed", {
       draftId: draft.id,
       reason: cause instanceof Error ? cause.message : "unknown",
     });
@@ -274,15 +272,10 @@ async function reviewOf(
   }
 }
 
-function hintFor(best: RankedTitle | undefined, refusal: AiTitleRefusal | null): TitleHint {
-  if (best === undefined) {
-    return refusal ?? "too_similar";
-  }
-
-  return isNatural(best) ? "too_similar" : "unnatural";
-}
-
-/** One request for titles, checked by our rules and then scored by the AI as a copy editor. */
+/**
+ * One request for titles, checked by our rules and then by the AI: what the supplier did not
+ * state is refused, never ranked, and the wording orders what is left.
+ */
 async function askTitles(
   provider: Provider,
   draft: DraftJob,
@@ -292,23 +285,33 @@ async function askTitles(
   const { allowed, firstRefusal } = allowedTitles(written.value, pool);
 
   if (allowed.length === 0) {
-    const hint = hintFor(undefined, firstRefusal);
+    const hint = firstRefusal ?? "too_similar";
     return { titles: written.value, best: null, hint, usage: written.usage };
   }
 
-  const review = await reviewOf(provider, draft, { request, titles: allowed });
-  const [best] = allowed
+  const review: TitleReviewRequest = { ...request, titles: allowed };
+  const [facts, wording] = await Promise.all([
+    provider.checkTitleFacts(review),
+    wordingScores(provider, draft, review),
+  ]);
+  const usage = sumUsage(written.usage, sumUsage(facts.usage, wording.usage));
+  const [best] = facts.value
     .map((title) => ({
       title,
       changedWords: fewestChangedWords(title, pool.recentTitles),
-      ...(review.value === null ? UNREVIEWED : (review.value.get(title) ?? NOT_SCORED)),
+      score: wording.value === null ? NATURAL_TITLE_SCORE : (wording.value.get(title) ?? 0),
     }))
     .toSorted(compareTitles);
+
+  if (best === undefined) {
+    return { titles: written.value, best: null, hint: "unsupported", usage };
+  }
+
   return {
     titles: written.value,
-    best: best ?? null,
-    hint: hintFor(best, firstRefusal),
-    usage: sumUsage(written.usage, review.usage),
+    best,
+    hint: isNatural(best) ? "too_similar" : "unnatural",
+    usage,
   };
 }
 
@@ -378,7 +381,6 @@ async function correctTitle(
     logger.info("listing_ai.title_below_quality", {
       draftId: draft.id,
       score: best.score,
-      invented: best.invented,
     });
   }
 

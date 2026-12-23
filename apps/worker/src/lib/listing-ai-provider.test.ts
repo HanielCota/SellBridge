@@ -82,6 +82,19 @@ describe("description", () => {
   });
 });
 
+describe("description colours", () => {
+  it("refuses a rewrite with a colour the supplier did not write, even when the AI check passes it", async () => {
+    const { provider } = providerAnswering(
+      "Calçado casual azul, feito em lona.",
+      JSON.stringify({ unsupportedClaims: [] }),
+    );
+
+    const result = await provider.description("Tênis casual rosa em lona.", "");
+
+    expect(result.value).toBeNull();
+  });
+});
+
 describe("title", () => {
   it("shows the AI every title it must not repeat, not only the first twenty", async () => {
     const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
@@ -223,5 +236,34 @@ describe("a refused image request", () => {
 
     await expect(request).rejects.toBeInstanceOf(ListingAiProviderError);
     await expect(request).rejects.toMatchObject({ provider: "OpenAI", refusal: "out_of_credit" });
+  });
+});
+
+describe("title facts", () => {
+  const REVIEW = {
+    sourceTitle: "Tênis Casual Feminino Rosa",
+    sourceDescription: "",
+    sheetFacts: [],
+    titles: ["Tênis Feminino Casual Rosa", "Tênis Rosa Impermeável", "Tênis Casual Rosa"],
+  };
+
+  it("drops a title that states something else and one the answer leaves out", async () => {
+    const titles = [
+      { index: 0, wrong: [] },
+      { index: 1, wrong: ["Impermeável"] },
+    ];
+    const { provider } = providerAnswering(JSON.stringify({ titles }), "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual(["Tênis Feminino Casual Rosa"]);
+  });
+
+  it("drops every title when the answer cannot be read", async () => {
+    const { provider } = providerAnswering("all good", "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual([]);
   });
 });
