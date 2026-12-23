@@ -12,6 +12,7 @@ import {
 } from "../testing/fixtures.ts";
 import { forwardOrder, updateShipment, type ShipmentAccess } from "./fulfillment.ts";
 import { upsertStoreConnection } from "./stores.ts";
+import { findSupplierDispatchParcel } from "./supplier-panel-orders-detail.ts";
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;
@@ -169,6 +170,55 @@ describe("updateShipment with keepIfDispatched", () => {
     expect(late).toEqual({ statusChanged: false });
     expect(parcel).toEqual({ carrier: "Correios", trackingCode: "AB123456789BR" });
     expect(shippedSteps).toHaveLength(1);
+  });
+
+  it("ships once when two requests with different codes arrive together", async () => {
+    const { shipmentId } = await forwardedTo(supplierA.productId);
+    const supplier = { supplierId: supplierA.supplierId };
+    for (const status of ["accepted", "picking", "ready"] as const) {
+      await move(shipmentId, status, supplier);
+    }
+    const ship = (trackingCode: string) =>
+      updateShipment(
+        database,
+        {
+          shipmentId,
+          status: "shipped",
+          note: "",
+          carrier: "Correios",
+          trackingCode,
+          trackingUrl: "",
+        },
+        supplier,
+        { keepIfDispatched: true },
+      );
+
+    const results = await Promise.all([ship("AA111111111BR"), ship("BB222222222BR")]);
+
+    const shippedSteps = await database
+      .select({ id: shipmentEvents.id })
+      .from(shipmentEvents)
+      .where(and(eq(shipmentEvents.shipmentId, shipmentId), eq(shipmentEvents.status, "shipped")));
+    expect(results.filter((result) => result.statusChanged)).toHaveLength(1);
+    expect(shippedSteps).toHaveLength(1);
+  });
+});
+
+describe("findSupplierDispatchParcel", () => {
+  it("gives the parcel to its supplier and nothing to another one", async () => {
+    const { shipmentId } = await forwardedTo(supplierA.productId);
+
+    const own = await findSupplierDispatchParcel(database, {
+      supplierId: supplierA.supplierId,
+      shipmentId,
+    });
+    const foreign = await findSupplierDispatchParcel(database, {
+      supplierId: supplierB.supplierId,
+      shipmentId,
+    });
+
+    expect(own).toMatchObject({ tenantId: tenants.tenantA, trackingCode: null, splitOrder: false });
+    expect(foreign).toBeNull();
   });
 });
 
