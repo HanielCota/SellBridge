@@ -5,6 +5,7 @@ import {
   ERP_NOTE_UNCONFIRMED_PROBLEM,
   queueNewShipmentInvoices,
   requeueNotesAwaitingReseller,
+  retrySupplierShipmentInvoice,
   upsertErpConnection,
 } from "@sellbridge/database/repositories";
 import {
@@ -20,6 +21,7 @@ import {
 import { createBlingRateLimiter } from "@sellbridge/marketplaces/bling";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, describe, expect, it, vi } from "vitest";
+import { z } from "zod";
 import { createWorkerTestEnvironment } from "../testing/fixtures.ts";
 import { createErpInvoiceProcessor } from "./erp-invoice-issue.ts";
 import { DRAFT_FOR_SOMEONE_ELSE_PROBLEM, UNSENT_NOTE_IN_ERP_PROBLEM } from "./erp-invoice-steps.ts";
@@ -71,6 +73,10 @@ interface FakeBlingOptions {
   /** The name Bling holds on the note issued by hand (id 777). */
   issuedByHandName?: string;
   existingRecipientDocument?: string;
+  /** Bling already holds this order's sale order and draft note, with this price per unit. */
+  draftUnitPrice?: number;
+  /** The note's total in Bling, when freight or taxes go on top of the products. */
+  noteTotal?: number;
   /** The supplier's outgoing notes issued since the order, listed by date. */
   notesSince?: readonly NoteSince[];
 }
@@ -116,18 +122,32 @@ function notesSinceAnswer(url: URL, notes: readonly NoteSince[]): Response | und
   return detail === undefined ? undefined : json(200, { data: noteSinceDetail(detail) });
 }
 
+/** What the scenario's supplier charges the reseller per unit, in reais; the buyer paid 49.90. */
+const SUPPLIER_UNIT_PRICE = 20;
+
+const saleOrderBodySchema = z.object({ itens: z.array(z.object({ valor: z.number() })).min(1) });
+
+/** Bling makes the note with the price the sale order came with. */
+function orderedUnitPrice(body: unknown): number {
+  const order = saleOrderBodySchema.parse(JSON.parse(String(body)));
+  return order.itens[0]?.valor ?? 0;
+}
+
 /** A Bling account in SEFAZ homologation, faked over HTTP: no real call ever leaves the test. */
 function fakeBling(options: FakeBlingOptions) {
   let sent = false;
-  let generated = false;
+  let generated = options.draftUnitPrice !== undefined;
+  let unitPrice = options.draftUnitPrice ?? SUPPLIER_UNIT_PRICE;
   let contactDocument = options.existingRecipientDocument;
   const failures = new Map(Object.entries(options.failOnce ?? {}));
   function noteAnswer() {
     // The reseller (the recipient) is in the supplier's state, MG: an in-state sale.
-    const itens = [{ codigo: options.sku, cfop: options.cfop ?? "5102" }];
+    const itens = [
+      { codigo: options.sku, cfop: options.cfop ?? "5102", quantidade: 2, valor: unitPrice },
+    ];
     const contato = { numeroDocumento: contactDocument };
     if (!sent) {
-      return { situacao: 1, itens, contato };
+      return { situacao: 1, itens, contato, valorNota: options.noteTotal ?? unitPrice * 2 };
     }
     if (options.sefazSilent === true) {
       return { situacao: 8, itens };
@@ -162,7 +182,8 @@ function fakeBling(options: FakeBlingOptions) {
       }),
     "PUT /Api/v3/contatos/78": () => new Response(null, { status: 204 }),
     "POST /Api/v3/contatos": () => json(201, { data: { id: 78 } }),
-    "GET /Api/v3/pedidos/vendas": () => json(200, { data: [] }),
+    "GET /Api/v3/pedidos/vendas": () =>
+      json(200, { data: options.draftUnitPrice === undefined ? [] : [{ id: 500 }] }),
     "GET /Api/v3/produtos": () =>
       json(200, {
         data: [{ id: 10, nome: "Chinelo", codigo: options.sku, formato: "S", situacao: "A" }],
@@ -217,6 +238,9 @@ function fakeBling(options: FakeBlingOptions) {
     }
     if (route === "GET /Api/v3/contatos") {
       contactDocument = url.searchParams.get("numeroDocumento") ?? undefined;
+    }
+    if (route === "POST /Api/v3/pedidos/vendas") {
+      unitPrice = orderedUnitPrice(init?.body);
     }
     const answer = routes[route];
     if (answer === undefined) {
@@ -347,7 +371,7 @@ describe("erp invoice issue", () => {
     expect(sentBody(orderCall)).toMatchObject({
       numeroLoja: externalOrderId,
       contato: { id: 78, nome: "Revenda Teste" },
-      itens: [{ codigo: sku, produto: { id: 10 }, quantidade: 2, valor: 49.9, unidade: "PAR" }],
+      itens: [{ codigo: sku, produto: { id: 10 }, quantidade: 2, valor: 20, unidade: "PAR" }],
       observacoes: expect.stringContaining(
         "Entregar para: Maria Silva, Rua das Flores, 10, Apto 2, Centro, São Paulo/SP, CEP 01001-000.",
       ),
@@ -361,6 +385,52 @@ describe("erp invoice issue", () => {
       endereco: { geral: { endereco: "Avenida Afonso Pena", uf: "MG", cep: "30130010" } },
     });
   });
+
+  it("holds a draft left in Bling at the marketplace price, and issues at the supplier's once redone", async () => {
+    const { shipmentId, supplierId, sku } = await scenario();
+    const oldDraft = fakeBling({ sku, draftUnitPrice: 49.9 });
+
+    await processor(oldDraft)();
+    const held = await invoiceOf(shipmentId);
+    await retrySupplierShipmentInvoice(database, { supplierId, shipmentId });
+    const draftDeleted = fakeBling({ sku });
+    await processor(draftDeleted)();
+
+    expect(held?.status).toBe("attention");
+    expect(held?.problem).toMatch(/R\$\s99,80 no produto .* mas você cobra R\$\s40,00/);
+    expect(callsTo(oldDraft, "POST /Api/v3/nfe/900/enviar")).toHaveLength(0);
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+    const [orderCall] = callsTo(draftDeleted, "POST /Api/v3/pedidos/vendas");
+    expect(sentBody(orderCall)).toMatchObject({ itens: [{ codigo: sku, valor: 20 }] });
+  });
+
+  it("sends a note at the supplier's price when freight or taxes raise its total", async () => {
+    const { shipmentId, sku } = await scenario();
+    const bling = fakeBling({ sku, noteTotal: 58.5 });
+
+    await processor(bling)();
+
+    expect(await invoiceOf(shipmentId)).toMatchObject({ status: "sent", problem: null });
+  });
+
+  it.each([0, -100])(
+    "stops before calling Bling when the supplier's price is %i cents",
+    async (unitCostCents) => {
+      const { shipmentId, orderId, sku } = await scenario();
+      await database
+        .update(schema.orderItems)
+        .set({ unitCostCents })
+        .where(eq(schema.orderItems.orderId, orderId));
+      const bling = fakeBling({ sku });
+
+      await processor(bling)();
+
+      const invoice = await invoiceOf(shipmentId);
+      expect(invoice?.status).toBe("attention");
+      expect(invoice?.problem).toContain("a nota sairia sem valor");
+      expect(bling).not.toHaveBeenCalled();
+    },
+  );
 
   it("makes the note out to the reseller when the sales channel hides the buyer's CPF", async () => {
     const { shipmentId, sku, resellerCpf } = await scenario({ marketplace: "shopee" });
