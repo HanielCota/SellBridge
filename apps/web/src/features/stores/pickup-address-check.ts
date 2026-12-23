@@ -1,4 +1,8 @@
-import { matchesShopeeSupplierAddress } from "@/features/fulfillment/shop-sender-address";
+import {
+  type AddressPart,
+  almostSupplierDifferences,
+  matchesShopeeSupplierAddress,
+} from "@/features/fulfillment/shop-sender-address";
 import type { PickupAddressSupplier } from "@sellbridge/database/repositories";
 import {
   isRetryableError,
@@ -25,6 +29,8 @@ export interface PickupAddressVerdict {
   readonly supplierId: string | null;
   /** Whether SellBridge changed the marketplace's pickup and return address now. */
   readonly applied: boolean;
+  /** What is off in the shop address that is almost the supplier's; absent when there is none. */
+  readonly differences?: readonly AddressPart[];
 }
 
 /** Marketplaces whose pickup address we check; the others keep no verdict. */
@@ -48,7 +54,9 @@ async function shopeeVerdict(
   );
   const [found] = matches;
   if (found === undefined) {
-    return { result: "missing", supplierId: supplier.id, applied: false };
+    const differences = almostSupplierDifferences(addresses, supplier.address);
+    const missing = { result: "missing", supplierId: supplier.id, applied: false } as const;
+    return differences.length === 0 ? missing : { ...missing, differences };
   }
   if (matches.some(servesPickupAndReturn)) {
     return { result: "ready", supplierId: supplier.id, applied: false };

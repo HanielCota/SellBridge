@@ -1,6 +1,7 @@
 import type { ShopeeShopAddress } from "@sellbridge/marketplaces";
 import { describe, expect, it } from "vitest";
 import {
+  almostSupplierDifferences,
   matchesShopeeSupplierAddress,
   shopAddressDifferences,
   shopSenderPlan,
@@ -174,5 +175,26 @@ describe("matchesShopeeSupplierAddress", () => {
 
     expect(matchesShopeeSupplierAddress(withUnit, NEW_ADDRESS)).toBe(false);
     expect(matchesShopeeSupplierAddress(withDistrict, NEW_ADDRESS)).toBe(true);
+  });
+});
+
+describe("almostSupplierDifferences", () => {
+  const supplier = { ...NEW_ADDRESS, complement: "Galpão 2" };
+
+  it("names what is off in the address closest to the supplier's", () => {
+    const addresses = [
+      OLD_PLACE,
+      place({ address: "Rua das Fábricas, 25" }),
+      place({ address: "Rua das Fábricas, 250 - Galpão 3" }),
+    ];
+
+    expect(almostSupplierDifferences(addresses, supplier)).toEqual(["complement"]);
+  });
+
+  it("names nothing when every shop address is somewhere else", () => {
+    const sameZipOnly = place({ address: "Rua Antiga, 101" });
+
+    expect(almostSupplierDifferences([OLD_PLACE, sameZipOnly], supplier)).toEqual([]);
+    expect(almostSupplierDifferences([], supplier)).toEqual([]);
   });
 });

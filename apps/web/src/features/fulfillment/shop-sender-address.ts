@@ -79,7 +79,7 @@ function withoutComplement(words: readonly string[], complement: string): readon
   return left;
 }
 
-type AddressPart = "cep" | "street" | "number" | "complement";
+export type AddressPart = "cep" | "street" | "number" | "complement";
 
 /**
  * The parts of a shop address that are not the supplier's. Names only, so they can be logged.
@@ -115,6 +115,24 @@ export function shopAddressDifferences(
   };
   const parts: readonly AddressPart[] = ["cep", "street", "number", "complement"];
   return parts.filter((part) => !same[part]);
+}
+
+/** Two of these three being the supplier's mean the shop has its address with something off. */
+const PLACE_PARTS: readonly AddressPart[] = ["cep", "street", "number"];
+
+/**
+ * What to correct in the shop address closest to the supplier's; empty when every one of them is
+ * somewhere else, so there is nothing to correct and the address has to be added.
+ */
+export function almostSupplierDifferences(
+  addresses: readonly ShopeeShopAddress[],
+  supplier: Pick<SupplierAddress, AddressPart>,
+): AddressPart[] {
+  const [closest] = addresses
+    .map((address) => shopAddressDifferences(address, supplier))
+    .filter((parts) => PLACE_PARTS.filter((part) => parts.includes(part)).length <= 1)
+    .toSorted((first, second) => first.length - second.length);
+  return closest ?? [];
 }
 
 /** Only select an address whose street, number, CEP and complement can all be confirmed. */
