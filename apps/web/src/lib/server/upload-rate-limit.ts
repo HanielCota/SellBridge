@@ -25,6 +25,12 @@ export const PRODUCT_IMAGE_UPLOAD_BUDGET: UploadBudget = {
   windowMilliseconds: TEN_MINUTES,
 };
 
+/** Own covers: each one is decoded and compared with the supplier's photos. */
+export const OWN_COVER_UPLOAD_BUDGET: UploadBudget = {
+  maxRequests: 40,
+  windowMilliseconds: TEN_MINUTES,
+};
+
 export interface UploadLimiter {
   /** Counts one upload for `key`; false when the budget for the window is spent. */
   take(key: string, now?: Date): boolean;
@@ -60,6 +66,7 @@ export function createUploadLimiter(budget: UploadBudget): UploadLimiter {
 export const supportUploads = createUploadLimiter(SUPPORT_UPLOAD_BUDGET);
 export const avatarUploads = createUploadLimiter(AVATAR_UPLOAD_BUDGET);
 export const productImageUploads = createUploadLimiter(PRODUCT_IMAGE_UPLOAD_BUDGET);
+export const ownCoverUploads = createUploadLimiter(OWN_COVER_UPLOAD_BUDGET);
 
 /**
  * Refuses with 429 when the account spent its budget: before the body is read for the photo,

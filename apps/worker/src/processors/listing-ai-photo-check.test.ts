@@ -1,7 +1,7 @@
+import { COVER_TOO_SIMILAR_BELOW } from "@sellbridge/shared/listing-ai";
 import { describe, expect, it, vi } from "vitest";
 import type { CameraAngle, GeneratedPhoto, ListingAiUsage } from "../lib/listing-ai-provider.ts";
 import {
-  COVER_TOO_SIMILAR_BELOW,
   type PhotoCheck,
   photoUnlikeEarlier,
   SAME_SCENE_TOO_SIMILAR_BELOW,

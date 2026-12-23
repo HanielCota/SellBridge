@@ -16,6 +16,20 @@ const ESTIMATE_NOTE =
 const MERCADO_ENVIOS_OFF_NOTE =
   "O frete é estimado pelo peso do produto: a sua conta do Mercado Livre está sem o Mercado Envios ativado. Para ver o frete real, entre no Mercado Livre com a conta da loja e ative o Mercado Envios em envios.mercadolivre.com.br.";
 
+/**
+ * Whether a profit preview still rests on an estimated fee: Mercado Livre answers the commission
+ * and the shipping apart, and may answer only one of them, or none.
+ */
+export function hasEstimatedFees(
+  source: RatesSource | null,
+  weightGrams: number | null | undefined,
+): boolean {
+  if (source === null || missingWeightNote(weightGrams) !== null) {
+    return true;
+  }
+  return [source.liveCommission, source.liveShipping].includes(false);
+}
+
 /** The line under a profit preview saying how sure its fees are, in the reseller's words. */
 export function ratesNote(source: RatesSource | null, now: Date = new Date()): string {
   if (source !== null && source.mercadoEnviosOff === true) {

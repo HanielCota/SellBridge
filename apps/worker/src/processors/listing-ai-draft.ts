@@ -17,6 +17,7 @@ import {
   resolveHostWithDns,
   withoutMetadata,
 } from "@sellbridge/marketplaces";
+import { COVER_TOO_SIMILAR_BELOW } from "@sellbridge/shared/listing-ai";
 import { logger } from "@sellbridge/shared/logger";
 import { hostnameWithoutBrackets, isNonPublicAddress } from "@sellbridge/shared/network-address";
 import { listingAiDraftJobSchema } from "@sellbridge/shared/queues";
@@ -35,7 +36,6 @@ import {
 import { checkSameProduct } from "../lib/product-check.ts";
 import { makeDistinctCover } from "./listing-ai-cover-photo.ts";
 import {
-  COVER_TOO_SIMILAR_BELOW,
   photoDistinctness,
   type PhotoReference,
   photoUnlikeEarlier,

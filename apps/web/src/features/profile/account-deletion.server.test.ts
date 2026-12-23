@@ -30,6 +30,7 @@ const mocks = vi.hoisted(() => ({
   deleteSubscription: vi.fn<(subscriptionId: string) => Promise<unknown>>(),
   deleteCharge: vi.fn<(chargeId: string) => Promise<unknown>>(),
   deleteFile: vi.fn<(key: string) => Promise<void>>(),
+  listFiles: vi.fn<(folder: string) => Promise<{ key: string }[]>>(),
   assertNothingLeftToResolve: vi.fn<(input: unknown) => Promise<void>>(),
   requestStockSync: vi.fn<(failureEvent: string) => Promise<boolean>>(),
   findLiveStoreTargets:
@@ -60,7 +61,9 @@ vi.mock("@/lib/server/queues", () => ({
   enqueueDeletedStorePause: mocks.enqueueDeletedStorePause,
 }));
 vi.mock("@/lib/server/stock-sync", () => ({ requestStockSync: mocks.requestStockSync }));
-vi.mock("@/lib/server/storage", () => ({ fileStorage: { delete: mocks.deleteFile } }));
+vi.mock("@/lib/server/storage", () => ({
+  fileStorage: { delete: mocks.deleteFile, list: mocks.listFiles },
+}));
 const cleanupClient = {
   deleteSubscriber: mocks.deleteCustomer,
   cancelCheckout: mocks.cancelCheckout,
@@ -113,6 +116,7 @@ beforeEach(() => {
   mocks.deleteCustomer.mockResolvedValue(true);
   mocks.deleteSubscription.mockResolvedValue(true);
   mocks.deleteFile.mockResolvedValue(undefined);
+  mocks.listFiles.mockResolvedValue([]);
   mocks.deleteTenantData.mockResolvedValue(undefined);
   mocks.forgetBillingCustomer.mockResolvedValue(undefined);
   mocks.assertNothingLeftToResolve.mockResolvedValue(undefined);
@@ -145,6 +149,23 @@ async function rejection(promise: Promise<unknown>) {
 }
 
 describe("prepareAccountDeletion", () => {
+  it("deletes the photos the seller sent as covers", async () => {
+    mocks.listFiles.mockResolvedValue([{ key: "own-covers/tenant-a/photo.jpg" }]);
+
+    await prepareAccountDeletion(SELLER);
+
+    expect(mocks.listFiles).toHaveBeenCalledWith("own-covers/tenant-a");
+    expect(mocks.deleteFile).toHaveBeenCalledWith("own-covers/tenant-a/photo.jpg");
+  });
+
+  it("finishes the deletion when the covers folder cannot be read", async () => {
+    mocks.listFiles.mockRejectedValue(new Error("disk unavailable"));
+
+    await prepareAccountDeletion(SELLER);
+
+    expect(mocks.deleteFile).toHaveBeenCalledWith("tickets/t1/nota.pdf");
+  });
+
   it("closes the workspace the seller owns alone: billing, stores, data and files", async () => {
     await prepareAccountDeletion(SELLER);
     expect(mocks.deleteSubscription).toHaveBeenCalledWith("sub_123");

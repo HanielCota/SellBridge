@@ -82,6 +82,42 @@ describe("description", () => {
   });
 });
 
+describe("description colours", () => {
+  it("refuses a rewrite with a colour the supplier did not write, even when the AI check passes it", async () => {
+    const { provider } = providerAnswering(
+      "Calçado casual azul, feito em lona.",
+      JSON.stringify({ unsupportedClaims: [] }),
+    );
+
+    const result = await provider.description("Tênis casual rosa em lona.", "");
+
+    expect(result.value).toBeNull();
+  });
+});
+
+/** The title request sent to the AI for a product with this brand. */
+async function requestedTitle(brand: string | null) {
+  const { provider, fetchImplementation } = providerAnswering("Bolsa Pequena para Festa", "");
+
+  await provider.titles({
+    sourceTitle: "Bolsa Pequena de Festa",
+    brand,
+    grouped: false,
+    avoidTitles: [],
+    requiredWords: ["Bolsa"],
+    sourceDescription: "Bolsa pequena de festa.",
+    sheetFacts: [],
+    approach: "Start with the product type, then the brand.",
+  });
+
+  const init = fetchImplementation.mock.calls[0]?.[1];
+  const body = JSON.parse(typeof init?.body === "string" ? init.body : "");
+  return {
+    instruction: body.messages[0].content,
+    brand: JSON.parse(body.messages[1].content).brand,
+  };
+}
+
 describe("title", () => {
   it("shows the AI every title it must not repeat, not only the first twenty", async () => {
     const avoidTitles = Array.from({ length: 25 }, (_, index) => `Tênis Corrida Modelo ${index}`);
@@ -94,6 +130,7 @@ describe("title", () => {
       avoidTitles,
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
@@ -115,10 +152,28 @@ describe("title", () => {
       avoidTitles: [],
       requiredWords: ["Tênis"],
       sourceDescription: "Tênis leve de corrida.",
+      sheetFacts: [],
       approach: "Start with the product type.",
     });
 
     expect(result.value).toEqual(["Tênis para Corrida Leve", "Tênis Leve de Corrida"]);
+  });
+
+  it.each(["Generica", "GENÉRICA", "Genérico", "Sem marca", "NOVO", "", null])(
+    "asks for a title without a brand when the supplier's brand is %j",
+    async (brand) => {
+      const request = await requestedTitle(brand);
+
+      expect(request.brand).toBeNull();
+      expect(request.instruction).toContain("No brand was supplied");
+    },
+  );
+
+  it("gives the AI a real brand to keep in the title", async () => {
+    const request = await requestedTitle("Tramontina");
+
+    expect(request.brand).toBe("Tramontina");
+    expect(request.instruction).not.toContain("No brand was supplied");
   });
 });
 
@@ -221,5 +276,34 @@ describe("a refused image request", () => {
 
     await expect(request).rejects.toBeInstanceOf(ListingAiProviderError);
     await expect(request).rejects.toMatchObject({ provider: "OpenAI", refusal: "out_of_credit" });
+  });
+});
+
+describe("title facts", () => {
+  const REVIEW = {
+    sourceTitle: "Tênis Casual Feminino Rosa",
+    sourceDescription: "",
+    sheetFacts: [],
+    titles: ["Tênis Feminino Casual Rosa", "Tênis Rosa Impermeável", "Tênis Casual Rosa"],
+  };
+
+  it("drops a title that states something else and one the answer leaves out", async () => {
+    const titles = [
+      { index: 0, wrong: [] },
+      { index: 1, wrong: ["Impermeável"] },
+    ];
+    const { provider } = providerAnswering(JSON.stringify({ titles }), "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual(["Tênis Feminino Casual Rosa"]);
+  });
+
+  it("drops every title when the answer cannot be read", async () => {
+    const { provider } = providerAnswering("all good", "");
+
+    const result = await provider.checkTitleFacts(REVIEW);
+
+    expect(result.value).toEqual([]);
   });
 });

@@ -2,7 +2,7 @@ import { formatCents } from "@sellbridge/shared/money";
 import type { ManualSale } from "@sellbridge/shared/schemas";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
 import {
@@ -36,6 +36,8 @@ import { cn } from "@/lib/utils";
 import { PRODUCT_SEARCH_ID } from "./manual-sale-products";
 import { FEE_ERROR_KEY, ProductsStep, ReviewStep, SaleStep } from "./manual-sale-step-views";
 
+const SALE_NUMBER_KEY = "externalOrderId";
+
 /** The field to focus for an error key: "items" is the product search. */
 function fieldIdOf(errorKey: string): string {
   if (errorKey === "items") {
@@ -53,12 +55,23 @@ function focusFirstError(errors: DraftErrors): void {
   requestAnimationFrame(() => document.getElementById(fieldIdOf(first))?.focus());
 }
 
-function useRecordManualSale(onRecorded: () => void) {
+/** The order the reseller already has for the number typed, and what to say about it. */
+interface KnownSale {
+  readonly orderId: string;
+  readonly message: string;
+}
+
+function useRecordManualSale(onRecorded: () => void, onAlreadyRecorded: (sale: KnownSale) => void) {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   return useMutation({
     mutationFn: (sale: ManualSale) => recordManualSaleFn({ data: sale }),
-    onSuccess: async ({ orderId }) => {
+    onSuccess: async (result) => {
+      if (result.status === "already_recorded") {
+        onAlreadyRecorded(result);
+        return;
+      }
+      const { orderId } = result;
       toast.success("Venda registrada", {
         description: "Agora suba a etiqueta e envie o pedido ao fornecedor.",
       });
@@ -141,18 +154,26 @@ function StepFooter({
 
 type StepDirection = "forward" | "back";
 
+/** A number is taken on one channel only, so another channel clears what was said about it. */
+function changedSaleFields(patch: Partial<ManualSaleDraft>): string[] {
+  const fields = Object.keys(patch);
+  return patch.channel === undefined ? fields : [...fields, SALE_NUMBER_KEY];
+}
+
 /** The current step, entering again from the side it lies on each time the step changes. */
 function StepBody({
   step,
   direction,
   draft,
   errors,
+  knownOrderId,
   changeDraft,
 }: {
   step: ManualSaleStep;
   direction: StepDirection;
   draft: ManualSaleDraft;
   errors: DraftErrors;
+  knownOrderId: string | null;
   changeDraft: (next: ManualSaleDraft, changedFields: readonly string[]) => void;
 }) {
   return (
@@ -165,8 +186,9 @@ function StepBody({
         <SaleStep
           draft={draft}
           errors={errors}
+          knownOrderId={knownOrderId}
           onChange={(patch) =>
-            changeDraft({ ...draft, ...patch }, [...Object.keys(patch), FEE_ERROR_KEY])
+            changeDraft({ ...draft, ...patch }, [...changedSaleFields(patch), FEE_ERROR_KEY])
           }
         />
       ) : null}
@@ -193,15 +215,32 @@ function useManualSaleSteps(onRecorded: () => void) {
   const [errors, setErrors] = useState<DraftErrors>({});
   const [step, setStep] = useState<ManualSaleStep>("sale");
   const [direction, setDirection] = useState<StepDirection>("forward");
-  const mutation = useRecordManualSale(() => {
+  const [knownOrderId, setKnownOrderId] = useState<string | null>(null);
+  const startOver = () => {
     onRecorded();
     setDraft(EMPTY_MANUAL_SALE);
     setStep("sale");
-  });
+  };
+  const showKnownSale = ({ orderId, message }: KnownSale) => {
+    setKnownOrderId(orderId);
+    setErrors({ [SALE_NUMBER_KEY]: message });
+    setDirection("back");
+    setStep("sale");
+  };
+  // The answer comes after the server's, so the field is focused once its step is on screen.
+  useEffect(() => {
+    if (knownOrderId !== null) {
+      document.getElementById(fieldIdOf(SALE_NUMBER_KEY))?.focus();
+    }
+  }, [knownOrderId]);
+  const mutation = useRecordManualSale(startOver, showKnownSale);
   // A message goes away as soon as its field changes; the rest wait for the next try.
   const changeDraft = (next: ManualSaleDraft, changedFields: readonly string[]) => {
     setDraft(next);
     setErrors((current) => withoutErrors(current, changedFields));
+    if (changedFields.includes(SALE_NUMBER_KEY)) {
+      setKnownOrderId(null);
+    }
   };
   const goOn = () => {
     const result = readManualSale(draft);
@@ -215,6 +254,7 @@ function useManualSaleSteps(onRecorded: () => void) {
       return;
     }
     setErrors({});
+    setKnownOrderId(null);
     if (step !== "review" || result.sale === null) {
       setDirection("forward");
       setStep(nextStep(step));
@@ -226,7 +266,8 @@ function useManualSaleSteps(onRecorded: () => void) {
     setDirection("back");
     setStep(previousStep(step));
   };
-  return { draft, errors, step, direction, changeDraft, goOn, back, pending: mutation.isPending };
+  const pending = mutation.isPending;
+  return { draft, errors, step, direction, knownOrderId, changeDraft, goOn, back, pending };
 }
 
 /**
@@ -266,6 +307,7 @@ export function ManualSaleDialog({
             direction={sale.direction}
             draft={draft}
             errors={errors}
+            knownOrderId={sale.knownOrderId}
             changeDraft={changeDraft}
           />
           <StepFooter
