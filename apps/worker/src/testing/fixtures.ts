@@ -117,7 +117,8 @@ interface TestTargetInput {
  * A copy of the product (same supplier, cost and stock) under a fresh SKU: a store holds one
  * listing per product, and tests create many targets from one fixture product.
  */
-async function copyOfProduct(database: Database, productId: string): Promise<string> {
+/** Another product of the same supplier, equal to the given one except for its SKU. */
+export async function copyOfProduct(database: Database, productId: string): Promise<string> {
   const [original] = await database
     .select()
     .from(schema.supplierProducts)
