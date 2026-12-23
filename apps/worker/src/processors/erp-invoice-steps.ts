@@ -27,6 +27,7 @@ import {
   blingInvoiceOutcome,
   INVOICE_STATUS_CHECK_IN_MS,
   invoiceCfopProblem,
+  invoiceValueProblem,
   MAX_INVOICE_ATTEMPTS,
   nextInvoiceAttemptAt,
   refusedInvoiceReason,
@@ -35,6 +36,7 @@ import {
   resolveInvoiceItemTax,
   type InvoiceItemTax,
   type InvoiceRecipient,
+  type InvoiceValueLine,
 } from "@sellbridge/shared/supplier-invoice";
 import { comparableName, searchNoteIssuedByHand } from "./erp-hand-issued-note.ts";
 
@@ -141,6 +143,23 @@ export async function buyerBilling(
   }
 }
 
+/**
+ * A line without the supplier's price would make a note worth nothing. The order keeps the price
+ * of the day it was sold, so changing the product now does not fix it.
+ *
+ * @throws {InvoiceStopError} When a line's cost is zero, negative or not whole cents.
+ */
+function stopWithoutSupplierPrice(work: ShipmentInvoiceWork): void {
+  const unpriced = work.lines.find(
+    (line) => !Number.isSafeInteger(line.unitCostCents) || line.unitCostCents <= 0,
+  );
+  if (unpriced !== undefined) {
+    throw new InvoiceStopError(
+      `O pedido está sem o preço que você cobra do revendedor pelo produto ${unpriced.sku}, e a nota sairia sem valor. Emita esta nota direto no Bling, com o seu preço.`,
+    );
+  }
+}
+
 async function planInvoice(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
@@ -149,6 +168,7 @@ async function planInvoice(
   if (work.lines.length === 0) {
     throw new InvoiceStopError("Este pedido não tem itens para a nota.");
   }
+  stopWithoutSupplierPrice(work);
   const recipient = resellerRecipient(work);
   const lines = work.lines.map((line) => ({
     line,
@@ -327,7 +347,14 @@ async function ensureSaleOrder(
       contact: { id: contactId, name: plan.recipient.name },
       items: await orderItems(
         client,
-        plan.lines.map(({ line, tax }) => ({ ...line, unit: tax.unit })),
+        plan.lines.map(({ line, tax }) => ({
+          sku: line.sku,
+          title: line.title,
+          quantity: line.quantity,
+          unit: tax.unit,
+          // The note is the supplier's sale to the reseller, never the marketplace sale.
+          unitPriceCents: line.unitCostCents,
+        })),
       ),
       notes: deliveryNote(work),
     }));
@@ -436,20 +463,46 @@ function requireResellerDocument(invoice: BlingInvoice, resellerCpf: string): vo
   );
 }
 
-/** Sends a note still being edited, once every line carries the CFOP the settings ask for. */
+/** What a direct note's draft must also match before it goes out. */
+interface DirectNoteCheck {
+  readonly resellerCpf: string;
+  readonly values: readonly InvoiceValueLine[];
+}
+
+function requireSupplierPrices(invoice: BlingInvoice, expected: readonly InvoiceValueLine[]): void {
+  const problem = invoiceValueProblem(
+    expected,
+    invoice.lines.map((line) => ({
+      sku: line.sku,
+      quantity: line.quantity ?? null,
+      unitPriceCents: line.unitPriceCents ?? null,
+    })),
+  );
+  if (problem !== null) {
+    throw new InvoiceStopError(problem);
+  }
+}
+
+/**
+ * Sends a note still being edited, once every line carries the CFOP the settings ask for and, on
+ * a direct note, the supplier's price: a draft left by an earlier attempt may have another one.
+ */
 export async function sendWhenRight(
   dependencies: InvoiceStepDependencies,
   work: ShipmentInvoiceWork,
   expected: readonly ExpectedCfop[],
-  { invoiceId, resellerCpf }: { invoiceId: number; resellerCpf?: string },
+  { invoiceId, direct }: { invoiceId: number; direct?: DirectNoteCheck },
 ): Promise<void> {
   const invoice = await dependencies.client.getInvoice(invoiceId);
-  if (resellerCpf !== undefined) {
-    requireResellerDocument(invoice, resellerCpf);
+  if (direct !== undefined) {
+    requireResellerDocument(invoice, direct.resellerCpf);
   }
   if (blingInvoiceOutcome(invoice.situacao) !== "editable") {
     await recordAnswer(dependencies, work, invoice);
     return;
+  }
+  if (direct !== undefined) {
+    requireSupplierPrices(invoice, direct.values);
   }
   const cfopBySku = new Map(invoice.lines.map((line) => [line.sku, line.cfop]));
   const problem = invoiceCfopProblem(
@@ -492,7 +545,15 @@ export async function advanceInvoice(
   }
   const invoiceId = await ensureInvoice(dependencies, work, plan);
   const expected = plan.lines.map(({ line, tax }) => ({ sku: line.sku, cfop: tax.cfop }));
-  await sendWhenRight(dependencies, work, expected, { invoiceId, resellerCpf: plan.recipient.cpf });
+  const values = plan.lines.map(({ line }) => ({
+    sku: line.sku,
+    quantity: line.quantity,
+    unitPriceCents: line.unitCostCents,
+  }));
+  await sendWhenRight(dependencies, work, expected, {
+    invoiceId,
+    direct: { resellerCpf: plan.recipient.cpf, values },
+  });
 }
 
 /**
