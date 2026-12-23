@@ -1,5 +1,6 @@
 import { z } from "zod";
 import type { BillingAddress } from "./billing-address.ts";
+import { formatCents } from "./money.ts";
 import type { ProductFiscal } from "./product-fiscal.ts";
 import type { OnBehalfCfops, SupplierTaxDefaults } from "./supplier-fiscal.ts";
 
@@ -282,6 +283,55 @@ export function invoiceCfopProblem(lines: readonly InvoiceLineCheck[]): string |
   }
   const actual = wrong.actualCfop === null ? "sem CFOP" : `com CFOP ${wrong.actualCfop.trim()}`;
   return `O Bling montou a nota do produto ${wrong.sku} ${actual}, mas o cadastro fiscal pede ${wrong.expectedCfop}. Ajuste a natureza de operação no Bling ou o CFOP em Marca e tente de novo.`;
+}
+
+/** A line's product, quantity and price per unit in cents; null for what the ERP did not say. */
+export interface InvoiceValueLine {
+  readonly sku: string;
+  readonly quantity: number | null;
+  readonly unitPriceCents: number | null;
+}
+
+/** What each product adds up to, in cents; null when a line of it has no quantity or price. */
+function productTotals(lines: readonly InvoiceValueLine[]): Map<string, number | null> {
+  const totals = new Map<string, number | null>();
+  for (const { sku, quantity, unitPriceCents } of lines) {
+    const known = totals.get(sku);
+    const before = known === undefined ? 0 : known;
+    const isUnknown = before === null || quantity === null || unitPriceCents === null;
+    totals.set(sku, isUnknown ? null : before + Math.round(quantity * unitPriceCents));
+  }
+  return totals;
+}
+
+const REDO_DRAFT =
+  "Apague no Bling esse rascunho e o pedido de venda deste pedido e toque em Tentar de novo.";
+
+/**
+ * Why the draft the ERP holds must not go to SEFAZ, or null when each product adds up to what the
+ * supplier charges the reseller. It compares the products, never the note's total: freight, IPI
+ * and ICMS-ST from the supplier's own ERP settings go on top of a right note.
+ */
+export function invoiceValueProblem(
+  expected: readonly InvoiceValueLine[],
+  actual: readonly InvoiceValueLine[],
+): string | null {
+  const actualTotals = productTotals(actual);
+  const expectedTotals = productTotals(expected);
+  const extraSku = [...actualTotals.keys()].find((sku) => !expectedTotals.has(sku));
+  if (extraSku !== undefined) {
+    return `No Bling, o rascunho da nota deste pedido tem o produto ${extraSku}, que não é desta entrega. ${REDO_DRAFT}`;
+  }
+  for (const [sku, expectedCents] of expectedTotals) {
+    const actualCents = actualTotals.get(sku) ?? null;
+    if (expectedCents === null || actualCents === null) {
+      return `Não deu para conferir no Bling o valor do produto ${sku} no rascunho da nota deste pedido. ${REDO_DRAFT}`;
+    }
+    if (actualCents !== expectedCents) {
+      return `No Bling, o rascunho da nota deste pedido está com ${formatCents(actualCents)} no produto ${sku}, mas você cobra ${formatCents(expectedCents)} do revendedor. ${REDO_DRAFT}`;
+    }
+  }
+  return null;
 }
 
 const ACCESS_KEY_GROUP = 4;
