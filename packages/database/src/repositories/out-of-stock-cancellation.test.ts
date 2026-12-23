@@ -3,7 +3,7 @@ import {
   OUT_OF_STOCK_CANCEL_NOTE,
   SUPPLIER_OUT_OF_STOCK_NOTE,
 } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { and, eq } from "drizzle-orm";
+import { and, eq, inArray } from "drizzle-orm";
 import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import {
   orderItems,
@@ -112,6 +112,22 @@ async function paidParcel(options: {
     .returning({ id: shipmentPayments.id });
   if (payment === undefined) throw new Error("No payment");
   return { shipmentId: link.shipmentId, paymentId: payment.id, orderId: order.id };
+}
+
+/** Half of the connection pool, so the parcels never wait for one another's connection. */
+const PARCELS_AT_ONCE = 5;
+
+async function shortPaidParcels(amount: number, paidHoursAgo: number): Promise<string[]> {
+  const shipmentIds: string[] = [];
+  while (shipmentIds.length < amount) {
+    const parcels = await Promise.all(
+      Array.from({ length: Math.min(PARCELS_AT_ONCE, amount - shipmentIds.length) }, () =>
+        paidParcel({ paidHoursAgo, short: true }),
+      ),
+    );
+    shipmentIds.push(...parcels.map((parcel) => parcel.shipmentId));
+  }
+  return shipmentIds;
 }
 
 async function markOutOfStock(shipmentId: string): Promise<void> {
@@ -314,14 +330,11 @@ describe("cancelOverdueOutOfStockParcels", () => {
   });
 
   it("does not let older payments with future deadlines fill the cancellation batch", async () => {
-    const futureDeadline = new Date(Date.now() + 240 * HOUR);
-    for (let index = 0; index < OUT_OF_STOCK_CANCEL_BATCH_LIMIT; index += 1) {
-      const waiting = await paidParcel({ paidHoursAgo: 500, short: true });
-      await database
-        .update(orderShipments)
-        .set({ dispatchDeadlineAt: futureDeadline })
-        .where(eq(orderShipments.id, waiting.shipmentId));
-    }
+    const waiting = await shortPaidParcels(OUT_OF_STOCK_CANCEL_BATCH_LIMIT, 500);
+    await database
+      .update(orderShipments)
+      .set({ dispatchDeadlineAt: new Date(Date.now() + 240 * HOUR) })
+      .where(inArray(orderShipments.id, waiting));
     const due = await paidParcel({ paidHoursAgo: 120, short: true });
 
     const cancelled = await cancelOverdueOutOfStockParcels(database, new Date());
