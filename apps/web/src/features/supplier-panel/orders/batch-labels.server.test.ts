@@ -76,7 +76,7 @@ beforeEach(() => {
 });
 
 describe("printSupplierLabels", () => {
-  it("logs a refused label without the supplier's address, which only the supplier sees", async () => {
+  it("logs a refused label with its account and order, without the address only the supplier sees", async () => {
     const report = await printSupplierLabels({
       supplierId,
       shipmentIds: [ids.address, ids.pickup, ids.foreign],
@@ -89,6 +89,8 @@ describe("printSupplierLabels", () => {
     expect(mocks.warn).toHaveBeenCalledTimes(1);
     expect(mocks.warn).toHaveBeenCalledWith("supplier_panel.label_refused", {
       supplierId,
+      tenantId: "tenant",
+      orderId: `order-${ids.address}`,
       shipmentId: ids.address,
       problemKey: ids.address,
       reason: expect.stringMatching(/coleta e devolução\. Nenhuma etiqueta foi gerada\.$/),

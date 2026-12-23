@@ -54,16 +54,19 @@ function reportRefusedLabels(
   candidates: readonly LabelCandidate[],
   results: readonly LabelItemResult[],
 ) {
-  const ownIds = new Set(candidates.map((candidate) => candidate.id));
+  const ownParcels = new Map(candidates.map((candidate) => [candidate.id, candidate]));
   for (const result of results) {
     if (result.printed || result.stillPreparing === true) {
       continue;
     }
-    if (result.reason === PICKUP_TO_CONFIRM || !ownIds.has(result.shipmentId)) {
+    const parcel = ownParcels.get(result.shipmentId);
+    if (result.reason === PICKUP_TO_CONFIRM || parcel === undefined) {
       continue;
     }
     logger.warn("supplier_panel.label_refused", {
       supplierId,
+      tenantId: parcel.tenantId,
+      orderId: parcel.orderId,
       shipmentId: result.shipmentId,
       problemKey: result.shipmentId,
       reason: withoutSenderAddress(result.reason),
