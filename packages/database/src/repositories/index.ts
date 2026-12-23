@@ -183,6 +183,7 @@ export {
   type GroupingSuggestionView,
   type GroupProductsResult,
 } from "./product-groupings.ts";
+export { moveParcelsLeftBehind } from "./marketplace-order-parcel.ts";
 export * from "./platform-fee-checks.ts";
 export * from "./platform-revenue.ts";
 export * from "./supplier-statement.ts";

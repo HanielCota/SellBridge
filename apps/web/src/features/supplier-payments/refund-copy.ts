@@ -77,9 +77,9 @@ function refundUnderWaySentence(input: {
   return `Estamos devolvendo ${amount} para você${through(gateway)}.`;
 }
 
-/** The reseller cancelled after the supplier accepted: the team checks before any money moves. */
+/** Cancelled when the supplier may have posted it: the team checks before any money moves. */
 export function heldForTeamSentence(amount: string): string {
-  return `Você cancelou depois que o fornecedor aceitou o pedido. A equipe do SellBridge confere com ele se o produto já foi postado e, se não foi, devolve ${amount} para você.`;
+  return `O envio foi cancelado quando o fornecedor já podia ter postado o produto. A equipe do SellBridge confere com ele e, se não foi postado, devolve ${amount} para você.`;
 }
 
 function refusedRefundSentence(gateway: string | null, amount: string): string {

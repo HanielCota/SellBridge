@@ -130,6 +130,22 @@ describe("shipment tracking", () => {
     expect(row?.estimatedDeliveryAt?.toISOString()).toBe("2026-10-20T03:00:00.000Z");
   });
 
+  it("moves a parcel that stayed behind an order already reported as sent", async () => {
+    const order = await forwardedOrder(`TRK-BEHIND-${Date.now()}`);
+    await database
+      .update(schema.orders)
+      .set({ status: "delivered" })
+      .where(eq(schema.orders.id, order.id));
+    const readShipping = vi.fn<ShipmentTrackingDependencies["readShipping"]>(async () =>
+      shipping(),
+    );
+
+    const summary = await createShipmentTrackingProcessor({ database, cipher, readShipping })();
+
+    expect(summary.leftBehind).toBeGreaterThanOrEqual(1);
+    expect((await shipmentOf(order.id))?.status).toBe("delivered");
+  });
+
   it("keeps the marketplace's shipping method, and the known one when a reading lacks it", async () => {
     const order = await forwardedOrder(`TRK-METHOD-${Date.now()}`);
     const reading = shipping({ status: "ready_to_ship", trackingStatus: null });

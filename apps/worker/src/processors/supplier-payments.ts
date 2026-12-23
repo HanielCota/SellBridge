@@ -121,11 +121,11 @@ function refundReasonOf(candidate: RefundCandidate, now: Date) {
 }
 
 /**
- * The reseller cancelled after the supplier accepted, and no refund was asked for yet: the
- * supplier may have posted the parcel, so the team checks before any money goes back.
+ * Cancelled when the supplier may have posted the parcel, and no refund was asked for yet: the
+ * team checks before any money goes back.
  */
 function leftToTheTeam(candidate: RefundCandidate): boolean {
-  return candidate.cancelledByResellerAfterAccept && candidate.payment.refundRequestedAt === null;
+  return candidate.cancelledMaybePosted && candidate.payment.refundRequestedAt === null;
 }
 
 /** Holds the parcel's money and alerts the team on Problemas, the first time only. */
@@ -142,7 +142,7 @@ async function holdForTheTeam(
     return false;
   }
   logger.error("mercado_pago.refund_held", {
-    reason: `Envio do pedido ${input.candidate.orderNumber} cancelado pelo revendedor depois que o fornecedor aceitou (${formatCents(payment.amountCents)} pagos ao fornecedor). Confira com o fornecedor se ele já postou; se não postou, devolva o valor ao revendedor à mão no Mercado Pago.`,
+    reason: `Envio do pedido ${input.candidate.orderNumber} cancelado quando o fornecedor já podia ter postado (${formatCents(payment.amountCents)} pagos ao fornecedor). Confira com o fornecedor se ele já postou; se não postou, devolva o valor ao revendedor à mão no Mercado Pago.`,
     problemKey: payment.id,
     shipmentPaymentId: payment.id,
     shipmentId: payment.shipmentId,

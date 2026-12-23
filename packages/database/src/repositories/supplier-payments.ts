@@ -24,6 +24,7 @@ import type { Database } from "../client.ts";
 import {
   orderItems,
   orders,
+  orderStatusChanges,
   orderShipments,
   paymentOAuthStates,
   shipmentEvents,
@@ -259,8 +260,8 @@ export interface PayableShipment {
   supplierName: string;
   catalogKind: "supplier" | "seller";
   status: FulfillmentStatus;
-  /** The reseller cancelled it after the supplier accepted: the team settles its money. */
-  cancelledByResellerAfterAccept: boolean;
+  /** Cancelled when the supplier may already have posted it: the team settles its money. */
+  cancelledMaybePosted: boolean;
   /** Each item's cost times its quantity, in cents. */
   amountCents: number;
   payment: ShipmentPayment | null;
@@ -278,7 +279,7 @@ export async function findPayableShipment(
       orderStatus: orders.status,
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
-      cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
+      cancelledMaybePosted: cancelledMaybePosted(),
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
@@ -302,7 +303,7 @@ export async function findPayableShipment(
     supplierName: row.supplierName,
     catalogKind: row.catalogKind,
     status: row.shipment.status,
-    cancelledByResellerAfterAccept: row.cancelledByResellerAfterAccept,
+    cancelledMaybePosted: row.cancelledMaybePosted,
     amountCents,
     payment,
   };
@@ -649,7 +650,7 @@ export interface ShipmentPaymentSummary {
   /** What became of the parcel and its money, which decides whether "paid" still holds. */
   fate: {
     shipmentStatus: FulfillmentStatus;
-    cancelledByResellerAfterAccept: boolean;
+    cancelledMaybePosted: boolean;
     refundHeldAt: Date | null;
     releasedAt: Date | null;
     escrowStatus: string | null;
@@ -672,7 +673,7 @@ export async function listShipmentPaymentSummaries(
       paymentMethod: shipmentPayments.paymentMethod,
       refundRequestedAt: shipmentPayments.refundRequestedAt,
       shipmentStatus: orderShipments.status,
-      cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
+      cancelledMaybePosted: cancelledMaybePosted(),
       refundHeldAt: shipmentPayments.refundHeldAt,
       releasedAt: shipmentPayments.releasedAt,
       escrowStatus: shipmentPayments.escrowStatus,
@@ -691,7 +692,7 @@ export async function listShipmentPaymentSummaries(
         refundRequestedAt: row.refundRequestedAt,
         fate: {
           shipmentStatus: row.shipmentStatus,
-          cancelledByResellerAfterAccept: row.cancelledByResellerAfterAccept,
+          cancelledMaybePosted: row.cancelledMaybePosted,
           refundHeldAt: row.refundHeldAt,
           releasedAt: row.releasedAt,
           escrowStatus: row.escrowStatus,
@@ -877,20 +878,22 @@ export interface RefundCandidate {
   orderNumber: string;
   /** The parcel's timing, as `supplierPaymentRefundReason` reads it. */
   timing: ShipmentTiming;
-  /** The reseller cancelled it after the supplier accepted: the supplier may have posted it. */
-  cancelledByResellerAfterAccept: boolean;
+  /** Cancelled when the supplier may already have posted it (`cancelledMaybePosted`). */
+  cancelledMaybePosted: boolean;
 }
 
 /** Steps that mean the supplier took the parcel on. */
 const ACCEPTED_SHIPMENT_STATUSES: FulfillmentStatus[] = ["accepted", "picking", "ready"];
 
 /**
- * Whether the parcel's latest cancellation came from the reseller while the supplier had it
- * accepted, picking or ready: the step recorded just before that cancellation says so. A parcel
- * out of stock then is not one: the supplier could not have posted it, so its money goes back at
- * once (Guilherme, 17/12/2026).
+ * Whether the parcel was cancelled when its supplier may already have posted it, so the team
+ * checks before any money goes back. Either the reseller cancelled it while the supplier had it
+ * accepted, picking or ready (the step recorded just before says so), or SellBridge did because
+ * the sale was cancelled after the marketplace reported the order as sent: on an order split
+ * between suppliers nobody knows whose parcel left. A parcel out of stock then is not one: the
+ * supplier could not have posted it, so its money goes back at once (Guilherme, 17/12/2026).
  */
-export function cancelledByResellerAfterAccept() {
+export function cancelledMaybePosted() {
   const statusBeforeCancel = sql`(
     select prior_event.status from ${shipmentEvents} as prior_event
     where prior_event.shipment_id = cancel_event.shipment_id
@@ -899,12 +902,23 @@ export function cancelledByResellerAfterAccept() {
     order by prior_event.created_at desc
     limit 1
   )`;
+  const saleHadLeft = sql`exists (
+    select 1 from ${orderStatusChanges} as sent_change
+    where sent_change.order_id = ${orderShipments.orderId}
+      and sent_change.status in ('shipped', 'delivered')
+      and sent_change.changed_at <= cancel_event.created_at
+  )`;
   return sql<boolean>`${orderShipments.status} = 'cancelled' and coalesce((
-    select cancel_event.actor = ${SHIPMENT_ACTORS.reseller}
-      and ${statusBeforeCancel} in (${sql.join(
-        ACCEPTED_SHIPMENT_STATUSES.map((status) => sql`${status}`),
-        sql`, `,
-      )})
+    select (
+        (
+          cancel_event.actor = ${SHIPMENT_ACTORS.reseller}
+          and ${statusBeforeCancel} in (${sql.join(
+            ACCEPTED_SHIPMENT_STATUSES.map((status) => sql`${status}`),
+            sql`, `,
+          )})
+        )
+        or (cancel_event.actor = ${SHIPMENT_ACTORS.sellbridge} and ${saleHadLeft})
+      )
       and not ${outOfStockWhenCancelled(sql.raw("cancel_event"))}
     from ${shipmentEvents} as cancel_event
     where cancel_event.shipment_id = ${orderShipments.id} and cancel_event.status = 'cancelled'
@@ -938,7 +952,7 @@ export async function listShipmentPaymentRefundCandidates(
       tenantId: orderShipments.tenantId,
       orderId: orderShipments.orderId,
       orderNumber: orders.externalOrderId,
-      cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
+      cancelledMaybePosted: cancelledMaybePosted(),
       status: orderShipments.status,
       // The refund keeps the marketplace date only: the cutoff date does not move money until
       // Guilherme decides it should (contracts, 21/11/2026).
@@ -970,7 +984,7 @@ export async function listShipmentPaymentRefundCandidates(
     tenantId: row.tenantId,
     orderId: row.orderId,
     orderNumber: row.orderNumber,
-    cancelledByResellerAfterAccept: row.cancelledByResellerAfterAccept,
+    cancelledMaybePosted: row.cancelledMaybePosted,
     timing: {
       status: row.status,
       dispatchDeadlineAt: row.dispatchDeadlineAt,

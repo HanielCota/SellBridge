@@ -47,10 +47,11 @@ export interface EscrowHoldState {
   /** The debt of a return closed with the supplier owing, still to come out of the held money. */
   readonly returnCredit: ReturnCreditHold | null;
   /**
-   * The reseller cancelled after the supplier accepted: the supplier may have posted already, so
-   * the team decides instead of an automatic refund (Guilherme, 16/11/2026).
+   * Cancelled when the supplier may have posted already (by the reseller after the accept, or by
+   * the marketplace after it reported a split order as sent), so the team decides instead of an
+   * automatic refund (Guilherme, 16/11/2026 and 23/12/2026).
    */
-  readonly cancelledByResellerAfterAccept: boolean;
+  readonly cancelledMaybePosted: boolean;
   readonly hasChargeback: boolean;
   /** What the team chose on the Problemas page for a case no rule covers. */
   readonly teamDecision: "release" | "refund" | null;
@@ -132,8 +133,8 @@ function returnCreditAction(state: EscrowHoldState, credit: ReturnCreditHold): E
  *
  * @remarks
  * Order matters: a guarantee the gateway already ended stays ended; a card dispute stops
- * everything; the team's choice wins over the rules; a parcel the reseller cancelled after the
- * supplier accepted pauses for the team; a cancelled, undelivered or returned parcel is refunded;
+ * everything; the team's choice wins over the rules; a parcel cancelled when the supplier may have
+ * posted it pauses for the team; a cancelled, undelivered or returned parcel is refunded;
  * a return closed with the supplier owing gives that part back; an open return claim pauses;
  * otherwise the money is released once the delivery is confirmed and the release delay has passed.
  */
@@ -148,7 +149,7 @@ export function escrowActionFor(state: EscrowHoldState): EscrowAction {
   if (chosen !== null) {
     return chosen;
   }
-  if (state.shipmentStatus === "cancelled" && state.cancelledByResellerAfterAccept) {
+  if (state.shipmentStatus === "cancelled" && state.cancelledMaybePosted) {
     return { kind: "paused", reason: "cancelled_after_accept" };
   }
   const refunded = refundedStatus(state.shipmentStatus);

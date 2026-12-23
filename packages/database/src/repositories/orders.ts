@@ -24,6 +24,7 @@ import { assertBillingSaleAccess, lockBillingTenant, nextFreeSaleSlot } from "./
 import { syncMarketplaceRefund } from "./marketplace-refunds.ts";
 import { findOrderBySaleNumber, lockSaleNumber, type SaleNumber } from "./order-number.ts";
 import { recordOrderStatusChange } from "./order-status-changes.ts";
+import { dispatchedOrderStatus, moveParcelWithOrder } from "./marketplace-order-parcel.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
 import { applyStockMoves, reserveShortItems } from "./stock-reservations.ts";
 import { resolveSizesOfLinkedAds, type SoldAdSize } from "./ad-size-links.ts";
@@ -401,6 +402,24 @@ function keptProgress(
   return incoming;
 }
 
+/**
+ * Shopee and TikTok Shop only report the order, so its parcel follows here, before the order's
+ * status is read from the parcels. A sale cancelled after it left first settles where the parcel
+ * is: one that already left is never taken for one still on the supplier's shelf.
+ */
+async function moveParcelOfOrder(
+  transaction: Transaction,
+  existing: typeof orders.$inferSelect,
+  incoming: IncomingOrder["status"],
+): Promise<void> {
+  const reported = dispatchedOrderStatus(
+    incoming === "cancelled" ? existing.status : keptProgress(existing.status, incoming),
+  );
+  if (reported !== null) {
+    await moveParcelWithOrder(transaction, existing, reported);
+  }
+}
+
 function saleNumberOf(write: OrderWrite): SaleNumber {
   return {
     tenantId: write.tenantId,
@@ -426,13 +445,11 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
     // A total the channel did not confirm (no discount known) never replaces a stored one.
     const totalCents =
       write.order.totalIsEstimate === true ? existing.totalCents : write.order.totalCents;
+    const incoming = keptFinalStatus(existing.status, write.order.status);
+    await moveParcelOfOrder(write.transaction, existing, incoming);
     const status = keptProgress(
       existing.status,
-      await reconciledOrderStatus(
-        write.transaction,
-        existing.id,
-        keptFinalStatus(existing.status, write.order.status),
-      ),
+      await reconciledOrderStatus(write.transaction, existing.id, incoming),
     );
     const settled = { ...write, order: { ...write.order, status, totalCents } };
     const updated = await updateExistingOrder(settled, existing);

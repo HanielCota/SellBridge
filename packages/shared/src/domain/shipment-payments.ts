@@ -146,7 +146,7 @@ export interface SupplierPaymentBadgeInput {
 export interface PaidParcelFate {
   /** Cancelled or back with the supplier: the reseller is owed the money. */
   endedWithoutDelivery: boolean;
-  /** The team settles it by hand (the reseller cancelled after the supplier accepted). */
+  /** The team settles it by hand (cancelled when the supplier may have posted it). */
   heldForTeam: boolean;
   /** The money already went to the supplier: Asaas released it, or the team chose to. */
   moneyReleased: boolean;

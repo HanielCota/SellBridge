@@ -2,6 +2,7 @@ import type { Database } from "@sellbridge/database";
 import {
   applyMarketplaceShipment,
   listShipmentsToTrack,
+  moveParcelsLeftBehind,
   touchShipmentTracking,
 } from "@sellbridge/database/repositories";
 import {
@@ -105,9 +106,13 @@ export async function trackOrderShipment(
   }
 }
 
-/** Reads the parcels of Mercado Livre orders still on their way and stores what changed. */
+/**
+ * Reads the parcels of Mercado Livre orders still on their way and stores what changed. Parcels
+ * whose Shopee or TikTok Shop order already moved on without them are brought up to date first.
+ */
 export function createShipmentTrackingProcessor(dependencies: ShipmentTrackingDependencies) {
   return async function processShipmentTracking() {
+    const leftBehind = await moveParcelsLeftBehind(dependencies.database);
     const rows = await listShipmentsToTrack(dependencies.database, { limit: TRACKING_BATCH_SIZE });
     const outcomes: TrackOutcome[] = [];
     // One at a time: each order costs the store a few marketplace calls.
@@ -117,6 +122,7 @@ export function createShipmentTrackingProcessor(dependencies: ShipmentTrackingDe
       );
     }
     const summary = {
+      leftBehind,
       changed: outcomes.filter((outcome) => outcome === "changed").length,
       updated: outcomes.filter((outcome) => outcome === "changed" || outcome === "unchanged")
         .length,

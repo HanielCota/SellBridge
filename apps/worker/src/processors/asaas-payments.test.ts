@@ -72,7 +72,7 @@ function heldPayment(id: string, status = "approved", checkoutExpiresAt: Date | 
     deliveredAt: new Date("2026-12-01T12:00:00Z"),
     hasOpenReturnClaim: false,
     returnCredit: null,
-    cancelledByResellerAfterAccept: false,
+    cancelledMaybePosted: false,
   };
 }
 

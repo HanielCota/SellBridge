@@ -172,7 +172,7 @@ function held(overrides: Partial<HeldPayment> = {}): HeldPayment {
     deliveredAt: new Date(NOW.getTime() - 8 * DAY_IN_MS),
     hasOpenReturnClaim: false,
     returnCredit: null,
-    cancelledByResellerAfterAccept: false,
+    cancelledMaybePosted: false,
     ...overrides,
   };
 }
@@ -438,7 +438,7 @@ describe("settleHeldPayment", () => {
 
     const outcome = await settleHeldPayment(context, {
       account,
-      held: held({ shipmentStatus: "cancelled", cancelledByResellerAfterAccept: true }),
+      held: held({ shipmentStatus: "cancelled", cancelledMaybePosted: true }),
       now: NOW,
     });
 

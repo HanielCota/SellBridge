@@ -114,7 +114,7 @@ const payable = {
   supplierName: "Fornecedor",
   catalogKind: "supplier",
   status: "forwarded",
-  cancelledByResellerAfterAccept: false,
+  cancelledMaybePosted: false,
   amountCents: 5990,
   payment: earlierPayment,
 };
@@ -568,7 +568,7 @@ function cancelledPaidParcel(afterAccept: boolean, payment: Record<string, unkno
   return {
     ...payable,
     status: "cancelled",
-    cancelledByResellerAfterAccept: afterAccept,
+    cancelledMaybePosted: afterAccept,
     payment: {
       ...earlierPayment,
       provider: "asaas",
@@ -684,7 +684,7 @@ function paidSummary(shipmentStatus: string) {
         refundRequestedAt: null,
         fate: {
           shipmentStatus,
-          cancelledByResellerAfterAccept: false,
+          cancelledMaybePosted: false,
           refundHeldAt: null,
           releasedAt: null,
           escrowStatus: "active",

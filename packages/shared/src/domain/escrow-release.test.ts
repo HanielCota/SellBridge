@@ -17,7 +17,7 @@ function heldState(overrides: Partial<EscrowHoldState> = {}): EscrowHoldState {
     deliveredAt: DELIVERED_AT,
     hasOpenReturnClaim: false,
     returnCredit: null,
-    cancelledByResellerAfterAccept: false,
+    cancelledMaybePosted: false,
     hasChargeback: false,
     teamDecision: null,
     escrow: { status: "active", expiresAt: EXPIRES_AT },
@@ -80,7 +80,7 @@ describe("escrowActionFor", () => {
 
   test("pauses for the team when the reseller cancelled after the supplier accepted", () => {
     const action = escrowActionFor(
-      heldState({ shipmentStatus: "cancelled", cancelledByResellerAfterAccept: true }),
+      heldState({ shipmentStatus: "cancelled", cancelledMaybePosted: true }),
     );
 
     expect(action).toEqual({ kind: "paused", reason: "cancelled_after_accept" });
