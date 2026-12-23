@@ -12,6 +12,8 @@ export type {
 export * from "./http.ts";
 export * from "./registry.ts";
 export { downloadPublicImage } from "./tiktok-shop/image-download.ts";
+export { coverFingerprint } from "./images/cover-fingerprint.ts";
+export { type PlacedCover, placedUnlike } from "./images/cover-placement.ts";
 export { photoDifference } from "./images/photo-difference.ts";
 export { withoutMetadata } from "./images/without-metadata.ts";
 export { resolveHostWithDns } from "./tiktok-shop/images.ts";
