@@ -33,6 +33,7 @@ export const RUN_STATE_LABEL: Record<ListingNamedState, string> = {
   busy: "Publicando",
   failed: "Não publicado",
   removing: "Excluindo…",
+  closed: "Encerrado",
 };
 
 /** A single store's status in the same palette as the listing as a whole. */

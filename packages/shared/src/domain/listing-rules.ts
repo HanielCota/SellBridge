@@ -45,3 +45,7 @@ export function pauseTransition(paused: boolean): PauseTransition {
   }
   return { from: "paused", to: "published" };
 }
+
+/** Shown on a publication SellBridge ended before it went out (decision of 23/12/2026). */
+export const CLOSED_LISTING_REASON =
+  "Este anúncio não foi ao ar e foi encerrado. Para vender este produto, publique de novo pelo Catálogo.";
