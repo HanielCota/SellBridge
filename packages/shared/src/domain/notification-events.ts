@@ -480,6 +480,32 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
   };
 }
 
+export interface TypedSaleDiffersNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** The channel as the subject of a sentence: "a Shopee". */
+  channel: string;
+  /** What the store sold and what the reseller typed: "2 × Tênis, 1 × Bolsa". */
+  sold: string;
+  typed: string;
+}
+
+/** For the reseller: the store brought a sale typed by hand before, with other products. */
+export function typedSaleDiffersContent(notice: TypedSaleDiffersNotice): NotificationContent {
+  return {
+    subject: `Confira os produtos do pedido ${notice.externalOrderId}`,
+    preview: "Os produtos da loja são diferentes dos que você digitou.",
+    heading: "Os produtos não são os mesmos",
+    paragraphs: [
+      `Você registrou à mão o pedido ${notice.externalOrderId} com ${notice.typed}, mas ${notice.channel} informou ${notice.sold}.`,
+      "O pedido continua com o que você digitou. Se estiver errado, fale com o fornecedor antes de ele enviar.",
+    ],
+    actionLabel: "Ver pedido",
+    actionPath: `/pedidos/${notice.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface OutOfStockCancelledNotice {
   orderId: string;
   externalOrderId: string;

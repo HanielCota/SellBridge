@@ -241,13 +241,7 @@ export function ShopeeCategoryButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        className={className}
-        onClick={() => setOpen(true)}
-      >
+      <Button type="button" size="sm" className={className} onClick={() => setOpen(true)}>
         Escolher categoria
       </Button>
       <ShopeeCategoryDialog open={open} onOpenChange={setOpen} listingId={listing.listingId} />
