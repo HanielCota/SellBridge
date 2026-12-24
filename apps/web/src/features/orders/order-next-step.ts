@@ -48,6 +48,8 @@ export interface NextStepShipment {
   catalogKind: "seller" | "supplier";
   supplierName: string;
   preparationHold: PreparationHold | null;
+  /** The reseller can pay the supplier now and has not (`supplierPaymentDue` on the server). */
+  paymentDue: boolean;
   forwardedAt: Date | null;
   acceptBy: Date | null;
   dispatchBy: Date | null;
@@ -350,7 +352,7 @@ function supplierLate(shipments: readonly NextStepShipment[], now: Date): OrderN
 }
 
 /** A parcel only moves after the reseller pays it: that comes before any waiting. */
-function paymentDue(input: NextStepInput): OrderNextStep | null {
+function paymentBeforePreparing(input: NextStepInput): OrderNextStep | null {
   const unpaid = input.shipments.find((shipment) => shipment.preparationHold === "payment");
   if (unpaid === undefined) {
     return null;
@@ -359,6 +361,34 @@ function paymentDue(input: NextStepInput): OrderNextStep | null {
     tone: "action",
     title: "Falta pagar o fornecedor",
     detail: `${unpaid.supplierName} só começa a preparar depois do pagamento.`,
+    action: { kind: "pay", shipmentId: unpaid.id },
+  };
+}
+
+/** Where the unpaid parcel is, so the reseller knows what the payment is for. */
+function unpaidParcelDetail(shipment: NextStepShipment): string {
+  if (shipment.status === "delivered") {
+    return `O pacote já foi entregue, e ${shipment.supplierName} ainda não recebeu por ele.`;
+  }
+  if (shipment.status === "shipped") {
+    return `O pacote está a caminho do comprador, e ${shipment.supplierName} ainda não recebeu por ele.`;
+  }
+  return `O pedido já está com ${shipment.supplierName}. Você já pode pagar.`;
+}
+
+/**
+ * A parcel the supplier prepares or ships without waiting for the payment is still owed. Asked
+ * only when nothing more urgent waits for the reseller (a cancelled parcel, its own packing).
+ */
+function paymentStillDue(shipments: readonly NextStepShipment[]): OrderNextStep | null {
+  const unpaid = shipments.find((shipment) => shipment.paymentDue);
+  if (unpaid === undefined) {
+    return null;
+  }
+  return {
+    tone: "action",
+    title: "Falta pagar o fornecedor",
+    detail: unpaidParcelDetail(unpaid),
     action: { kind: "pay", shipmentId: unpaid.id },
   };
 }
@@ -441,7 +471,7 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
   if (missingItem !== null) {
     return missingItem;
   }
-  const payment = paymentDue(input);
+  const payment = paymentBeforePreparing(input);
   if (payment !== null) {
     return payment;
   }
@@ -453,5 +483,9 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
   if (slowest === undefined) {
     throw new Error(`Order with ${input.shipments.length} shipments has no slowest one`);
   }
-  return parcelStep(slowest, input.orderStatus, input.now);
+  const step = parcelStep(slowest, input.orderStatus, input.now);
+  if (step.tone === "problem" || step.tone === "action") {
+    return step;
+  }
+  return paymentStillDue(input.shipments) ?? step;
 }

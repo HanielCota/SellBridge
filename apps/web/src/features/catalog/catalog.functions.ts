@@ -45,7 +45,7 @@ import { publishModelGroups } from "@/features/catalog/model-batch.server";
 import { publishGroupedBatch } from "@/features/catalog/bulk-listing-groups.server";
 import { BULK_SKIP_REASONS } from "@/features/catalog/bulk-skip-reasons";
 import type { SaleChannels } from "@/features/listings/profit";
-import { feeScheduleFrom } from "@/features/reports/fee-schedule";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { tenantMiddleware } from "@/lib/server/middleware";

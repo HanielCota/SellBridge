@@ -237,6 +237,25 @@ function orderDelivered(event: Extract<NotificationEvent, { kind: "order_deliver
   };
 }
 
+/** Parcels sent or delivered and not paid: one entry, however many there are. */
+function supplierPaymentDue(event: Extract<NotificationEvent, { kind: "supplier_payment_due" }>) {
+  const id = `payment-due:${event.at.getTime()}`;
+  if (event.parcels === 1) {
+    return {
+      id,
+      title: "Falta pagar o fornecedor",
+      detail: `Pedido #${event.externalOrderId}: ${event.supplierName} ainda não recebeu por este pacote.`,
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  return {
+    id,
+    title: `Falta pagar o fornecedor em ${event.parcels} pacotes`,
+    detail: "Os pacotes já saíram, e os fornecedores ainda não receberam por eles.",
+    href: "/pedidos?view=operations&stage=payment_due",
+  };
+}
+
 /** A sale undone after its parcel left: the reseller has nothing to do, the supplier checks it. */
 function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) {
   if (event.viewer === "supplier") {
@@ -349,8 +368,20 @@ function listingLoss(event: ListingLossEvent) {
   return {
     id: `loss:${event.entityId}`,
     title: `Anúncio pausado: ${event.listingTitle}`,
-    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    detail: "O preço de hoje dá prejuízo. Ajuste o preço.",
     href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
+  };
+}
+
+/** Worded when the rise was noticed; the prices are changed from the listings. */
+function marketplaceFeeRaised(
+  event: Extract<NotificationEvent, { kind: "marketplace_fee_raised" }>,
+) {
+  return {
+    id: `fee-raised:${event.entityId}`,
+    title: event.title,
+    detail: event.detail,
+    href: "/publicacoes",
   };
 }
 
@@ -384,6 +415,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...listingUnavailable(event) };
     case "listing_loss":
       return { ...base, ...listingLoss(event) };
+    case "marketplace_fee_raised":
+      return { ...base, ...marketplaceFeeRaised(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":
@@ -402,6 +435,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...orderDelivered(event) };
     case "sale_undone":
       return { ...base, ...saleUndone(event) };
+    case "supplier_payment_due":
+      return { ...base, ...supplierPaymentDue(event) };
     case "setup_reminder":
       return { ...base, ...setupReminder(event) };
   }

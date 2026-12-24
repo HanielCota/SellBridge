@@ -5,7 +5,7 @@ import {
   QUOTE_FRESH_MILLISECONDS,
   readQuotes,
   REFUSAL_REST_MILLISECONDS,
-} from "./quote-cache";
+} from "./quote-cache.ts";
 
 const now = new Date("2026-11-16T12:00:00Z");
 const hoursAgo = (hours: number) => new Date(now.getTime() - hours * 60 * 60 * 1000);
@@ -88,6 +88,41 @@ describe("readQuotes", () => {
     });
 
     expect(reading.missing).toEqual(["shipping:a"]);
+  });
+
+  it("asks again only for what was read before a given moment, whatever its age", async () => {
+    const ask = vi.fn<(quoteKey: string) => Promise<number>>(async () => 1_600);
+    const saved = new Map([
+      ["before", { amount: 1_400, readAt: hoursAgo(49) }],
+      ["since", { amount: 1_500, readAt: hoursAgo(47) }],
+    ]);
+
+    const reading = await readQuotes({
+      quoteKeys: ["before", "since"],
+      saved,
+      now,
+      readSince: hoursAgo(48),
+      ask,
+    });
+
+    expect(ask.mock.calls).toEqual([["before"]]);
+    expect(reading.quotes.get("before")?.amount).toBe(1_600);
+    expect(reading.quotes.get("since")?.amount).toBe(1_500);
+    expect(reading.unanswered).toEqual([]);
+  });
+
+  it("names a key left unanswered even when a saved answer stood in for it", async () => {
+    const reading = await readQuotes({
+      quoteKeys: ["shipping:a"],
+      saved: new Map([["shipping:a", { amount: 685, readAt: hoursAgo(48) }]]),
+      now,
+      ask: async () => {
+        throw new Error("timeout");
+      },
+    });
+
+    expect(reading.quotes.get("shipping:a")?.amount).toBe(685);
+    expect(reading.unanswered).toEqual(["shipping:a"]);
   });
 
   it("asks only the stale keys, all at once, and keeps the fresh ones", async () => {

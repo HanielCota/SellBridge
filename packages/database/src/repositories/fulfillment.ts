@@ -62,6 +62,7 @@ import {
 import { containsPattern } from "./sql/search-pattern.ts";
 import { type ForwardActor, supplierGroups } from "./supplier-groups.ts";
 import { hashSupplierToken, issueSupplierLink } from "./supplier-link.ts";
+import { parcelCostCents, supplierPaymentDue } from "./supplier-payments-due.ts";
 
 /** The operations list's filters; dates are already resolved to Brazil calendar days. */
 export interface OperationalSearch {
@@ -94,7 +95,13 @@ function operationalFilter(database: Database, tenantId: string, search: Operati
             database
               .select({ id: orderShipments.id })
               .from(orderShipments)
-              .where(and(shipmentMatch, eq(orderShipments.status, stage))),
+              .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+              .where(
+                and(
+                  shipmentMatch,
+                  stage === "payment_due" ? supplierPaymentDue() : eq(orderShipments.status, stage),
+                ),
+              ),
           );
   const term = containsPattern(search.query);
   return and(
@@ -117,12 +124,7 @@ async function operationalShipments(database: Database, tenantId: string, ids: s
           orderId: orderShipments.orderId,
           supplierId: orderShipments.supplierId,
           // Use the parcel quantities and persisted order costs, just as checkout does.
-          hasPayableAmount: sql<boolean>`(
-            select coalesce(sum(${orderItems.unitCostCents}::bigint * (entry.item->>'quantity')::bigint), 0) > 0
-            from jsonb_array_elements(${orderShipments.items}) as entry(item)
-            join ${orderItems} on ${orderItems.id}::text = entry.item->>'orderItemId'
-              and ${orderItems.orderId} = ${orderShipments.orderId}
-          )`,
+          hasPayableAmount: sql<boolean>`${parcelCostCents} > 0`,
           supplierName: suppliers.name,
           catalogKind: suppliers.catalogKind,
           trackingCode: orderShipments.trackingCode,
@@ -255,6 +257,7 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       trackedAt: orderShipments.trackedAt,
       ...timing.shipmentTimingColumns,
       preparationHold: timing.preparationHold,
+      paymentDue: sql<boolean>`${supplierPaymentDue()}`,
       paidAt: timing.approvedPaymentAt,
       /** The marketplace's own date, the one the out-of-stock cancellation reads. */
       marketplaceDispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
@@ -262,6 +265,7 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
     })
     .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(and(eq(orderShipments.orderId, orderId), eq(orderShipments.tenantId, tenantId)))
     .orderBy(asc(orderShipments.createdAt));
@@ -567,6 +571,7 @@ export async function getSupplierShipment(database: Database, token: string) {
       externalOrderId: orders.externalOrderId,
       orderStatus: orders.status,
       marketplace: storeConnections.marketplace,
+      manualSale: storeConnections.manual,
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       preparationHold: timing.preparationHold,
@@ -610,6 +615,7 @@ export async function getSupplierShipment(database: Database, token: string) {
     orderStatus: row.orderStatus,
     preparationHold: row.preparationHold,
     marketplace: row.marketplace,
+    manualSale: row.manualSale,
     supplierName: row.supplierName,
     ...timing.supplierDeadlines(shipment, row),
     events,

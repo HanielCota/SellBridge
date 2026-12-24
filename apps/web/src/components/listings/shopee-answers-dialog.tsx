@@ -177,13 +177,7 @@ export function ShopeeAnswersButton({
   const [open, setOpen] = useState(false);
   return (
     <>
-      <Button
-        type="button"
-        variant="destructive"
-        size="sm"
-        className={className}
-        onClick={() => setOpen(true)}
-      >
+      <Button type="button" size="sm" className={className} onClick={() => setOpen(true)}>
         Completar e publicar
       </Button>
       <ShopeeAnswersDialog open={open} onOpenChange={setOpen} listing={listing} />

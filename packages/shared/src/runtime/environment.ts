@@ -95,6 +95,17 @@ export const shopeeShowcaseUnitsEnvironmentSchema = z.coerce
   .max(SHOPEE_SHOWCASE_MAX_UNITS)
   .default(SHOPEE_SHOWCASE_DEFAULT_UNITS);
 
+/** What the price floor reads, by the web app and the worker alike: both must refuse one price. */
+export const feeEnvironmentShape = {
+  /**
+   * Mercado Livre commission the previews estimate before an order reports the real one. Its
+   * shipping comes from the official table (shared/domain/mercado-livre-shipping.ts).
+   */
+  ESTIMATED_MARKETPLACE_FEE_BASIS_POINTS: z.coerce.number().int().min(0).max(10_000).default(1400),
+  /** Margin a price must keep after every fee; 0 only forbids selling at a loss. */
+  MIN_MARGIN_PERCENT: z.coerce.number().int().min(0).max(90).default(0),
+};
+
 export interface ParseEnvironmentOptions {
   /** Old variable name → new name. Setting an old name fails startup instead of being ignored. */
   renamedVariables?: Readonly<Record<string, string>>;

@@ -57,7 +57,10 @@ import { Link } from "@tanstack/react-router";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { cn } from "@/lib/utils";
 import { useNow } from "@/hooks/use-now";
-import { SplitLabelNotice } from "@/components/fulfillment/split-order-notice";
+import {
+  ManualSaleLabelNotice,
+  SplitLabelNotice,
+} from "@/components/fulfillment/split-order-notice";
 import { LabelFormatMenu } from "./label-format-menu";
 import { LabelStatus, PostingDeadlineStatus } from "./order-row-parts";
 import { SupplierParcelNotes } from "./supplier-parcel-notes";
@@ -277,6 +280,11 @@ function DispatchInvoiceAlert({ shipment }: { shipment: PanelShipment }) {
   );
 }
 
+/** One marketplace label for this parcel alone, from a store connected here. */
+function hasChannelLabel(shipment: PanelShipment): boolean {
+  return isLabelMarketplace(shipment.marketplace) && !shipment.splitOrder && !shipment.manualSale;
+}
+
 /**
  * The code of a parcel about to ship on the marketplace label, read when the parcel holds none.
  * It never stops the panel: while it runs or when it fails, only the field says so.
@@ -317,7 +325,7 @@ function dispatchFromChannel(
     carrier: shipment.carrier,
     trackingCode: shipment.trackingCode,
     dispatched,
-    labelFromChannel: isLabelMarketplace(shipment.marketplace) && !shipment.splitOrder,
+    labelFromChannel: hasChannelLabel(shipment),
   });
 }
 
@@ -373,6 +381,16 @@ function StockMark({
   return null;
 }
 
+/** Where the label of a parcel comes from when it is not printed here. */
+function OtherLabelNotice({ shipment, waiting }: { shipment: PanelShipment; waiting: boolean }) {
+  return (
+    <>
+      {shipment.splitOrder ? <SplitLabelNotice /> : null}
+      {shipment.manualSale && waiting ? <ManualSaleLabelNotice /> : null}
+    </>
+  );
+}
+
 function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId: string }) {
   const query = useQuery(supplierPanelShipmentQueryOptions(supplierId, shipmentId));
   const onUpdate = useSupplierShipmentUpdate(supplierId);
@@ -406,7 +424,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         resellerNote={query.data.resellerNote}
       />
       <StopAlert saleStop={saleStop} hold={hold} shipment={query.data} />
-      {query.data.splitOrder ? <SplitLabelNotice /> : null}
+      <OtherLabelNotice shipment={query.data} waiting={!tracked && !blocked} />
       {tracked ? <SupplierParcelTracking supplierId={supplierId} shipmentId={shipmentId} /> : null}
       <ShipmentPanel
         shipment={{ ...query.data, ...fromChannel }}
@@ -417,7 +435,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         onUpdate={onUpdate}
         marketplaceDispatch={dispatchesFromMarketplace(query.data) ? dispatch : null}
       >
-        {!isLabelMarketplace(query.data.marketplace) || query.data.splitOrder || blocked ? null : (
+        {!hasChannelLabel(query.data) || blocked ? null : (
           <MarketplaceLabelForm
             supplierId={supplierId}
             shipmentId={shipmentId}

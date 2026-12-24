@@ -1,12 +1,7 @@
-import {
-  CheckCircleIcon,
-  LetterIcon,
-  PenIcon,
-  RestartIcon,
-  TrashBinTrashIcon,
-} from "@/components/icons/solar";
+import { LetterIcon, PenIcon, RestartIcon, TrashBinTrashIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import type { ListingOverviewRow } from "@sellbridge/database/repositories";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { formatCents } from "@sellbridge/shared/money";
 import { Link } from "@tanstack/react-router";
 import { useState } from "react";
@@ -36,7 +31,6 @@ import {
   useResendDescription,
 } from "@/features/listings/use-listing-actions";
 import { failedListingFix } from "@/features/listings/failed-listing-fix";
-import { formatShortDate } from "@/lib/relative-time";
 import { ToneStatus } from "@/components/data/tone-status";
 import { cn } from "@/lib/utils";
 import { EditPriceDialog } from "./edit-price-dialog";
@@ -44,7 +38,6 @@ import { EditTitleDialog } from "./edit-title-dialog";
 import { needsShopeeAnswers, ShopeeAnswersButton } from "./shopee-answers-dialog";
 import { needsShopeeCategory, ShopeeCategoryButton } from "./shopee-category-dialog";
 import { DeleteListingsDialog } from "./delete-listings-dialog";
-import { FailedNotice } from "./failed-notice";
 import { ListingMenu } from "./listing-actions";
 import { ListingLinkButton } from "./listing-link-button";
 import { RUN_STATE_DOT } from "./run-state-style";
@@ -109,28 +102,16 @@ export function SalesTrend({ row }: { row: ListingOverviewRow }) {
 }
 
 // Two cards side by side on a phone leave about 130px: the label may wrap and the icon gives way.
-const NARROW_CARD_BUTTON = "h-auto min-h-9 whitespace-normal max-sm:px-2";
+const NARROW_CARD_BUTTON = "h-auto min-h-9 w-full whitespace-normal max-sm:px-2";
 const NARROW_CARD_ICON = "max-sm:hidden";
-// Inside the refusal block the buttons sit on its pink: a card-colored face keeps them readable.
-const NOTICE_BUTTON =
-  "w-full sm:w-auto sm:min-h-8 sm:h-8 bg-card shadow-xs hover:bg-card/80 dark:bg-card dark:hover:bg-card/80";
 
-function RetryButton({
-  listingId,
-  className,
-  label = "Tentar de novo",
-}: {
-  listingId: string;
-  className?: string;
-  label?: string;
-}) {
+function RetryButton({ listingId }: { listingId: string }) {
   const { retry } = useBulkListingActions();
   return (
     <Button
       type="button"
-      variant="destructive"
       size="sm"
-      className={cn(NARROW_CARD_BUTTON, className)}
+      className={NARROW_CARD_BUTTON}
       disabled={retry.isPending}
       onClick={() => retry.mutate([listingId])}
     >
@@ -143,19 +124,13 @@ function RetryButton({
         )}
         aria-hidden="true"
       />
-      {label}
+      Tentar de novo
     </Button>
   );
 }
 
 /** Opens the same confirmation as "Excluir publicação" in the card menu. */
-function DeletePublicationButton({
-  row,
-  className,
-}: {
-  row: ListingOverviewRow;
-  className?: string;
-}) {
+function DeletePublicationButton({ row }: { row: ListingOverviewRow }) {
   const [isDeleting, setIsDeleting] = useState(false);
   return (
     <>
@@ -163,7 +138,7 @@ function DeletePublicationButton({
         type="button"
         variant="destructive"
         size="sm"
-        className={cn(NARROW_CARD_BUTTON, className)}
+        className={NARROW_CARD_BUTTON}
         onClick={() => setIsDeleting(true)}
       >
         <Icon
@@ -179,14 +154,13 @@ function DeletePublicationButton({
   );
 }
 
-function NotifySupplierButton({ listingId, className }: { listingId: string; className?: string }) {
+function NotifySupplierButton({ listingId }: { listingId: string }) {
   const notify = useNotifySupplier();
   return (
     <Button
       type="button"
-      variant="outline"
       size="sm"
-      className={cn(NARROW_CARD_BUTTON, "w-full", className)}
+      className={NARROW_CARD_BUTTON}
       disabled={notify.isPending}
       onClick={() => notify.mutate(listingId)}
     >
@@ -196,99 +170,89 @@ function NotifySupplierButton({ listingId, className }: { listingId: string; cla
   );
 }
 
-function SupplierNotified({ notifiedAt }: { notifiedAt: Date }) {
-  return (
-    <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
-      <Icon
-        icon={CheckCircleIcon}
-        className="size-4 shrink-0 text-emerald-600"
-        aria-hidden="true"
-      />
-      Fornecedor avisado em {formatShortDate(notifiedAt)}
-    </p>
-  );
-}
-
 /**
- * The retry, plus what fixes the refusal: telling the supplier when its data is missing, or
- * "Corrigir título" when the title was refused. A Shopee question nothing answered gets
- * "Completar e publicar", and a product Shopee found no category for gets "Escolher categoria";
- * both publish again themselves.
+ * The one button that fixes the refusal: telling the supplier when its data is missing,
+ * "Corrigir título" when the title was refused, the cover when it is missing, or the retry. A
+ * Shopee question nothing answered gets "Completar e publicar", and a product Shopee found no
+ * category for gets "Escolher categoria"; both publish again themselves. A second way out
+ * ("Tentar de novo" beside a fix) sits in the card's menu, under the reason.
  */
-function FailedActions({
-  row,
-  onEditTitle,
-  inNotice = false,
-}: {
-  row: ListingOverviewRow;
-  onEditTitle: () => void;
-  inNotice?: boolean;
-}) {
-  const noticeButton = inNotice ? NOTICE_BUTTON : "";
+function FailedActions({ row, onEditTitle }: { row: ListingOverviewRow; onEditTitle: () => void }) {
   if (needsShopeeCategory(row)) {
-    return <ShopeeCategoryButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
+    return <ShopeeCategoryButton listing={row} className={NARROW_CARD_BUTTON} />;
   }
   if (needsShopeeAnswers(row)) {
-    return <ShopeeAnswersButton listing={row} className={cn(NARROW_CARD_BUTTON, noticeButton)} />;
+    return <ShopeeAnswersButton listing={row} className={NARROW_CARD_BUTTON} />;
   }
   const fix = failedListingFix(row);
+  // An ended publication has no button here, so the way back is written in its place.
   if (fix.kind === "closed") {
-    return null;
-  }
-  if (fix.kind === "delete") {
-    return <DeletePublicationButton row={row} className={noticeButton} />;
-  }
-  if (fix.kind === "retry") {
-    return <RetryButton listingId={row.listingId} className={noticeButton} />;
-  }
-  if (fix.kind === "cover") {
-    return <WaitingCoverActions row={row} className={noticeButton} />;
-  }
-  if (fix.kind === "supplier" || fix.kind === "supplier_notified") {
     return (
-      <div className="grid w-full grid-cols-1 gap-2">
-        {fix.kind === "supplier" ? (
-          <NotifySupplierButton listingId={row.listingId} className={noticeButton} />
-        ) : (
-          <SupplierNotified notifiedAt={fix.notifiedAt} />
-        )}
-        <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
-      </div>
+      <p className="text-xs text-pretty wrap-anywhere text-muted-foreground">
+        {CLOSED_LISTING_REASON}
+      </p>
     );
   }
-  // A card is too narrow for both side by side: stack them on the notice's edges.
-  return (
-    <div className="grid w-full grid-cols-1 gap-2">
-      <RetryButton listingId={row.listingId} className={cn("w-full", noticeButton)} />
-      <Button
-        type="button"
-        variant="outline"
-        size="sm"
-        className={cn(NARROW_CARD_BUTTON, "w-full", noticeButton)}
-        onClick={onEditTitle}
-      >
+  if (fix.kind === "delete") {
+    return <DeletePublicationButton row={row} />;
+  }
+  if (fix.kind === "cover") {
+    return <WaitingCoverActions row={row} />;
+  }
+  if (fix.kind === "supplier") {
+    return <NotifySupplierButton listingId={row.listingId} />;
+  }
+  if (fix.kind === "title") {
+    return (
+      <Button type="button" size="sm" className={NARROW_CARD_BUTTON} onClick={onEditTitle}>
         <Icon icon={PenIcon} weight="bold" className={NARROW_CARD_ICON} aria-hidden="true" />
         Corrigir título
       </Button>
+    );
+  }
+  return <RetryButton listingId={row.listingId} />;
+}
+
+/**
+ * The two ways out of "Esperando a capa": her photo, the main one, and beside it the reload mark
+ * that asks the AI for the cover again.
+ */
+function WaitingCoverActions({ row }: { row: ListingOverviewRow }) {
+  return (
+    <div className="flex w-full gap-2 max-sm:gap-1.5">
+      <SendOwnCoverButton
+        listingId={row.listingId}
+        productId={row.productId}
+        className={cn(NARROW_CARD_BUTTON, "min-w-0 flex-1 max-sm:px-0.5")}
+      />
+      <Hint label="Gerar a capa com a IA de novo" openOnTap={false}>
+        <span className="flex">
+          <RegenerateCoverButton listingId={row.listingId} />
+        </span>
+      </Hint>
     </div>
   );
 }
 
-/** The two ways out of "Esperando a capa": the AI again, or a photo of hers. */
-function WaitingCoverActions({ row, className }: { row: ListingOverviewRow; className: string }) {
+function RegenerateCoverButton({ listingId }: { listingId: string }) {
+  const { retry } = useBulkListingActions();
   return (
-    <div className="grid w-full grid-cols-1 gap-2">
-      <RetryButton
-        listingId={row.listingId}
-        className={cn("w-full", className)}
-        label="Gerar com a IA"
+    <Button
+      type="button"
+      variant="outline"
+      size="sm"
+      aria-label="Gerar com a IA"
+      className="h-auto min-h-9 w-11 shrink-0 px-0 sm:w-9"
+      disabled={retry.isPending}
+      onClick={() => retry.mutate([listingId])}
+    >
+      <Icon
+        icon={RestartIcon}
+        weight="bold"
+        className={cn("size-4", retry.isPending && "animate-spin motion-reduce:animate-none")}
+        aria-hidden="true"
       />
-      <SendOwnCoverButton
-        listingId={row.listingId}
-        productId={row.productId}
-        className={cn(NARROW_CARD_BUTTON, "w-full", className)}
-      />
-    </div>
+    </Button>
   );
 }
 
@@ -358,13 +322,11 @@ export function StatusFooter({
   // A pause only alarms when it needs the reseller: a price that no longer pays.
   const losesMoney = row.stores.some(({ pauseReason }) => pauseReason === "price_below_floor");
   const calmReason = (health.tone === "paused" && !losesMoney) || health.tone === "busy";
-  if (health.tone === "error" && health.reason !== null) {
-    const isClosed = failedListingFix(row).kind === "closed";
+  // The problem and its reason are on the photo's state button; here only the fix.
+  if (health.tone === "error") {
     return (
       <div className="space-y-2 border-t border-border pt-3">
-        <FailedNotice label={health.label} reason={health.reason}>
-          {isClosed ? undefined : <FailedActions row={row} onEditTitle={onEditTitle} inNotice />}
-        </FailedNotice>
+        <FailedActions row={row} onEditTitle={onEditTitle} />
         <MissingDescription row={row} />
       </div>
     );
@@ -385,9 +347,8 @@ export function StatusFooter({
           />
           <span className="truncate">{health.label}</span>
         </p>
-        {health.tone === "error" ? <FailedActions row={row} onEditTitle={onEditTitle} /> : null}
         {/* Out of stock is already the status line; the badge would only repeat it. */}
-        {health.tone !== "error" && row.stock > 0 ? <ProductStockLine stock={row.stock} /> : null}
+        {row.stock > 0 ? <ProductStockLine stock={row.stock} /> : null}
       </div>
       {health.reason ? (
         <p

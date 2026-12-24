@@ -16,6 +16,7 @@ const mocks = vi.hoisted(() => ({
   refuseBelowAsaasMinimum: vi.fn<(...input: unknown[]) => void>(),
   asaasPayOptions: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   summaries: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  ownAccounts: { enabled: false },
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findPayableShipment: mocks.findPayable,
@@ -29,6 +30,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   listShipmentPaymentSummaries: mocks.summaries,
   findPreparationHold: async () => null,
   findOpenSupportTicketForOrder: async () => null,
+  listOwnStockSupplierIds: async () => new Set<string>(),
   getNewSupplierRule: async () => ({ enabled: false, deliveries: 5 }),
   countConfirmedDeliveries: async () => 0,
   openCheckoutUrl: (
@@ -74,9 +76,13 @@ vi.mock("@/lib/server/environment", () => ({
     ASAAS_API_KEY: "platform-key",
     ASAAS_WALLET_ID: "wallet_sellbridge",
     ASAAS_WEBHOOK_TOKEN: "t".repeat(40),
+    get ASAAS_OWN_ACCOUNTS_ENABLED() {
+      return mocks.ownAccounts.enabled;
+    },
   },
 }));
 
+import { resellerPriceCents, STANDARD_ASAAS_FEE_RATES } from "@sellbridge/shared/payer-fee";
 import { MercadoPagoError } from "@sellbridge/payments/mercado-pago";
 import {
   loadResellerSupplierPayment,
@@ -156,6 +162,7 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  mocks.ownAccounts.enabled = false;
   vi.resetAllMocks();
 });
 
@@ -434,6 +441,80 @@ describe("startSupplierCheckout across providers", () => {
 
     expect(mocks.leaveAsaasCharges).not.toHaveBeenCalled();
     expect(result.kind === "redirect" ? result.checkoutUrl : null).toBe(ASAAS_CHECKOUT);
+  });
+});
+
+function unpaidParcel(status: string) {
+  return {
+    ...payable,
+    status,
+    orderStatus: status === "not_delivered" ? "shipped" : status,
+    payment: null,
+  };
+}
+
+function receiveOnlyOnAsaas(ownAccount: boolean) {
+  mocks.ownAccounts.enabled = ownAccount;
+  mocks.findAccount.mockImplementation(async (_database, query) =>
+    query.provider === "asaas" ? { ...asaasAccount, ownAccount } : null,
+  );
+}
+
+describe("a parcel that left without being paid", () => {
+  const view = { tenantId: "tenant-1", shipmentId: SHIPMENT_ID };
+
+  it.each([
+    { status: "shipped", ownAccount: true },
+    { status: "shipped", ownAccount: false },
+    { status: "delivered", ownAccount: true },
+    { status: "delivered", ownAccount: false },
+  ])(
+    "can still be paid when $status, own Asaas account: $ownAccount",
+    async ({ status, ownAccount }) => {
+      receiveOnlyOnAsaas(ownAccount);
+      mocks.findPayable.mockResolvedValue(unpaidParcel(status));
+
+      const shown = await loadResellerSupplierPayment(view);
+      const opened = await startSupplierCheckout(request);
+
+      expect(shown).toMatchObject({ canPay: true, refusal: null, badge: { kind: "waiting" } });
+      expect(opened).toMatchObject({ checkoutUrl: ASAAS_CHECKOUT });
+    },
+  );
+
+  it("does not promise to hold the money until a delivery that already happened", async () => {
+    receiveOnlyOnAsaas(false);
+    mocks.findPayable.mockResolvedValue(unpaidParcel("delivered"));
+    const delivered = await loadResellerSupplierPayment(view);
+    mocks.findPayable.mockResolvedValue(unpaidParcel("shipped"));
+    const shipped = await loadResellerSupplierPayment(view);
+
+    expect(showsProtectionSeal(delivered)).toBe(false);
+    expect(showsProtectionSeal(shipped)).toBe(true);
+  });
+
+  it("says what is owed while the supplier has nowhere to receive", async () => {
+    mocks.findAccount.mockResolvedValue(null);
+    mocks.findPayable.mockResolvedValue(unpaidParcel("delivered"));
+
+    const shown = await loadResellerSupplierPayment(view);
+
+    expect(shown).toMatchObject({
+      canPay: false,
+      owedCents: resellerPriceCents(5990, STANDARD_ASAAS_FEE_RATES),
+    });
+    expect(shown.refusal).toContain("Falta pagar este pacote");
+  });
+
+  it("is not paid while the carrier could not deliver it", async () => {
+    receiveOnlyOnAsaas(true);
+    mocks.findPayable.mockResolvedValue(unpaidParcel("not_delivered"));
+
+    const shown = await loadResellerSupplierPayment(view);
+
+    expect(shown.canPay).toBe(false);
+    expect(showsProtectionSeal(shown)).toBe(false);
+    await expect(startSupplierCheckout(request)).rejects.toThrow("não conseguiu entregar");
   });
 });
 

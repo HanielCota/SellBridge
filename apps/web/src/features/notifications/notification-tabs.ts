@@ -37,6 +37,7 @@ const TAB_OF_KIND: Record<NotificationKind, Exclude<NotificationTab, "all">> = {
   shipment_late: "problems",
   listing_unavailable: "problems",
   listing_loss: "problems",
+  marketplace_fee_raised: "problems",
   invoice_stopped: "problems",
   marketplace_claim: "problems",
   support_reply: "messages",
@@ -47,6 +48,7 @@ const TAB_OF_KIND: Record<NotificationKind, Exclude<NotificationTab, "all">> = {
   invoice_issued: "sales",
   order_delivered: "sales",
   sale_undone: "problems",
+  supplier_payment_due: "problems",
   setup_reminder: "problems",
 };
 

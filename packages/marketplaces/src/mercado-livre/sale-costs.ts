@@ -99,6 +99,25 @@ export async function readMercadoLivreCommission(
   return Math.round(classic.sale_fee_details.percentage_fee * PERCENT_TO_BASIS_POINTS);
 }
 
+const itemCategorySchema = z.object({ category_id: z.string().regex(BRAZIL_CATEGORY_ID) });
+
+/**
+ * The category Mercado Livre keeps the item in, which sets its commission. Publishing without a
+ * chosen category leaves the choice to Mercado Livre, so only the item knows it.
+ */
+export async function readMercadoLivreItemCategory(
+  config: MercadoLivreConfig,
+  store: StoreCredentials,
+  itemId: string,
+): Promise<string> {
+  const item = await requestJson(contextOf(config), {
+    schema: itemCategorySchema,
+    path: `/items/${encodeURIComponent(itemId)}`,
+    init: { accessToken: store.accessToken },
+  });
+  return item.category_id;
+}
+
 /** Height, width and length in centimeters and the weight in grams, as whole numbers. */
 export interface PackageDimensions {
   heightCentimeters: number;

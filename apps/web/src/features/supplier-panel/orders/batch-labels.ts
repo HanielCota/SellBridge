@@ -1,5 +1,6 @@
 import {
   LABEL_STATUSES,
+  MANUAL_SALE_LABEL,
   ZPL_LABEL_MARKETPLACE,
   individualLabelMessage,
   isBatchLabelMarketplace,
@@ -45,6 +46,7 @@ export interface LabelCandidate {
   storeId: string;
   shopName: string;
   marketplace: string;
+  manualSale: boolean;
   preparationHold: PreparationHold | null;
 }
 
@@ -58,6 +60,9 @@ export function labelRefusal(
 ): string | null {
   if (candidate === undefined) {
     return "Pedido fora da sua lista. Atualize a página.";
+  }
+  if (candidate.manualSale) {
+    return MANUAL_SALE_LABEL.description;
   }
   if (!isBatchLabelMarketplace(candidate.marketplace)) {
     return (

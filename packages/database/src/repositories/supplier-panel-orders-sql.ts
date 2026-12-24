@@ -171,6 +171,7 @@ export function labelFilter(state: SupplierLabelState, now: Date): SQL | undefin
     inArray(storeConnections.marketplace, [...LABEL_MARKETPLACES]),
     inArray(orderShipments.status, [...LABEL_STATUSES]),
     not(splitOrderSql),
+    eq(storeConnections.manual, false),
   );
   if (state === "printed") {
     return and(hasLabel, gt(orderShipments.labelPrintCount, 0));

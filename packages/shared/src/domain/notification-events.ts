@@ -1,3 +1,4 @@
+import { FEE_CHANNEL_OWNERS, type FeeChannel } from "./channel-fees.ts";
 import { formatCents } from "./money.ts";
 import {
   NOTIFICATION_PREVIEW_MAX_LENGTH,
@@ -27,6 +28,8 @@ export const NOTIFICATION_EVENTS = [
   "store_order_message",
   "store_pickup_address",
   "listing_loss_paused",
+  "marketplace_fee_raised",
+  "supplier_payment_due",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -166,8 +169,21 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
   listing_loss_paused: {
     audience: "reseller",
     label: "Anúncio pausado por prejuízo",
-    description: "O fornecedor subiu o custo e o preço de um anúncio passou a dar prejuízo.",
+    description:
+      "O custo do fornecedor ou a taxa do marketplace subiu e o preço de um anúncio passou a dar prejuízo.",
     defaults: { in_app: true, email: true, push: true },
+  },
+  marketplace_fee_raised: {
+    audience: "reseller",
+    label: "Tarifa do marketplace subiu",
+    description: "O marketplace passou a cobrar mais por venda e o seu lucro ficou menor.",
+    defaults: { in_app: true, email: false },
+  },
+  supplier_payment_due: {
+    audience: "reseller",
+    label: "Falta pagar o fornecedor",
+    description: "Um pacote saiu ou foi entregue e o fornecedor ainda não recebeu por ele.",
+    defaults: { in_app: true, email: false, push: true },
   },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
@@ -299,6 +315,45 @@ export function shipmentLateContent(late: ShipmentLateNotice): NotificationConte
     ],
     actionLabel: "Ver pedido",
     actionPath: `/pedidos/${late.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
+export interface SupplierPaymentsDueNotice {
+  /** The oldest unpaid parcel: named when it is the only one. */
+  first: { orderId: string; externalOrderId: string; supplierName: string; delivered: boolean };
+  /** Unpaid parcels the notice is about, the first one included. */
+  parcels: number;
+}
+
+/** Reminds the reseller of parcels already sent or delivered whose supplier was not paid. */
+export function supplierPaymentsDueContent(notice: SupplierPaymentsDueNotice): NotificationContent {
+  const { first, parcels } = notice;
+  if (parcels === 1) {
+    const step = first.delivered ? "já foi entregue" : "já saiu para entrega";
+    return {
+      subject: `Falta pagar o fornecedor: pedido ${first.externalOrderId}`,
+      preview: `${first.supplierName} ainda não recebeu por este pacote.`,
+      heading: "Falta pagar o fornecedor",
+      paragraphs: [
+        `O pacote do pedido ${first.externalOrderId} ${step}, e ${first.supplierName} ainda não recebeu por ele.`,
+        "Abra o pedido para pagar com Pix ou cartão.",
+      ],
+      actionLabel: "Pagar o fornecedor",
+      actionPath: `/pedidos/${first.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
+  return {
+    subject: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    preview: "Os pacotes já saíram, e os fornecedores ainda não receberam por eles.",
+    heading: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    paragraphs: [
+      `${parcels} pacotes já saíram ou foram entregues, e os fornecedores ainda não receberam por eles.`,
+      "Abra a lista e pague cada um com Pix ou cartão.",
+    ],
+    actionLabel: "Ver os pedidos",
+    actionPath: "/pedidos?view=operations&stage=payment_due",
     footnote: FOOTNOTE,
   };
 }
@@ -602,26 +657,64 @@ export function listingFailedContent(listing: ListingFailedNotice): Notification
   };
 }
 
+/** What made the price stop paying: the supplier's new cost or what the marketplace charges. */
+export type ListingLossCause = "supplier_cost" | "marketplace_fee";
+
+const LISTING_LOSS_TEXTS: Readonly<
+  Record<ListingLossCause, { preview: string; reason: (listingTitle: string) => string }>
+> = {
+  supplier_cost: {
+    preview: "O custo subiu e o preço de hoje dá prejuízo. Ajuste o preço.",
+    reason: (listingTitle) =>
+      `O fornecedor subiu o custo de ${listingTitle}. Com o preço de hoje, cada venda daria prejuízo, então pausamos o anúncio.`,
+  },
+  marketplace_fee: {
+    preview: "Com as taxas do marketplace, o preço de hoje dá prejuízo. Ajuste o preço.",
+    reason: (listingTitle) =>
+      `Com as taxas que o marketplace cobra hoje, cada venda de ${listingTitle} dá prejuízo, então pausamos o anúncio.`,
+  },
+};
+
 export interface ListingLossPausedNotice {
+  cause: ListingLossCause;
   listingTitle: string;
   /** What the floor check said, such as the lowest price that pays; null when it said nothing. */
   priceAdvice: string | null;
 }
 
-/** A cost rise left the listing selling at a loss, so SellBridge paused it until the new price. */
+/** The listing would sell at a loss, so SellBridge paused it until the new price. */
 export function listingLossPausedContent(notice: ListingLossPausedNotice): NotificationContent {
   const advice = notice.priceAdvice?.trim();
+  const texts = LISTING_LOSS_TEXTS[notice.cause];
   return {
     subject: `Anúncio pausado: ${notice.listingTitle}`,
-    preview: "O custo subiu e o preço de hoje dá prejuízo. Ajuste o preço.",
+    preview: texts.preview,
     heading: "Um anúncio seu foi pausado para não dar prejuízo",
     paragraphs: [
-      `O fornecedor subiu o custo de ${notice.listingTitle}. Com o preço de hoje, cada venda daria prejuízo, então pausamos o anúncio.`,
+      texts.reason(notice.listingTitle),
       advice ? `${advice.replace(/\.$/, "")}.` : "Aumente o preço para voltar a ter lucro.",
       "Ajuste o preço e o anúncio volta a vender sozinho.",
     ],
     actionLabel: "Ajustar preço",
     actionPath: `/publicacoes?query=${encodeURIComponent(notice.listingTitle)}`,
+    footnote: FOOTNOTE,
+  };
+}
+
+/** The marketplace charges more per sale; the listings that still pay stay on sale as they were. */
+export function marketplaceFeeRaisedContent(channel: FeeChannel): NotificationContent {
+  const title = `A tarifa ${FEE_CHANNEL_OWNERS[channel]} subiu`;
+  return {
+    subject: title,
+    // The bell shows one line of it, about 36 characters on a phone.
+    preview: "Anúncios no ar, mas com lucro menor.",
+    heading: title,
+    paragraphs: [
+      "Os seus anúncios que ainda dão lucro continuam no ar, mas agora você ganha menos em cada venda.",
+      "O preço não mudou. Se quiser ganhar o mesmo de antes, ajuste o preço dos seus anúncios.",
+    ],
+    actionLabel: "Ver publicações",
+    actionPath: "/publicacoes",
     footnote: FOOTNOTE,
   };
 }

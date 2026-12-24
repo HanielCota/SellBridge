@@ -16,7 +16,7 @@ import {
   fitListingTitle,
   listingTitleSchema,
 } from "@sellbridge/shared/schemas";
-import { feeScheduleFrom } from "@/features/reports/fee-schedule";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";

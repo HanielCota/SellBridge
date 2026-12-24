@@ -241,23 +241,26 @@ test("mostra erro com motivo e permite reprocessar", async ({ page }) => {
   await openPublishFormForFirstProduct(page);
   await writeTitleAndContinue(page, "Produto recusado [falha] no marketplace");
   await publishAndSeeListings(page);
-  await expect(cardStatus(page, "Não publicado na Loja Recusa")).toBeVisible({
-    timeout: STATUS_TIMEOUT,
-  });
-  // The reason is written on the card, with no hover or tap to find it.
+  // The photo's state button says the problem; its menu says where, and why.
+  const state = page.getByRole("button", { name: /^Ações de .*: Não publicado$/ });
+  await expect(state).toBeVisible({ timeout: STATUS_TIMEOUT });
+  // One button on the card, the fix; the reason and the retry are one tap away, on the photo's
+  // state button.
   await expect(
-    page
-      .getByText("Anúncio recusado: o título contém termos não permitidos", { exact: false })
-      .filter({ visible: true }),
+    page.getByRole("button", { name: "Corrigir título" }).filter({ visible: true }),
+  ).toBeVisible();
+  await state.click();
+  const menu = page.getByRole("menu");
+  await expect(menu.getByText("Não publicado na Loja Recusa", { exact: true })).toBeVisible();
+  await expect(
+    menu.getByText("Anúncio recusado: o título contém termos não permitidos", { exact: false }),
   ).toBeVisible();
 
-  await page.getByRole("button", { name: "Tentar de novo" }).click();
+  await menu.getByRole("menuitem", { name: "Tentar de novo" }).click();
   await expect(
     page.getByText("Publicando de novo. Acompanhe em Publicações.").filter({ visible: true }),
   ).toBeVisible();
-  await expect(cardStatus(page, "Não publicado na Loja Recusa")).toBeVisible({
-    timeout: STATUS_TIMEOUT,
-  });
+  await expect(state).toBeVisible({ timeout: STATUS_TIMEOUT });
 });
 
 test("valida o formulário de publicação e bloqueia preço abaixo do custo", async ({ page }) => {
