@@ -187,6 +187,7 @@ describe("monthly marketplace fee check", () => {
   it.each([
     ["part of the answer is missing", reading(6_000, { incomplete: true })],
     ["the commission is only an estimate", reading(6_000, { liveCommission: false })],
+    ["the shipping is only an estimate", reading(6_000, { liveShipping: false })],
     ["the store cannot be asked", null],
   ])("never pauses on a guess, when %s", async (_case, answer) => {
     mercadoLivreAnswers(answer);

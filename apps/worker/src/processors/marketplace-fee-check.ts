@@ -74,10 +74,10 @@ async function confirmedRates(
     itemIds: listing.itemIds,
     readSince,
   });
-  if (reading === null || reading.incomplete || !reading.liveCommission) {
+  if (reading === null || reading.incomplete) {
     return null;
   }
-  return reading;
+  return reading.liveCommission && reading.liveShipping ? reading : null;
 }
 
 /** Whether a sale at the listing's price pays Mercado Livre more than at the last check. */
