@@ -1,4 +1,5 @@
 import { randomUUID } from "node:crypto";
+import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
 import { upsertMarketplaceOrder, upsertStoreConnection } from "@sellbridge/database/repositories";
 import { member, orders, storeConnections, user } from "@sellbridge/database/schema";
@@ -33,7 +34,7 @@ test.afterAll(async () => {
   await database.$client.end();
 });
 
-test("registers a Shopee sale by hand and forwards it to the supplier without a label step", async ({
+test("registers a Shopee sale by hand and forwards it to the supplier with its label", async ({
   page,
 }) => {
   const product = await forwardableProduct(database);
@@ -86,10 +87,14 @@ test("registers a Shopee sale by hand and forwards it to the supplier without a 
   await dialog.getByRole("button", { name: "Registrar venda", exact: true }).click();
 
   await expect(page).toHaveURL(/\/pedidos\/[0-9a-f-]{36}/);
-  // The supplier issues a Shopee label in its own panel: the reseller types the address instead.
+  // No store has this sale's label: the reseller's file goes along with the order.
   const forwardForm = page.locator("#forward-form");
-  await expect(forwardForm.getByText(/^Etapa 1 de 4$/)).toBeVisible();
-  await expect(forwardForm.getByRole("heading", { name: "Etiqueta", exact: true })).toHaveCount(0);
+  await expect(forwardForm.getByText(/^Etapa 1 de 5$/)).toBeVisible();
+  await expect(forwardForm.getByRole("heading", { name: "Etiqueta", exact: true })).toBeVisible();
+  await forwardForm
+    .getByLabel("Arquivo da etiqueta de envio")
+    .setInputFiles(fileURLToPath(new URL("./fixtures/shipping-label.pdf", import.meta.url)));
+  await expect(forwardForm.getByRole("button", { name: "Ver a etiqueta" })).toBeVisible();
   await fillForwardAddress(page.locator("body"), {
     Destinatário: "Maria da Silva",
     CEP: "01310-100",
