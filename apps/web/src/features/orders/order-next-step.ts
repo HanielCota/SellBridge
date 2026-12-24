@@ -273,7 +273,8 @@ const SALE_PLACES: ReadonlyMap<string, string> = new Map([
   ["tiktok_shop", "no TikTok Shop"],
 ]);
 
-function salePlace(marketplace: string | null): string {
+/** " na Shopee", with its leading space; empty for a channel with no such place. */
+export function salePlace(marketplace: string | null): string {
   const place = marketplace === null ? undefined : SALE_PLACES.get(marketplace);
   return place === undefined ? "" : ` ${place}`;
 }

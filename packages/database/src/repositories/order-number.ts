@@ -1,4 +1,4 @@
-import { and, asc, eq, sql } from "drizzle-orm";
+import { and, asc, eq, ne, or, sql } from "drizzle-orm";
 import type { Transaction } from "../client.ts";
 import { orders, storeConnections } from "../schema/index.ts";
 
@@ -32,8 +32,32 @@ export async function lockSaleNumber(transaction: Transaction, sale: SaleNumber)
 }
 
 /**
+ * Renames the typed sale the reseller cancelled under this number, so the right one can be typed
+ * with it: the unique index of the store keeps a number even after its sale is cancelled.
+ */
+export async function freeCancelledSaleNumber(
+  transaction: Transaction,
+  externalOrderId: string,
+  storeConnectionId: string,
+): Promise<void> {
+  const renamed = `${externalOrderId} (cancelada`;
+  const ofStore = eq(orders.storeConnectionId, storeConnectionId);
+  const earlier = await transaction.$count(
+    orders,
+    and(ofStore, sql`starts_with(${orders.externalOrderId}, ${renamed})`),
+  );
+  await transaction
+    .update(orders)
+    .set({ externalOrderId: earlier === 0 ? `${renamed})` : `${renamed} ${earlier + 1})` })
+    .where(
+      and(ofStore, eq(orders.externalOrderId, externalOrderId), eq(orders.status, "cancelled")),
+    );
+}
+
+/**
  * The order the reseller already has for this sale, in any store of the marketplace, connected or
- * not; the one the marketplace sent wins over a typed one.
+ * not; the one the marketplace sent wins over a typed one. A typed sale the reseller cancelled no
+ * longer holds its number: it was a mistake, and the right one can still come.
  */
 export async function findOrderBySaleNumber(
   transaction: Transaction,
@@ -48,6 +72,7 @@ export async function findOrderBySaleNumber(
         eq(orders.tenantId, sale.tenantId),
         eq(storeConnections.marketplace, sale.marketplace),
         eq(STORED_COMPARABLE_NUMBER, comparableNumber(sale.externalOrderId)),
+        or(eq(storeConnections.manual, false), ne(orders.status, "cancelled")),
       ),
     )
     .orderBy(asc(storeConnections.manual), asc(orders.createdAt))
