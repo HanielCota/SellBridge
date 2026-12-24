@@ -39,6 +39,12 @@ function withoutPart(words: readonly string[], part: readonly string[]): readonl
   return start === -1 ? null : words.toSpliced(start, part.length, TAKEN);
 }
 
+/** The supplier's number without the mark typed before it: "N 250" is 250, "S/N" stays whole. */
+function supplierNumberWords(number: string): string[] {
+  const words = addressWords(number);
+  return words.length > 1 && NUMBER_MARKS.has(words[0] ?? "") ? words.slice(1) : words;
+}
+
 /**
  * Where the street number ends when it comes right after the street, or -1. Only the district and
  * "nº" may sit between them: a number found anywhere else can be the unit's.
@@ -61,9 +67,13 @@ function endOfStreetNumber(
   return startsAt(words, parts.number, next) ? next + parts.number.length : -1;
 }
 
+/** A comma between a label and its number, as in "Bloco, 1, Sala, 2": they are one part. */
+const COMMA_INSIDE_PART = /(\p{L})\s*,\s*(?=\d+\s*(?:[,;]|\s[-–]\s|$))/gu;
+
 /** The longest part first, so "Bloco 2" never takes the words of "Sala 1 Bloco 2". */
 function complementParts(complement: string): string[][] {
   return complement
+    .replaceAll(COMMA_INSIDE_PART, "$1 ")
     .split(/[,;]|\s[-–]\s/)
     .map(addressWords)
     .filter((part) => part.length > 0)
@@ -94,7 +104,7 @@ export function shopAddressDifferences(
 ): AddressPart[] {
   const words = addressWords(place.address);
   const street = addressWords(supplier.street);
-  const number = addressWords(supplier.number);
+  const number = supplierNumberWords(supplier.number);
   const district = addressWords(place.district);
   const zip = supplier.cep.replaceAll(/\D/g, "");
 

@@ -169,6 +169,36 @@ describe("matchesShopeeSupplierAddress", () => {
     expect(matchesShopeeSupplierAddress(swapped, twoParts)).toBe(false);
   });
 
+  it.each([
+    ["N 250", "Rua das Fábricas, N 250"],
+    ["n. 250", "Rua das Fábricas, n. 250"],
+    ["N 250", "Rua das Fábricas, 250"],
+    ["nº 250", "Rua das Fábricas, N 250"],
+    ["S/N", "Rua das Fábricas, S/N"],
+  ])("takes a supplier's number stored as %s in the line %s", (number, address) => {
+    expect(matchesShopeeSupplierAddress(place({ address }), { ...NEW_ADDRESS, number })).toBe(true);
+  });
+
+  it.each([
+    ["N 250", "Rua das Fábricas, N 251"],
+    ["N 250", "Rua das Fábricas, S/N"],
+    ["S/N", "Rua das Fábricas, 250"],
+    ["N", "Rua das Fábricas, 250"],
+  ])("refuses a supplier's number stored as %s in the line %s", (number, address) => {
+    expect(matchesShopeeSupplierAddress(place({ address }), { ...NEW_ADDRESS, number })).toBe(
+      false,
+    );
+  });
+
+  it("keeps each number with its unit when commas part them", () => {
+    const commas = { ...NEW_ADDRESS, complement: "Bloco, 1, Sala, 2" };
+    const same = place({ address: "Rua das Fábricas, 250 - Sala 2, Bloco 1" });
+    const swapped = place({ address: "Rua das Fábricas, 250 - Bloco 2, Sala 1" });
+
+    expect(matchesShopeeSupplierAddress(same, commas)).toBe(true);
+    expect(matchesShopeeSupplierAddress(swapped, commas)).toBe(false);
+  });
+
   it("refuses a unit the supplier does not have, and takes the district alone", () => {
     const withUnit = place({ address: "Rua das Fábricas, 250 - Loja A" });
     const withDistrict = place({ address: "Rua das Fábricas, 250, Centro" });
