@@ -11,5 +11,5 @@ export function supplierLabelButton(resellerFormat: LabelFormat | null, printed:
   if (resellerFormat === "zpl") {
     return printed ? "Baixar de novo a etiqueta Zebra" : "Baixar etiqueta Zebra";
   }
-  return printed ? "Reimprimir etiqueta" : "Imprimir etiqueta";
+  return printed ? "Reimprimir etiqueta de envio" : "Imprimir etiqueta de envio";
 }
