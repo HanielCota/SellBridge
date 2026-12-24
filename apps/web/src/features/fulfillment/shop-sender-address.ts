@@ -17,25 +17,35 @@ function normalizedStreet(street: string): string {
     .replace(/^rod /, "rodovia ");
 }
 
-/** Only select an address whose street, number, CEP and complement can all be confirmed. */
-export function matchesShopeeSupplierAddress(
+type AddressPart = "cep" | "street" | "number" | "complement";
+
+/** The parts of a shop address that are not the supplier's. Names only, so they can be logged. */
+export function shopAddressDifferences(
   place: ShopeeShopAddress,
-  supplier: Pick<SupplierAddress, "cep" | "street" | "number" | "complement">,
-): boolean {
+  supplier: Pick<SupplierAddress, AddressPart>,
+): AddressPart[] {
   const [street, numberAndComplement, ...rest] = place.address.split(",");
   const [number, ...inlineComplement] = (numberAndComplement ?? "").split(/\s+-\s+/);
   const zip = supplier.cep.replace(/\D/g, "");
   const expectedNumber = normalizedAddressText(supplier.number);
-  return (
-    zip.length === 8 &&
-    zip === place.zipcode.replace(/\D/g, "") &&
-    street !== undefined &&
-    normalizedStreet(street) === normalizedStreet(supplier.street) &&
-    expectedNumber !== "" &&
-    normalizedAddressText(number ?? "") === expectedNumber &&
-    normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
-      normalizedAddressText(supplier.complement)
-  );
+  const same: Record<AddressPart, boolean> = {
+    cep: zip.length === 8 && zip === place.zipcode.replace(/\D/g, ""),
+    street: street !== undefined && normalizedStreet(street) === normalizedStreet(supplier.street),
+    number: expectedNumber !== "" && normalizedAddressText(number ?? "") === expectedNumber,
+    complement:
+      normalizedAddressText([...inlineComplement, ...rest].join(" ")) ===
+      normalizedAddressText(supplier.complement),
+  };
+  const parts: readonly AddressPart[] = ["cep", "street", "number", "complement"];
+  return parts.filter((part) => !same[part]);
+}
+
+/** Only select an address whose street, number, CEP and complement can all be confirmed. */
+export function matchesShopeeSupplierAddress(
+  place: ShopeeShopAddress,
+  supplier: Pick<SupplierAddress, AddressPart>,
+): boolean {
+  return shopAddressDifferences(place, supplier).length === 0;
 }
 
 /**

@@ -6,13 +6,14 @@ const TRACKING_FROM_LABEL: ReadonlySet<string> = new Set(["shopee", "mercado_liv
 /**
  * Whether the parcel ships on the marketplace's own label, whose code we read: the supplier then
  * marks it as shipped without typing carrier or code. A split order prints its labels in the
- * marketplace, one per parcel, so its code is typed.
+ * marketplace, one per parcel, and a sale typed in by hand has no order there: both type the code.
  */
 export function dispatchesFromMarketplace(parcel: {
   marketplace: string;
   splitOrder: boolean;
+  manualSale: boolean;
 }): boolean {
-  return TRACKING_FROM_LABEL.has(parcel.marketplace) && !parcel.splitOrder;
+  return TRACKING_FROM_LABEL.has(parcel.marketplace) && !parcel.splitOrder && !parcel.manualSale;
 }
 
 /**

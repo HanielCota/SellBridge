@@ -100,6 +100,7 @@ async function panelShipmentRow(
       buyerName: orders.buyerName,
       supplierName: suppliers.name,
       splitOrder: splitOrderSql,
+      manualSale: storeConnections.manual,
       preparationHold,
       /** The stored marketplace date, or the posting day of the admin cutoff rule. */
       dispatchDeadlineAt: effectiveDispatchDeadlineAt,
@@ -170,9 +171,12 @@ export async function getSupplierPanelShipment(
       marketplace: row.marketplace,
       overdue: entry.urgency === "overdue",
       splitOrder: row.splitOrder,
+      manualSale: row.manualSale,
     }),
     /** The order has another supplier's parcel: Mercado Livre's single label cannot serve it. */
     splitOrder: row.splitOrder,
+    /** The reseller typed the sale in: no connected store holds its label. */
+    manualSale: row.manualSale,
     supplierName: row.supplierName,
     ...supplierDeadlines(shipment, row),
     events,
@@ -205,6 +209,7 @@ export async function findSupplierDispatchParcel(
       trackingCode: orderShipments.trackingCode,
       marketplace: storeConnections.marketplace,
       splitOrder: splitOrderSql,
+      manualSale: storeConnections.manual,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))

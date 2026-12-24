@@ -167,6 +167,7 @@ export async function supplierLabelShipments(
       storeId: storeConnections.id,
       shopName: storeConnections.shopName,
       marketplace: storeConnections.marketplace,
+      manualSale: storeConnections.manual,
       preparationHold,
     })
     .from(orderShipments)
