@@ -26,6 +26,7 @@ function store(
     storeName: "Loja",
     marketplace,
     storeDisconnected: false,
+    closed: false,
   };
 }
 

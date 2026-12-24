@@ -26,7 +26,7 @@ export interface AttentionItem {
    */
   search?:
     | { view: "reviews"; review: "pending" }
-    | { view: "operations"; stage: "unforwarded" }
+    | { view: "operations"; stage: "unforwarded" | "payment_due" }
     | { store: string };
 }
 
@@ -53,7 +53,7 @@ export interface AttentionCounts {
   pendingReviews: number;
   /** Paid orders not sent to the supplier yet. */
   ordersToForward: number;
-  /** Parcels the supplier prepares only after the reseller pays them. */
+  /** Parcels the reseller can pay the supplier for now, sent or delivered ones included. */
   supplierPaymentsDue: number;
 }
 
@@ -64,10 +64,7 @@ export function ordersToForwardTitle(count: number): string {
     : `${count} pedidos pagos esperando você enviar ao fornecedor`;
 }
 
-/**
- * First in the panel: a paid sale only moves when the reseller sends it, and a parcel waiting for
- * the payment only moves when the reseller pays it.
- */
+/** First in the panel: only the reseller can send a paid sale and pay its supplier. */
 function orderItemsFor(counts: AttentionCounts): AttentionItem[] {
   const items: AttentionItem[] = [];
   if (counts.ordersToForward > 0) {
@@ -91,8 +88,9 @@ function orderItemsFor(counts: AttentionCounts): AttentionItem[] {
         "pagamento ao fornecedor para fazer",
         "pagamentos ao fornecedor para fazer",
       ),
-      description: "O fornecedor só começa a preparar depois do pagamento.",
+      description: "Abra cada pedido para pagar o fornecedor.",
       to: "/pedidos",
+      search: { view: "operations", stage: "payment_due" },
     });
   }
   return items;

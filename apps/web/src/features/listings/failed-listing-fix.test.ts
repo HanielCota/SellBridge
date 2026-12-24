@@ -1,8 +1,9 @@
 import type { ListingOverviewRow, ListingStoreStatus } from "@sellbridge/database/repositories";
 import { describe, expect, it } from "vitest";
 import { COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
+import { CLOSED_LISTING_REASON } from "@sellbridge/shared/listing-rules";
 import { SHOPEE_BANNED_NOTICE } from "@sellbridge/shared/shopee-attributes";
-import { failedListingFix } from "./failed-listing-fix";
+import { failedListingFix, hasSecondaryRetry, stoppedReasonText } from "./failed-listing-fix";
 
 function store(
   storeName: string,
@@ -29,6 +30,7 @@ function store(
     storeName,
     marketplace: "mock",
     storeDisconnected: false,
+    closed: false,
   };
 }
 
@@ -72,6 +74,12 @@ function refused(fixer: ListingStoreStatus["errorFixedBy"], notifiedAt: Date | n
 }
 
 describe("failedListingFix", () => {
+  it("offers nothing for a closed listing, which only a new publication replaces", () => {
+    const closed = { ...store("Loja A", "error", CLOSED_LISTING_REASON), closed: true };
+
+    expect(failedListingFix(listing([closed]))).toEqual({ kind: "closed" });
+  });
+
   it("offers to make the AI cover again when the automatic cover stopped", () => {
     const stopped = store("Shopee", "error", COVER_CHOICE_NEEDED_REASON);
 
@@ -125,5 +133,37 @@ describe("failedListingFix", () => {
     expect(failedListingFix(listing([store("Vitrine Shopee", "error", reason)]))).toEqual({
       kind: "delete",
     });
+  });
+});
+
+describe("hasSecondaryRetry", () => {
+  it("keeps the retry beside the fix when the supplier or the title has to act", () => {
+    expect(hasSecondaryRetry({ kind: "supplier" })).toBe(true);
+    expect(hasSecondaryRetry({ kind: "title" })).toBe(true);
+  });
+
+  it("offers no retry for a closed listing, which nothing brings back", () => {
+    expect(hasSecondaryRetry({ kind: "closed" })).toBe(false);
+  });
+
+  it("has no second retry when the card's one button already retries or deletes", () => {
+    expect(hasSecondaryRetry({ kind: "retry" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "cover" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "delete" })).toBe(false);
+    expect(hasSecondaryRetry({ kind: "supplier_notified", notifiedAt: new Date() })).toBe(false);
+  });
+});
+
+describe("stoppedReasonText", () => {
+  it("adds when the supplier was told, in Brazil's date", () => {
+    const notifiedAt = new Date("2026-12-21T02:00:00Z");
+
+    const text = stoppedReasonText("Falta o peso.", { kind: "supplier_notified", notifiedAt });
+
+    expect(text).toBe("Falta o peso.\nFornecedor avisado em 20/12/2026.");
+  });
+
+  it("keeps the reason as it is for any other refusal", () => {
+    expect(stoppedReasonText("Falta o peso.", { kind: "supplier" })).toBe("Falta o peso.");
   });
 });

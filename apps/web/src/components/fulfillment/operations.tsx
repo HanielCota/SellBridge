@@ -55,6 +55,7 @@ type OperationRowData = Awaited<
 const STAGE_OPTIONS: { value: Search["stage"]; label: string }[] = [
   { value: "all", label: "Todas as etapas" },
   { value: "unforwarded", label: ORDER_TO_FORWARD_LABEL },
+  { value: "payment_due", label: RESELLER_PAYMENT_DUE_LABEL },
   ...FULFILLMENT_STATUSES.map((status) => ({ value: status, label: FULFILLMENT_LABELS[status] })),
 ];
 

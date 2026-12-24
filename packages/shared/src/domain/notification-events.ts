@@ -27,6 +27,7 @@ export const NOTIFICATION_EVENTS = [
   "store_order_message",
   "store_pickup_address",
   "listing_loss_paused",
+  "supplier_payment_due",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -169,6 +170,12 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "O fornecedor subiu o custo e o preço de um anúncio passou a dar prejuízo.",
     defaults: { in_app: true, email: true, push: true },
   },
+  supplier_payment_due: {
+    audience: "reseller",
+    label: "Falta pagar o fornecedor",
+    description: "Um pacote saiu ou foi entregue e o fornecedor ainda não recebeu por ele.",
+    defaults: { in_app: true, email: false, push: true },
+  },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
     audience: "staff",
@@ -303,6 +310,45 @@ export function shipmentLateContent(late: ShipmentLateNotice): NotificationConte
   };
 }
 
+export interface SupplierPaymentsDueNotice {
+  /** The oldest unpaid parcel: named when it is the only one. */
+  first: { orderId: string; externalOrderId: string; supplierName: string; delivered: boolean };
+  /** Unpaid parcels the notice is about, the first one included. */
+  parcels: number;
+}
+
+/** Reminds the reseller of parcels already sent or delivered whose supplier was not paid. */
+export function supplierPaymentsDueContent(notice: SupplierPaymentsDueNotice): NotificationContent {
+  const { first, parcels } = notice;
+  if (parcels === 1) {
+    const step = first.delivered ? "já foi entregue" : "já saiu para entrega";
+    return {
+      subject: `Falta pagar o fornecedor: pedido ${first.externalOrderId}`,
+      preview: `${first.supplierName} ainda não recebeu por este pacote.`,
+      heading: "Falta pagar o fornecedor",
+      paragraphs: [
+        `O pacote do pedido ${first.externalOrderId} ${step}, e ${first.supplierName} ainda não recebeu por ele.`,
+        "Abra o pedido para pagar com Pix ou cartão.",
+      ],
+      actionLabel: "Pagar o fornecedor",
+      actionPath: `/pedidos/${first.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
+  return {
+    subject: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    preview: "Os pacotes já saíram, e os fornecedores ainda não receberam por eles.",
+    heading: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    paragraphs: [
+      `${parcels} pacotes já saíram ou foram entregues, e os fornecedores ainda não receberam por eles.`,
+      "Abra a lista e pague cada um com Pix ou cartão.",
+    ],
+    actionLabel: "Ver os pedidos",
+    actionPath: "/pedidos?view=operations&stage=payment_due",
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface ShipmentProblemNotice {
   orderId: string;
   externalOrderId: string;
@@ -426,6 +472,32 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
     ],
     actionLabel: "Ver no painel",
     actionPath: "/fornecedor/painel/pedidos?tab=closed",
+    footnote: FOOTNOTE,
+  };
+}
+
+export interface TypedSaleDiffersNotice {
+  orderId: string;
+  externalOrderId: string;
+  /** The channel as the subject of a sentence: "a Shopee". */
+  channel: string;
+  /** What the store sold and what the reseller typed: "2 × Tênis, 1 × Bolsa". */
+  sold: string;
+  typed: string;
+}
+
+/** For the reseller: the store brought a sale typed by hand before, with other products. */
+export function typedSaleDiffersContent(notice: TypedSaleDiffersNotice): NotificationContent {
+  return {
+    subject: `Confira os produtos do pedido ${notice.externalOrderId}`,
+    preview: "Os produtos da loja são diferentes dos que você digitou.",
+    heading: "Os produtos não são os mesmos",
+    paragraphs: [
+      `Você registrou à mão o pedido ${notice.externalOrderId} com ${notice.typed}, mas ${notice.channel} informou ${notice.sold}.`,
+      "O pedido continua com o que você digitou. Se estiver errado, fale com o fornecedor antes de ele enviar.",
+    ],
+    actionLabel: "Ver pedido",
+    actionPath: `/pedidos/${notice.orderId}`,
     footnote: FOOTNOTE,
   };
 }

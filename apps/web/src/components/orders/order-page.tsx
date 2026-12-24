@@ -12,6 +12,7 @@ import { OrderBreakdown } from "@/components/financials/order-parts";
 import { SupplierCreditLines } from "@/components/financials/supplier-credit";
 import { OrderOperations } from "@/components/fulfillment/order-dialog";
 import { ProductVisual } from "@/components/catalog/product-visual";
+import { CancelTypedSale } from "@/components/orders/cancel-typed-sale";
 import { OrderNextStep } from "@/components/orders/order-next-step";
 import { OrderClaims } from "@/components/marketplace-claims/order-claims";
 import { ReviewAction } from "@/components/orders/review-action";
@@ -105,6 +106,9 @@ function OrderHeader({ page }: { page: OrderPageData }) {
               <Icon icon={SquareArrowRightUpIcon} aria-hidden="true" />
             </a>
           </Button>
+        ) : null}
+        {page.cancellable ? (
+          <CancelTypedSale orderId={order.id} marketplace={order.marketplace} />
         ) : null}
       </div>
     </header>

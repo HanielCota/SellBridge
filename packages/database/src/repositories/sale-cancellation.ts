@@ -14,6 +14,13 @@ const CHANNEL_PLACES: Readonly<Record<FeeChannel, string>> = {
   shopee: "na Shopee",
 };
 
+/** The channel as the subject of a sentence: "a Shopee", "o TikTok Shop". */
+const CHANNEL_SUBJECTS: Readonly<Record<FeeChannel, string>> = {
+  mercado_livre: "o Mercado Livre",
+  tiktok_shop: "o TikTok Shop",
+  shopee: "a Shopee",
+};
+
 function isFeeChannel(marketplace: string): marketplace is FeeChannel {
   return Object.hasOwn(CHANNEL_PLACES, marketplace);
 }
@@ -21,6 +28,10 @@ function isFeeChannel(marketplace: string): marketplace is FeeChannel {
 /** Where the sale was cancelled, or null for a channel without a name for the supplier. */
 export function channelPlaceOf(marketplace: string): string | null {
   return isFeeChannel(marketplace) ? CHANNEL_PLACES[marketplace] : null;
+}
+
+export function channelSubject(marketplace: string): string {
+  return isFeeChannel(marketplace) ? CHANNEL_SUBJECTS[marketplace] : "a loja";
 }
 
 /** The history note the supplier and the reseller read on the cancelled parcel. */
@@ -57,16 +68,31 @@ async function noticeSupplier(
   });
 }
 
+async function channelPlaceOfStore(
+  transaction: Transaction,
+  storeConnectionId: string,
+): Promise<string | null> {
+  const [store] = await transaction
+    .select({ marketplace: storeConnections.marketplace })
+    .from(storeConnections)
+    .where(eq(storeConnections.id, storeConnectionId));
+  return store === undefined ? null : channelPlaceOf(store.marketplace);
+}
+
 /**
  * The marketplace cancelled the sale: every parcel still in a supplier's queue (not yet shipped)
  * is cancelled too, so it leaves the queue, its deadline stops and no penalty can come of it.
  * The cancellation is SellBridge's, not the reseller's, so a paid parcel follows the automatic
  * refund for cancelled parcels. A parcel already shipped is left to its tracking: it comes back
  * as a return. Runs inside the order's transaction; a repeated notice finds nothing to cancel.
+ *
+ * A sale typed by hand is cancelled by the reseller instead: the history credits the reseller, so
+ * the money of a parcel the supplier had accepted waits for the team, as in "Cancelar envio".
  */
 export async function cancelQueuedParcelsOfCancelledSale(
   transaction: Transaction,
   order: { id: string; tenantId: string; storeConnectionId: string; externalOrderId: string },
+  cancelledBy: "marketplace" | "reseller" = "marketplace",
 ): Promise<number> {
   const parcels = await transaction
     .select({ id: orderShipments.id, supplierId: orderShipments.supplierId })
@@ -82,11 +108,10 @@ export async function cancelQueuedParcelsOfCancelledSale(
   if (parcels.length === 0) {
     return 0;
   }
-  const [store] = await transaction
-    .select({ marketplace: storeConnections.marketplace })
-    .from(storeConnections)
-    .where(eq(storeConnections.id, order.storeConnectionId));
-  const channelPlace = store === undefined ? null : channelPlaceOf(store.marketplace);
+  const byReseller = cancelledBy === "reseller";
+  const cancelledWhere = byReseller
+    ? "pelo revendedor"
+    : await channelPlaceOfStore(transaction, order.storeConnectionId);
   const now = new Date();
   for (const parcel of parcels) {
     await transaction
@@ -96,14 +121,14 @@ export async function cancelQueuedParcelsOfCancelledSale(
     await transaction.insert(shipmentEvents).values({
       shipmentId: parcel.id,
       status: "cancelled",
-      actor: SHIPMENT_ACTORS.sellbridge,
-      note: saleCancelledNote(channelPlace),
+      actor: byReseller ? SHIPMENT_ACTORS.reseller : SHIPMENT_ACTORS.sellbridge,
+      note: saleCancelledNote(cancelledWhere),
     });
     await noticeSupplier(transaction, {
       shipmentId: parcel.id,
       supplierId: parcel.supplierId,
       externalOrderId: order.externalOrderId,
-      channelPlace,
+      channelPlace: cancelledWhere,
     });
   }
   return parcels.length;

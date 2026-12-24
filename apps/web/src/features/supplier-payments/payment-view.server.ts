@@ -20,7 +20,8 @@ import { manualRefundLastMoment } from "@sellbridge/payments/asaas";
 import type { PaymentProviderName } from "@sellbridge/shared/payment-accounts";
 import { asaasContext, receivingAccountsOf } from "./asaas.server";
 import { asaasPayOptions, type PayOptions } from "./asaas-checkout.server";
-import { providerOfParcel, checkoutRefusal } from "./payment-policy.server";
+import { checkoutRefusal, isOwedAfterDispatch, providerOfParcel } from "./payment-policy.server";
+import { resellerPricing } from "./reseller-price.server";
 import { isParcelEligibleForPayment, isParcelPaymentDue } from "./payment-due";
 
 function badgeFor(
@@ -238,6 +239,16 @@ async function payOptionsOf(
   return asaasPayOptions(account, amountCents);
 }
 
+/** The buyer already has the parcel: paying now holds nothing "until the delivery". */
+function isPaidAfterDelivery(payable: PayableShipment): boolean {
+  return payable.status === "delivered" && (payable.payment?.paidAt ?? null) === null;
+}
+
+async function resellerPriceOf(payable: PayableShipment): Promise<number> {
+  const priceOf = await resellerPricing([payable.supplierId]);
+  return priceOf(payable.supplierId, payable.amountCents);
+}
+
 /** What the reseller sees about paying the supplier of one parcel. */
 export async function loadResellerSupplierPayment(input: { tenantId: string; shipmentId: string }) {
   const payable = await findPayableShipment(database, input);
@@ -260,10 +271,13 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
   const badge = badgeFor(summary, linked, fate);
   const refusal = checkoutRefusal(payable, linked);
   const canPay = badge.kind === "waiting" && refusal === null;
-  const [preparationHold, manualRefund, payOptions] = await Promise.all([
+  /** Unpaid, already on its way or delivered, and the supplier still has nowhere to receive. */
+  const owedWithoutAccount = badge.kind === "no_account" && isOwedAfterDispatch(payable);
+  const [preparationHold, manualRefund, payOptions, owedCents] = await Promise.all([
     findPreparationHold(database, input.shipmentId),
     manualRefundView(input.tenantId, payable),
     payOptionsOf(canPay, provider, accounts.asaas, payable.amountCents),
+    owedWithoutAccount ? resellerPriceOf(payable) : null,
   ]);
   return {
     /** The team gives this payment back by hand; the reseller asks through a ticket. */
@@ -272,7 +286,10 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
     preparationHold,
     amountCents: shownAmountCents(payable, badge),
     badge,
+    delivered: payable.status === "delivered",
     canPay,
+    /** What the reseller will pay once the supplier can receive; null when that is not the case. */
+    owedCents,
     /** Pix and card each with its fee on top of `amountCents`; null when not paid on Asaas here. */
     payOptions,
     refusal,
@@ -283,10 +300,11 @@ export async function loadResellerSupplierPayment(input: { tenantId: string; shi
     moneyReleased: fate.moneyReleased,
     /**
      * Held until delivery (Asaas): the reseller sees the protection seal. Never for a supplier's
-     * own Asaas account, paid straight by split.
+     * own Asaas account, paid straight by split, nor for a parcel paid after it was delivered.
      */
     protectedPayment:
       provider === "asaas" &&
+      !isPaidAfterDelivery(payable) &&
       payable.payment?.directToSupplier !== true &&
       accounts.asaas?.ownAccount !== true,
     provider,
