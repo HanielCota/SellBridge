@@ -1928,6 +1928,25 @@ describe("Shopee order intake", () => {
     ).toEqual({ [SERIAL]: undefined, [OTHER]: 725 });
   });
 
+  it("tells the affiliates' commission apart inside the sale's fee", async () => {
+    const { connector } = setup({
+      "GET /api/v2/order/get_order_detail": () => success({ order_list: [RAW_ORDER] }),
+      "POST /api/v2/payment/get_escrow_detail_batch": () =>
+        success([
+          {
+            escrow_detail: {
+              order_sn: SERIAL,
+              order_income: { commission_fee: 5, order_ams_commission_fee: 3.1 },
+            },
+          },
+        ]),
+    });
+
+    const order = await connector.fetchOrder(STORE, SERIAL);
+
+    expect(order).toMatchObject({ marketplaceFeeCents: 810, affiliateFeeCents: 310 });
+  });
+
   it("values the sale by its items, without the shipping the buyer paid", async () => {
     const { connector } = setup({
       "GET /api/v2/order/get_order_detail": () =>

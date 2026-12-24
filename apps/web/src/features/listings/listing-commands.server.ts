@@ -10,7 +10,7 @@ import { isOutOfStock } from "@sellbridge/shared/bulk-publish-plan";
 import { conflictError } from "@sellbridge/shared/errors";
 import { assertPriceKeepsMargin } from "@sellbridge/shared/fee-model";
 import { logger } from "@sellbridge/shared/logger";
-import { feeScheduleFrom } from "@/features/reports/fee-schedule";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { requestStockSync } from "@/lib/server/stock-sync";

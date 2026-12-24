@@ -1,6 +1,7 @@
 import {
   alertWebhookUrlEnvironmentSchema,
   emailDailyCapEnvironmentShape,
+  feeEnvironmentShape,
   booleanFlagEnvironmentSchema,
   logLevelEnvironmentSchema,
   nodeEnvironmentSchema,
@@ -57,6 +58,9 @@ const workerEnvironmentSchema = z
      */
     ...mercadoPagoEnvironmentFields,
     ...asaasEnvironmentFields,
+    /** Must match the web app's: it decides which account a supplier receives in, so its price. */
+    ASAAS_OWN_ACCOUNTS_ENABLED: booleanFlagEnvironmentSchema,
+    ...feeEnvironmentShape,
     WORKER_CONCURRENCY: z.coerce.number().int().min(1).max(50).default(5),
     LISTING_AI_DEEPSEEK_API_KEY: z.string().trim().min(1).optional(),
     LISTING_AI_OPENAI_API_KEY: z.string().trim().min(1).optional(),

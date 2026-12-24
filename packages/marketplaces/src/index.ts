@@ -45,6 +45,13 @@ export {
   type PackageDimensions,
 } from "./mercado-livre/sale-costs.ts";
 export {
+  createMercadoLivreRatesReader,
+  type MercadoLivreRatesDependencies,
+  type MercadoLivreRatesReader,
+  type MercadoLivreRatesReading,
+  type MercadoLivreRatesRequest,
+} from "./mercado-livre/store-rates.ts";
+export {
   getMercadoLivreLabel,
   getMercadoLivreLabels,
   getMercadoLivreShipping,

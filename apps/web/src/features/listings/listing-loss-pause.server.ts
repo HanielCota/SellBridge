@@ -65,7 +65,7 @@ export async function pauseListingsLosingMoneyAfterCostChange(
     const live = await findLiveListingsOfProducts(database, productIds);
     let paused = 0;
     for (const [tenantId, losing] of await losingByTenant(live)) {
-      paused += await pauseListingsLosingMoney(database, tenantId, losing);
+      paused += await pauseListingsLosingMoney(database, tenantId, losing, "supplier_cost");
     }
     return paused;
   } catch (error) {

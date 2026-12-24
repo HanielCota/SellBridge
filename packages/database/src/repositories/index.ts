@@ -45,6 +45,7 @@ export * from "./closed-listings.ts";
 export * from "./listing-shopee-answers.ts";
 export * from "./shopee-product-categories.ts";
 export * from "./listing-loss-pause.ts";
+export * from "./marketplace-fee-rise.ts";
 export * from "./listing-resume.ts";
 export * from "./reports.ts";
 export * from "./listing-descriptions.ts";

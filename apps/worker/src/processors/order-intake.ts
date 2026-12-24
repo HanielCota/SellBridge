@@ -11,6 +11,8 @@ export interface OrderIntakeDependencies {
   requestStockSync: () => Promise<void>;
   /** Asks to forward a paid order to its suppliers on its own (item 21.b; a no-op when off). */
   requestAutoForward: (orderId: string) => Promise<void>;
+  /** Pauses the listing the order sold at a loss, by the fee really charged; absent checks nothing. */
+  checkSaleLoss?: (sale: { orderId: string; order: MarketplaceOrder }) => Promise<unknown>;
 }
 
 /** Where an order came from, for the logs: a marketplace notification or a reconnection catch-up. */
@@ -57,6 +59,19 @@ async function requestAutoForwardSafely(
   }
 }
 
+/** The sale is saved and later sales are checked too: a failed check is logged, not thrown. */
+async function checkSaleLossSafely(
+  dependencies: OrderIntakeDependencies,
+  source: OrderSource,
+  sale: { orderId: string; order: MarketplaceOrder },
+): Promise<void> {
+  try {
+    await dependencies.checkSaleLoss?.(sale);
+  } catch (error) {
+    logger.error("listing.sale_loss_check_failed", { ...source, orderId: sale.orderId, error });
+  }
+}
+
 /**
  * The order as stored: the buyer's address, when the marketplace sent one, goes in encrypted
  * (docs/marketplaces/order-shipping-address.md); its fields are never logged.
@@ -88,6 +103,6 @@ export async function saveMarketplaceOrder(
   if (order.status === "paid" && result.orderStatus === "paid") {
     await requestAutoForwardSafely(dependencies, { source, store, orderId: result.orderId });
   }
-
+  await checkSaleLossSafely(dependencies, source, { orderId: result.orderId, order });
   return result;
 }

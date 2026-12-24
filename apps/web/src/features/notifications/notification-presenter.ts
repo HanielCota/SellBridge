@@ -368,8 +368,20 @@ function listingLoss(event: ListingLossEvent) {
   return {
     id: `loss:${event.entityId}`,
     title: `Anúncio pausado: ${event.listingTitle}`,
-    detail: "Dá prejuízo com o custo novo. Ajuste o preço.",
+    detail: "O preço de hoje dá prejuízo. Ajuste o preço.",
     href: `/publicacoes?query=${encodeURIComponent(event.listingTitle)}`,
+  };
+}
+
+/** Worded when the rise was noticed; the prices are changed from the listings. */
+function marketplaceFeeRaised(
+  event: Extract<NotificationEvent, { kind: "marketplace_fee_raised" }>,
+) {
+  return {
+    id: `fee-raised:${event.entityId}`,
+    title: event.title,
+    detail: event.detail,
+    href: "/publicacoes",
   };
 }
 
@@ -403,6 +415,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...listingUnavailable(event) };
     case "listing_loss":
       return { ...base, ...listingLoss(event) };
+    case "marketplace_fee_raised":
+      return { ...base, ...marketplaceFeeRaised(event) };
     case "order_message":
       return { ...base, ...orderMessage(event) };
     case "supplier_conversation":
