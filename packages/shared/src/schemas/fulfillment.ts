@@ -241,7 +241,12 @@ export const shipmentUpdateSchema = z
     }
   });
 export const supplierTokenSchema = z.string().regex(/^[a-f0-9]{64}$/, "Link inválido");
-export const OPERATION_STAGES = ["all", "unforwarded", ...FULFILLMENT_STATUSES] as const;
+export const OPERATION_STAGES = [
+  "all",
+  "unforwarded",
+  "payment_due",
+  ...FULFILLMENT_STATUSES,
+] as const;
 /** Operations is work to do: its default is every date, so an old unforwarded sale stays in view. */
 export const OPERATION_PERIODS = ["all", ...PERIOD_PRESETS] as const;
 export type OperationPeriod = (typeof OPERATION_PERIODS)[number];

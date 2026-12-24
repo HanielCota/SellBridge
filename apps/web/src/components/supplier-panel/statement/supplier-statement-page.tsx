@@ -16,6 +16,7 @@ import {
 import { errorMessage } from "@/lib/errors";
 import { PanelNotice } from "../panel-notice";
 import { StatementLines } from "./statement-lines";
+import { StatementReceivables } from "./statement-receivables";
 import { StatementSummary } from "./statement-summary";
 
 interface SupplierStatementPageProps {
@@ -165,6 +166,7 @@ export function SupplierStatementPage(props: SupplierStatementPageProps) {
         description={`Os pedidos que os revendedores pagaram a você e quanto fica para você. O dinheiro é liberado ${ESCROW_RELEASE_DELAY_IN_DAYS} dias depois da entrega.`}
       />
       <PanelNotice />
+      <StatementReceivables supplierId={props.supplierId} />
       <div className="flex flex-wrap items-center justify-end gap-2">
         <PeriodControls period={props.period} onChange={props.onPeriodChange} />
       </div>

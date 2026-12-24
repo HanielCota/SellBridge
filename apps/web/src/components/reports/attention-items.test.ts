@@ -43,7 +43,10 @@ describe("attention panel", () => {
 
     expect(items.map((item) => item.key)).toEqual(["orders-to-forward", "supplier-payments"]);
     expect(items[0]?.title).toBe("1 pedido pago esperando você enviar ao fornecedor");
-    expect(items[1]?.title).toBe("2 pagamentos ao fornecedor para fazer");
+    expect(items[1]).toMatchObject({
+      title: "2 pagamentos ao fornecedor para fazer",
+      search: { view: "operations", stage: "payment_due" },
+    });
   });
 
   it("shows no order item when nothing waits for the reseller", () => {

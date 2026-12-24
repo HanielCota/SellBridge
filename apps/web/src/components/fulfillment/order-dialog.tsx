@@ -38,7 +38,6 @@ import { ResellerSupplierPayment } from "@/components/supplier-payments/reseller
 import { CancelMoneyNote } from "@/components/supplier-payments/cancel-money-note";
 import { asksForSaleNote } from "@/features/fulfillment/sale-note-request";
 import { resellerSupplierPaymentQueryOptions } from "@/features/supplier-payments/supplier-payments.queries";
-import { isSupplierPaymentDue } from "@/features/supplier-payments/payment-due";
 import { TrackParcelLink } from "@/components/tracking/track-parcel-link";
 import { useTabProfileLink } from "@/lib/tab-profile";
 import { attentionCountsQueryOptions } from "@/features/navigation/navigation.queries";
@@ -134,7 +133,7 @@ function useDueParcelIds(shipments: Detail["shipments"]): ReadonlySet<string> {
   });
   return new Set(
     supplierParcels
-      .filter((_, index) => isSupplierPaymentDue(payments[index]?.data?.badge))
+      .filter((_, index) => payments[index]?.data?.canPay === true)
       .map((shipment) => shipment.id),
   );
 }

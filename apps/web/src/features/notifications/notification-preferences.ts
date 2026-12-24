@@ -115,6 +115,7 @@ const BELL_KIND_OF_EVENT: Partial<Record<NotificationEventName, NotificationKind
   invoice_authorized: "invoice_issued",
   order_delivered: "order_delivered",
   shipment_problem: "sale_undone",
+  supplier_payment_due: "supplier_payment_due",
 };
 
 /** Bell entries the person turned off ("No app" switched off). */

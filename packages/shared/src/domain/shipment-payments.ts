@@ -1,3 +1,4 @@
+import type { FulfillmentStatus, OrderStatus } from "../schemas/index.ts";
 import { lateSinceFor, overdueSince, type ShipmentTiming } from "./shipment-delay.ts";
 
 /**
@@ -16,6 +17,31 @@ export const SHIPMENT_PAYMENT_STATUSES = [
   "charged_back",
 ] as const;
 export type ShipmentPaymentStatus = (typeof SHIPMENT_PAYMENT_STATUSES)[number];
+
+/** The money moved, is moving or came back: the parcel is no longer waiting to be paid. */
+export const STARTED_PAYMENT_STATUSES: readonly ShipmentPaymentStatus[] = [
+  "in_process",
+  "approved",
+  "refunded",
+  "charged_back",
+];
+
+/**
+ * Parcels the reseller pays the supplier for, the delivered ones included: paying is optional
+ * while the parcel is prepared, so it may reach the buyer unpaid. A parcel the carrier failed to
+ * deliver is left out, since its money would go straight back.
+ */
+export const PAYABLE_FULFILLMENT_STATUSES: readonly FulfillmentStatus[] = [
+  "forwarded",
+  "accepted",
+  "picking",
+  "ready",
+  "shipped",
+  "delivered",
+];
+
+/** Sales whose supplier is paid: the buyer paid, and the sale was not cancelled or returned. */
+export const PAYABLE_ORDER_STATUSES: readonly OrderStatus[] = ["paid", "shipped", "delivered"];
 
 /**
  * Why SellBridge gives the reseller's money back: the supplier did not ship in time, the parcel
