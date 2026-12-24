@@ -14,6 +14,18 @@ export {
 export { asaasChargeState, chargesWithMoneyTaken, type AsaasChargeState } from "./charge-state.ts";
 export { payerFeeRatesOf } from "./account-fees.ts";
 export {
+  isAsaasAccountUsable,
+  isMercadoPagoAccountUsable,
+  readReceivingAccounts,
+  type PaymentSwitches,
+  type ReceivingAccounts,
+} from "./receiving-accounts.ts";
+export {
+  resellerPricing,
+  type ResellerPriceOf,
+  type ResellerPricingSources,
+} from "./reseller-pricing.ts";
+export {
   ASAAS_PRODUCTION_API_URL,
   ASAAS_SANDBOX_API_URL,
   AsaasError,

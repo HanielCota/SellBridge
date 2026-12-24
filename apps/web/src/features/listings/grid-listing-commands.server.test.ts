@@ -34,7 +34,7 @@ vi.mock("@/lib/server/product-grid-switch", () => ({
   productGridEnabled: () => switches.gridEnabled,
 }));
 vi.mock("@/features/billing/billing-config.server", () => ({ billingRules: () => null }));
-vi.mock("@/features/reports/fee-schedule", () => ({
+vi.mock("@sellbridge/shared/fee-schedule", () => ({
   feeScheduleFrom: () => DEFAULT_FEE_SCHEDULE,
 }));
 vi.mock("./mercado-livre-rates.server", () => ({ readMercadoLivreRates: async () => null }));

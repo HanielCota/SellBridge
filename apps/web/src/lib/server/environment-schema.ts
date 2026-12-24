@@ -1,6 +1,7 @@
 import {
   alertWebhookUrlEnvironmentSchema,
   emailDailyCapEnvironmentShape,
+  feeEnvironmentShape,
   booleanFlagEnvironmentSchema,
   logLevelEnvironmentSchema,
   nodeEnvironmentSchema,
@@ -67,13 +68,7 @@ const serverEnvironmentShape = z.object({
    */
   LOJA_PRONTA_PARTNER_EMAIL: z.string().trim().toLowerCase().pipe(z.email()).optional(),
   TOKEN_ENCRYPTION_KEY: tokenEncryptionKeyEnvironmentSchema,
-  /**
-   * Mercado Livre commission the previews estimate before an order reports the real one. Its
-   * shipping comes from the official table (shared/domain/mercado-livre-shipping.ts).
-   */
-  ESTIMATED_MARKETPLACE_FEE_BASIS_POINTS: z.coerce.number().int().min(0).max(10_000).default(1400),
-  /** Margin a price must keep after every fee; 0 only forbids selling at a loss. */
-  MIN_MARGIN_PERCENT: z.coerce.number().int().min(0).max(90).default(0),
+  ...feeEnvironmentShape,
   /** Units the sync keeps off the marketplaces (the worker's own); none of them may be published. */
   STOCK_SAFETY_UNITS: z.coerce.number().int().min(0).max(1000).default(0),
   /** Units the worker adds to Shopee listings (the worker's own); screens show the real units. */

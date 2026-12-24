@@ -17,7 +17,7 @@ vi.mock("@/features/supplier-payments/asaas.server", () => ({
   receivingAccountsOf: async () => ({ receiving: { provider: "mercado_pago" }, asaas: null }),
 }));
 vi.mock("@/lib/server/environment", () => ({ environment: {} }));
-vi.mock("@/features/reports/fee-schedule", () => ({
+vi.mock("@sellbridge/shared/fee-schedule", () => ({
   feeScheduleFrom: () => DEFAULT_FEE_SCHEDULE,
 }));
 vi.mock("./mercado-livre-rates.server", () => ({ readMercadoLivreRates: async () => null }));
@@ -82,9 +82,12 @@ describe("pauseListingsLosingMoneyAfterCostChange", () => {
 
     expect(paused).toBe(1);
     expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledOnce();
-    expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledWith({}, "tenant-a", [
-      expect.objectContaining({ listingId: "ana", title: "Bolsa ana" }),
-    ]);
+    expect(mocks.pauseListingsLosingMoney).toHaveBeenCalledWith(
+      {},
+      "tenant-a",
+      [expect.objectContaining({ listingId: "ana", title: "Bolsa ana" })],
+      "supplier_cost",
+    );
   });
 
   it("does nothing when no product cost went up", async () => {

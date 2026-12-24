@@ -166,6 +166,8 @@ function unitPrice(item: {
 
 interface EscrowIncome {
   feeCents?: number | undefined;
+  /** The part of `feeCents` that pays affiliates, a commission the seller sets. */
+  affiliateFeeCents?: number | undefined;
   /** What the buyer paid for the items, without the shipping (`cost_of_goods_sold`). */
   itemsTotalCents?: number | undefined;
 }
@@ -267,6 +269,7 @@ function mapOrder(
     // Checked here, not in the escrow read: one order's odd fee must not drop the whole page.
     marketplaceFeeCents:
       income?.feeCents === undefined ? undefined : withinStoredLimit(income.feeCents, "tarifa"),
+    affiliateFeeCents: income?.affiliateFeeCents,
     buyerName: recipient.success ? buyerNameOf(recipient.data.name) : null,
     shippingAddress: address ?? undefined,
     orderedAt: new Date(raw.create_time * 1_000),
@@ -361,6 +364,7 @@ async function readIncome(context: ShopeeContext, store: StoreCredentials, seria
       const { cost_of_goods_sold: itemsTotal, ...fees } = escrow.order_income;
       incomes.set(escrow.order_sn, {
         feeCents: feeCents(store, escrow.order_sn, Object.values(fees)),
+        affiliateFeeCents: Math.max(0, Math.round((fees.order_ams_commission_fee ?? 0) * 100)),
         itemsTotalCents:
           itemsTotal === undefined || itemsTotal <= 0
             ? undefined

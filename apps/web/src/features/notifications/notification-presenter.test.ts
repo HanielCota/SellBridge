@@ -33,6 +33,24 @@ describe("presentNotification", () => {
     expect(notification.detail).toBe("Custo subiu. Aumente o preço para vender.");
   });
 
+  it("shows a raised marketplace fee as it was worded and leads to the listings", () => {
+    const notification = presentNotification({
+      kind: "marketplace_fee_raised",
+      entityId: "notice-1",
+      at,
+      title: "A tarifa da Shopee subiu",
+      detail: "Os anúncios que ainda dão lucro continuam no ar.",
+    });
+    expect(notification).toEqual({
+      kind: "marketplace_fee_raised",
+      at,
+      id: "fee-raised:notice-1",
+      title: "A tarifa da Shopee subiu",
+      detail: "Os anúncios que ainda dão lucro continuam no ar.",
+      href: "/publicacoes",
+    });
+  });
+
   it("tells the reseller which product is short without promising a refund", () => {
     const notification = presentNotification({
       kind: "stock_shortage",
