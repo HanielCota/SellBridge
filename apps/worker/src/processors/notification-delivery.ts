@@ -2,6 +2,7 @@ import type { Database } from "@sellbridge/database";
 import {
   claimDueNotificationDeliveries,
   queueLateShipmentNotices,
+  queueSupplierPaymentReminders,
   markNotificationAttemptFailed,
   markNotificationSent,
   markNotificationSkipped,
@@ -172,9 +173,24 @@ async function sweepLateShipments(dependencies: NotificationDeliveryDependencies
   }
 }
 
+/** As the late sweep: a failure waits for the next interval and never stops the deliveries. */
+async function sweepUnpaidSuppliers(dependencies: NotificationDeliveryDependencies, now: Date) {
+  try {
+    const queued = await queueSupplierPaymentReminders(dependencies.database, {
+      now,
+      tenantId: dependencies.tenantId,
+    });
+    if (queued > 0) {
+      logger.info("notification.supplier_payment_reminders_queued", { queued });
+    }
+  } catch (error) {
+    logger.error("notification.supplier_payment_sweep_failed", { error });
+  }
+}
+
 /**
  * Sends due e-mail and push notifications, recording each attempt with its retry time, and now
- * and then queues notices for parcels that just became late.
+ * and then queues notices for parcels that just became late or left without being paid.
  */
 export function createNotificationDeliveryProcessor(
   dependencies: NotificationDeliveryDependencies,
@@ -198,6 +214,7 @@ export function createNotificationDeliveryProcessor(
     if (now.getTime() - lastSweptAt >= LATE_SWEEP_INTERVAL_MILLISECONDS) {
       lastSweptAt = now.getTime();
       await sweepLateShipments(dependencies, now);
+      await sweepUnpaidSuppliers(dependencies, now);
     }
     const deliveries = await claimDueNotificationDeliveries(dependencies.database, {
       tenantId: dependencies.tenantId,

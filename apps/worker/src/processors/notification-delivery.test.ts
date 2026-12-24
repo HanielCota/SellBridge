@@ -1,5 +1,15 @@
 import { schema } from "@sellbridge/database";
-import { enqueueNotificationDeliveries } from "@sellbridge/database/repositories";
+import {
+  enqueueNotificationDeliveries,
+  forwardOrder,
+  saveOwnAsaasAccount,
+  upsertStoreConnection,
+} from "@sellbridge/database/repositories";
+import {
+  createTestSupplierProduct,
+  testAddress,
+  testStoreInput,
+} from "@sellbridge/database/testing";
 import { AppError } from "@sellbridge/shared/errors";
 import type { OutgoingEmail } from "@sellbridge/shared/mailer";
 import { NOTIFICATION_MAX_ATTEMPTS } from "@sellbridge/shared/notification-content";
@@ -59,6 +69,51 @@ async function rowOf(dedupeKey: string) {
     .from(schema.notificationDeliveries)
     .where(eq(schema.notificationDeliveries.dedupeKey, dedupeKey));
   return row;
+}
+
+/** A parcel that just left, with a supplier that can receive and was not paid. */
+async function unpaidShippedParcel(
+  ownerId: string,
+  supplier: { supplierId: string; productId: string },
+) {
+  const store = await upsertStoreConnection(database, testStoreInput(ownerId, crypto.randomUUID()));
+  await saveOwnAsaasAccount(database, {
+    supplierId: supplier.supplierId,
+    userId: recipientId,
+    accessTokenEnc: "enc-key",
+    walletId: `wallet-${supplier.supplierId}`,
+  });
+  const orderId = crypto.randomUUID();
+  await database.insert(schema.orders).values({
+    id: orderId,
+    tenantId: ownerId,
+    storeConnectionId: store.id,
+    externalOrderId: crypto.randomUUID(),
+    status: "paid",
+    totalCents: 5000,
+    orderedAt: new Date(),
+  });
+  await database.insert(schema.orderItems).values({
+    tenantId: ownerId,
+    orderId,
+    supplierProductId: supplier.productId,
+    title: "Camiseta",
+    quantity: 1,
+    unitPriceCents: 5000,
+    unitCostCents: 2995,
+  });
+  await forwardOrder(database, ownerId, { orderId, address: testAddress, notes: "" });
+  const [parcel] = await database
+    .update(schema.orderShipments)
+    .set({ status: "shipped" })
+    .where(eq(schema.orderShipments.orderId, orderId))
+    .returning();
+  if (parcel === undefined) {
+    throw new Error("Test parcel was not created");
+  }
+  await database
+    .insert(schema.shipmentEvents)
+    .values({ shipmentId: parcel.id, status: "shipped", actor: "Teste", createdAt: new Date() });
 }
 
 describe("notification-delivery processor", () => {
@@ -208,5 +263,40 @@ describe("notification-delivery processor", () => {
     });
     expect(await process()).toMatchObject({ skipped: 1 });
     expect((await rowOf("processor:push"))?.status).toBe("skipped");
+  });
+
+  it("queues the reminder of a parcel that left without its supplier being paid", async () => {
+    const supplier = await createTestSupplierProduct(database, {
+      sku: `UNPAID-${crypto.randomUUID()}`,
+      title: "Camiseta",
+      costCents: 2995,
+      suggestedPriceCents: 5000,
+      stock: 10,
+    });
+    const unpaid = await createTestTenants(database, 1);
+    await database.insert(schema.member).values({
+      id: crypto.randomUUID(),
+      organizationId: unpaid.first,
+      userId: recipientId,
+      role: "owner",
+      createdAt: new Date(),
+    });
+    await unpaidShippedParcel(unpaid.first, supplier);
+    const process = createNotificationDeliveryProcessor({
+      database,
+      appUrl: "https://app.sellbridge.test",
+      sendEmail: async () => undefined,
+      tenantId: unpaid.first,
+    });
+
+    await process();
+
+    const reminders = await database
+      .select({ event: schema.notificationDeliveries.event })
+      .from(schema.notificationDeliveries)
+      .where(eq(schema.notificationDeliveries.tenantId, unpaid.first));
+    await unpaid.cleanup();
+    await supplier.cleanup();
+    expect(reminders).toContainEqual({ event: "supplier_payment_due" });
   });
 });

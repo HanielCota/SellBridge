@@ -3,7 +3,7 @@ import {
   type PaymentAccountReviewStatus,
   type PaymentProviderName,
 } from "@sellbridge/shared/payment-accounts";
-import { and, count, eq, isNull } from "drizzle-orm";
+import { and, count, eq, isNull, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   orderShipments,
@@ -115,14 +115,22 @@ export async function findSupplierKnownDocuments(
   return [...new Set(documents)];
 }
 
-/** Records where Asaas's review of the account's documents stands. */
+/**
+ * Records where Asaas's review of the account's documents stands. An approval also dates the
+ * account from now: until then, no one could pay the supplier.
+ */
 export async function setPaymentAccountReview(
   database: Database,
   input: { accountId: string; reviewStatus: PaymentAccountReviewStatus },
 ): Promise<void> {
+  const { reviewStatus, connectedAt } = supplierPaymentAccounts;
+  const approvedNow = sql`case when ${reviewStatus} is distinct from 'approved' then now() else ${connectedAt} end`;
   await database
     .update(supplierPaymentAccounts)
-    .set({ reviewStatus: input.reviewStatus })
+    .set({
+      reviewStatus: input.reviewStatus,
+      ...(input.reviewStatus === "approved" ? { connectedAt: approvedNow } : {}),
+    })
     .where(eq(supplierPaymentAccounts.id, input.accountId));
 }
 

@@ -19,6 +19,7 @@ import {
   shipmentProblemContent,
   storeExpiredContent,
   storePickupAddressContent,
+  supplierPaymentsDueContent,
   supportReplyContent,
 } from "./notification-events.ts";
 
@@ -297,5 +298,39 @@ describe("saleUndoneContent", () => {
     expect(content.subject).toBe("Venda devolvida: pedido SIM-05");
     expect(content.paragraphs.join(" ")).toContain("você não precisa fazer nada");
     expect(content.actionPath).toBe("/pedidos/order-1");
+  });
+});
+
+describe("supplierPaymentsDueContent", () => {
+  const first = {
+    orderId: "o-1",
+    externalOrderId: "2000001",
+    supplierName: "BH Beauty",
+    delivered: true,
+  };
+
+  it("names the order when a single parcel is unpaid", () => {
+    const content = notificationContentSchema.parse(
+      supplierPaymentsDueContent({ first, parcels: 1 }),
+    );
+
+    expect(content.paragraphs[0]).toBe(
+      "O pacote do pedido 2000001 já foi entregue, e BH Beauty ainda não recebeu por ele.",
+    );
+    expect(content.actionPath).toBe("/pedidos/o-1");
+  });
+
+  it("counts the parcels and opens the list when there are several", () => {
+    const content = notificationContentSchema.parse(
+      supplierPaymentsDueContent({ first, parcels: 3 }),
+    );
+
+    expect(content.heading).toBe("Falta pagar o fornecedor em 3 pacotes");
+    expect(content.actionPath).toBe("/pedidos?view=operations&stage=payment_due");
+  });
+
+  it("goes to the bell by default, and by e-mail only when the reseller asks", () => {
+    expect(channelEnabled("supplier_payment_due", "in_app", undefined)).toBe(true);
+    expect(channelEnabled("supplier_payment_due", "email", undefined)).toBe(false);
   });
 });

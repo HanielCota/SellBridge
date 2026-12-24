@@ -116,6 +116,7 @@ const BELL_KIND_OF_EVENT: Partial<Record<NotificationEventName, NotificationKind
   order_delivered: "order_delivered",
   shipment_problem: "sale_undone",
   marketplace_fee_raised: "marketplace_fee_raised",
+  supplier_payment_due: "supplier_payment_due",
 };
 
 /** Bell entries the person turned off ("No app" switched off). */

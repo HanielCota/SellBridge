@@ -1,9 +1,9 @@
+import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import {
-  SETTLED_FULFILLMENT_STATUSES,
-  type FulfillmentStatus,
-  type OrderStatus,
-} from "@sellbridge/shared/schemas";
-import type { SupplierPaymentBadge } from "@sellbridge/shared/shipment-payments";
+  PAYABLE_FULFILLMENT_STATUSES,
+  PAYABLE_ORDER_STATUSES,
+  type SupplierPaymentBadge,
+} from "@sellbridge/shared/shipment-payments";
 
 /** The parcel's one tag while the reseller still owes its supplier. */
 export const RESELLER_PAYMENT_DUE_LABEL = "Falta o seu pagamento";
@@ -16,13 +16,6 @@ export function isSupplierPaymentDue(badge: SupplierPaymentBadge | undefined): b
   return badge?.kind === "waiting";
 }
 
-/** Orders whose supplier is not paid from the list: the buyer has not paid, or the sale ended. */
-const ORDERS_WITHOUT_SUPPLIER_PAYMENT: ReadonlySet<OrderStatus> = new Set([
-  "pending",
-  "cancelled",
-  "returned",
-]);
-
 interface ParcelPaymentEligibility {
   catalogKind: "seller" | "supplier";
   shipmentStatus: FulfillmentStatus;
@@ -34,10 +27,10 @@ export function isParcelEligibleForPayment(parcel: ParcelPaymentEligibility): bo
   if (parcel.catalogKind === "seller") {
     return false;
   }
-  if (SETTLED_FULFILLMENT_STATUSES.includes(parcel.shipmentStatus)) {
+  if (!PAYABLE_FULFILLMENT_STATUSES.includes(parcel.shipmentStatus)) {
     return false;
   }
-  if (ORDERS_WITHOUT_SUPPLIER_PAYMENT.has(parcel.orderStatus)) {
+  if (!PAYABLE_ORDER_STATUSES.includes(parcel.orderStatus)) {
     return false;
   }
   return parcel.hasPayableAmount;

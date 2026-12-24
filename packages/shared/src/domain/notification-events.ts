@@ -29,6 +29,7 @@ export const NOTIFICATION_EVENTS = [
   "store_pickup_address",
   "listing_loss_paused",
   "marketplace_fee_raised",
+  "supplier_payment_due",
 ] as const;
 export type NotificationEventName = (typeof NOTIFICATION_EVENTS)[number];
 
@@ -178,6 +179,12 @@ export const NOTIFICATION_EVENT_DEFINITIONS: Record<NotificationEventName, Event
     description: "O marketplace passou a cobrar mais por venda e o seu lucro ficou menor.",
     defaults: { in_app: true, email: false },
   },
+  supplier_payment_due: {
+    audience: "reseller",
+    label: "Falta pagar o fornecedor",
+    description: "Um pacote saiu ou foi entregue e o fornecedor ainda não recebeu por ele.",
+    defaults: { in_app: true, email: false, push: true },
+  },
   // The team sees new tickets in the "Chamados" badge; nothing goes out.
   ticket_created: {
     audience: "staff",
@@ -308,6 +315,45 @@ export function shipmentLateContent(late: ShipmentLateNotice): NotificationConte
     ],
     actionLabel: "Ver pedido",
     actionPath: `/pedidos/${late.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
+export interface SupplierPaymentsDueNotice {
+  /** The oldest unpaid parcel: named when it is the only one. */
+  first: { orderId: string; externalOrderId: string; supplierName: string; delivered: boolean };
+  /** Unpaid parcels the notice is about, the first one included. */
+  parcels: number;
+}
+
+/** Reminds the reseller of parcels already sent or delivered whose supplier was not paid. */
+export function supplierPaymentsDueContent(notice: SupplierPaymentsDueNotice): NotificationContent {
+  const { first, parcels } = notice;
+  if (parcels === 1) {
+    const step = first.delivered ? "já foi entregue" : "já saiu para entrega";
+    return {
+      subject: `Falta pagar o fornecedor: pedido ${first.externalOrderId}`,
+      preview: `${first.supplierName} ainda não recebeu por este pacote.`,
+      heading: "Falta pagar o fornecedor",
+      paragraphs: [
+        `O pacote do pedido ${first.externalOrderId} ${step}, e ${first.supplierName} ainda não recebeu por ele.`,
+        "Abra o pedido para pagar com Pix ou cartão.",
+      ],
+      actionLabel: "Pagar o fornecedor",
+      actionPath: `/pedidos/${first.orderId}`,
+      footnote: FOOTNOTE,
+    };
+  }
+  return {
+    subject: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    preview: "Os pacotes já saíram, e os fornecedores ainda não receberam por eles.",
+    heading: `Falta pagar o fornecedor em ${parcels} pacotes`,
+    paragraphs: [
+      `${parcels} pacotes já saíram ou foram entregues, e os fornecedores ainda não receberam por eles.`,
+      "Abra a lista e pague cada um com Pix ou cartão.",
+    ],
+    actionLabel: "Ver os pedidos",
+    actionPath: "/pedidos?view=operations&stage=payment_due",
     footnote: FOOTNOTE,
   };
 }
