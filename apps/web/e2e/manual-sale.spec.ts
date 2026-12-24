@@ -1,7 +1,12 @@
 import { randomUUID } from "node:crypto";
 import { fileURLToPath } from "node:url";
 import { expect, test } from "@playwright/test";
-import { upsertMarketplaceOrder, upsertStoreConnection } from "@sellbridge/database/repositories";
+import {
+  ensureManualStore,
+  recordManualOrder,
+  upsertMarketplaceOrder,
+  upsertStoreConnection,
+} from "@sellbridge/database/repositories";
 import { member, orders, storeConnections, user } from "@sellbridge/database/schema";
 import { formatCents } from "@sellbridge/shared/money";
 import { estimatedManualSaleFeeCents } from "@sellbridge/shared/schemas";
@@ -20,6 +25,7 @@ import {
 const database = e2eDatabase();
 const externalOrderId = `SHOPEE-E2E-${Date.now()}`;
 let storeOrderId: string = randomUUID();
+let mistakenOrderId: string = randomUUID();
 const storeShopId = `manual-sale-e2e-${Date.now()}`;
 
 test.beforeEach(async ({ page }) => {
@@ -30,6 +36,7 @@ test.beforeEach(async ({ page }) => {
 test.afterAll(async () => {
   await database.delete(orders).where(eq(orders.externalOrderId, externalOrderId));
   await database.delete(orders).where(eq(orders.id, storeOrderId));
+  await database.delete(orders).where(eq(orders.id, mistakenOrderId));
   await database.delete(storeConnections).where(eq(storeConnections.externalShopId, storeShopId));
   await database.$client.end();
 });
@@ -122,8 +129,7 @@ test("registers a Shopee sale by hand and forwards it to the supplier with its l
   });
 });
 
-/** A sale the demo's own Shopee store already brought. */
-async function saleFromConnectedStore(number: string): Promise<string> {
+async function demoTenantId(): Promise<string> {
   const [demo] = await database
     .select({ tenantId: member.organizationId })
     .from(member)
@@ -132,8 +138,14 @@ async function saleFromConnectedStore(number: string): Promise<string> {
   if (demo === undefined) {
     throw new Error("Demo account missing");
   }
+  return demo.tenantId;
+}
+
+/** A sale the demo's own Shopee store already brought. */
+async function saleFromConnectedStore(number: string): Promise<string> {
+  const tenantId = await demoTenantId();
   const store = await upsertStoreConnection(database, {
-    tenantId: demo.tenantId,
+    tenantId,
     marketplace: "shopee",
     externalShopId: storeShopId,
     shopName: "Loja Shopee de teste",
@@ -141,7 +153,7 @@ async function saleFromConnectedStore(number: string): Promise<string> {
     refreshTokenEnc: "e2e",
     expiresAt: null,
   });
-  const sale = await upsertMarketplaceOrder(database, demo.tenantId, store.id, {
+  const sale = await upsertMarketplaceOrder(database, tenantId, store.id, {
     externalOrderId: number,
     status: "paid",
     totalCents: 4_990,
@@ -187,6 +199,55 @@ test("sends the reseller to the order when the store already brought the sale ty
     .from(orders)
     .where(ilike(orders.externalOrderId, `%${number}`));
   expect(sales).toEqual([{ id: storeOrderId }]);
+});
+
+async function saleTypedByMistake(number: string): Promise<string> {
+  const product = await forwardableProduct(database);
+  if (product === undefined) {
+    throw new Error("Seed catalog missing");
+  }
+  const tenantId = await demoTenantId();
+  const manualStoreId = await ensureManualStore(database, tenantId, "shopee");
+  const sale = await recordManualOrder(database, tenantId, manualStoreId, {
+    externalOrderId: number,
+    buyerName: "Maria da Silva",
+    orderedAt: new Date(),
+    marketplaceFeeCents: 0,
+    items: [
+      {
+        supplierProductId: product.id,
+        title: product.title,
+        quantity: 1,
+        unitPriceCents: product.suggestedPriceCents,
+        costCents: product.costCents,
+      },
+    ],
+  });
+  return sale.orderId;
+}
+
+test("cancels a sale typed by mistake from its own page", async ({ page }) => {
+  mistakenOrderId = await saleTypedByMistake(`26123${Date.now()}US`);
+  await signIn(page, DEMO_USER);
+  await gotoHydrated(page, `/pedidos/${mistakenOrderId}`);
+  const open = page.getByRole("button", { name: "Cancelar venda" });
+  await open.click();
+  const dialog = page.getByRole("dialog", { name: "Cancelar esta venda?" });
+  await expect(dialog.getByText("a venda de lá continua como está")).toBeVisible();
+  await dialog.getByRole("button", { name: "Voltar" }).click();
+  await expect(dialog).toBeHidden();
+  await open.click();
+
+  await dialog.getByRole("button", { name: "Cancelar venda" }).click();
+
+  await expect(page.getByText("Venda cancelada", { exact: true })).toBeVisible();
+  await expect(dialog).toBeHidden();
+  await expect(open).toBeHidden();
+  const [order] = await database
+    .select({ status: orders.status })
+    .from(orders)
+    .where(eq(orders.id, mistakenOrderId));
+  expect(order?.status).toBe("cancelled");
 });
 
 test("fits a phone screen without sideways scrolling", async ({ page }) => {

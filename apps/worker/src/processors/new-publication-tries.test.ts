@@ -27,6 +27,7 @@ const { database } = environment;
 const APP_URL = "https://app.example.com";
 const SUPPLIER_TITLE = "Bolsa de Mão Feminina Pequena";
 const SUPPLIER_DESCRIPTION = "Bolsa de mão feminina com alça curta.";
+const ONE_MINUTE_IN_MS = 60_000;
 const cleanups: (() => Promise<void>)[] = [];
 let tenantId = "";
 let storeId = "";
@@ -71,6 +72,8 @@ async function earlierFailures(
   kind: ListingAiDraftKind,
   failure: { reason: ListingAiDraftFailure; times: number },
 ) {
+  // Dated on purpose: written an instant before, it could share the publication's millisecond.
+  const createdAt = new Date(Date.now() - ONE_MINUTE_IN_MS);
   await database.insert(schema.listingAiDrafts).values(
     Array.from({ length: failure.times }, () => ({
       tenantId,
@@ -81,6 +84,7 @@ async function earlierFailures(
       status: "failed" as const,
       failureReason: failure.reason,
       model: "test",
+      createdAt,
     })),
   );
 }

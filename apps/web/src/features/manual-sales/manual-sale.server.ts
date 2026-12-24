@@ -1,4 +1,5 @@
 import {
+  cancelTypedSale,
   ensureManualStore,
   getSellableProducts,
   listRecentManualSaleProductIds,
@@ -129,5 +130,14 @@ export async function recordManualSale(
     const orderId = error.details.existingOrderId;
     logger.info("manual_sale.already_recorded", { orderId, channel: sale.channel });
     return { status: "already_recorded", orderId, message: error.userMessage };
+  }
+}
+
+/** Cancels a sale typed by mistake and offers its units again on the reseller's ads. */
+export async function cancelManualSale(tenantId: string, orderId: string): Promise<void> {
+  const stockMoves = await cancelTypedSale(database, tenantId, orderId);
+  logger.info("manual_sale.cancelled", { orderId, stockMoves });
+  if (stockMoves > 0) {
+    await requestStockSync("manual_sale.stock_sync_deferred");
   }
 }
