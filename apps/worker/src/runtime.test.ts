@@ -3,6 +3,7 @@ import { createServer } from "node:net";
 import { loadRootEnvironmentFile } from "@sellbridge/shared/environment-file";
 import {
   ERP_STOCK_JOB_NAMES,
+  LABEL_FILE_RETENTION_JOB_NAME,
   QUEUE_NAMES,
   RETURN_DEADLINES_JOB_NAME,
   STOCK_SYNC_JOB_NAME,
@@ -91,6 +92,7 @@ const EXPECTED_SCHEDULES = [
   [QUEUE_NAMES.ticketAutoClose, "close-idle-tickets", HOUR_IN_MS],
   [QUEUE_NAMES.ticketAutoClose, RETURN_DEADLINES_JOB_NAME, 15 * MINUTE_IN_MS],
   [QUEUE_NAMES.serverLogRetention, "prune-server-logs", HOUR_IN_MS],
+  [QUEUE_NAMES.serverLogRetention, LABEL_FILE_RETENTION_JOB_NAME, HOUR_IN_MS],
   [QUEUE_NAMES.supplierApproval, "check-pending-suppliers", 15 * MINUTE_IN_MS],
   [QUEUE_NAMES.supplierAutoAccept, "accept-released-shipments", MINUTE_IN_MS],
   [QUEUE_NAMES.tokenRefresh, "refresh-expiring-tokens", 10 * MINUTE_IN_MS],

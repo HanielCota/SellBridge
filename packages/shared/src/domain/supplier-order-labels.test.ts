@@ -8,6 +8,7 @@ const record: LabelRecord = {
   labelWaitingSince: null,
   splitOrder: false,
   manualSale: false,
+  resellerLabelFormat: null,
   overdue: false,
 };
 
@@ -49,6 +50,19 @@ describe("supplierLabelState", () => {
 
     expect(supplierLabelState(typedIn)).toBeNull();
     expect(supplierLabelState({ ...typedIn, overdue: true })).toBeNull();
+  });
+
+  it("follows the file the reseller sent for a typed sale, also with two suppliers", () => {
+    const typedIn = {
+      ...record,
+      marketplace: "shopee",
+      manualSale: true,
+      resellerLabelFormat: "pdf",
+    } as const;
+
+    expect(supplierLabelState(typedIn)).toBe("pending");
+    expect(supplierLabelState({ ...typedIn, splitOrder: true })).toBe("pending");
+    expect(supplierLabelState({ ...typedIn, labelPrintCount: 1 })).toBe("printed");
   });
 
   it("has no label state once the parcel left", () => {

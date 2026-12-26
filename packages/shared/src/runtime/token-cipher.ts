@@ -1,5 +1,6 @@
 import { createCipheriv, createDecipheriv, randomBytes } from "node:crypto";
-import { configurationError, validationError } from "./errors.ts";
+import { parseEncryptionKey } from "./encryption-key.ts";
+import { validationError } from "./errors.ts";
 
 const ALGORITHM = "aes-256-gcm";
 const IV_BYTES = 12;
@@ -11,14 +12,6 @@ const VERSION = "v1";
  */
 const UNREADABLE_TOKEN_MESSAGE = "A conexão com a loja caiu. Conecte a loja de novo.";
 
-function parseKey(base64Key: string): Buffer {
-  const key = Buffer.from(base64Key, "base64");
-  if (key.length !== 32) {
-    throw configurationError("TOKEN_ENCRYPTION_KEY deve ter 32 bytes em base64");
-  }
-  return key;
-}
-
 export interface TokenCipher {
   encrypt(plaintext: string): string;
   decrypt(ciphertext: string): string;
@@ -29,7 +22,7 @@ export interface TokenCipher {
  * (base64url). The auth tag makes any tampering fail on decrypt.
  */
 export function createTokenCipher(base64Key: string): TokenCipher {
-  const key = parseKey(base64Key);
+  const key = parseEncryptionKey(base64Key);
 
   function encrypt(plaintext: string): string {
     const iv = randomBytes(IV_BYTES);

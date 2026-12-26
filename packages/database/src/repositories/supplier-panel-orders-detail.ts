@@ -21,6 +21,7 @@ import {
   supplierDeadlines,
   supplierTimingColumns,
 } from "./shipment-timing.ts";
+import { resellerLabelFormatSql, resellerLabelReplacedAtSql } from "./shipment-label-files.ts";
 import { splitOrderSql } from "./supplier-panel-orders-sql.ts";
 
 /** Each parcel item's first product photo (null without one) and whether its stock follows Bling. */
@@ -101,6 +102,8 @@ async function panelShipmentRow(
       supplierName: suppliers.name,
       splitOrder: splitOrderSql,
       manualSale: storeConnections.manual,
+      resellerLabelFormat: resellerLabelFormatSql,
+      resellerLabelReplacedAt: resellerLabelReplacedAtSql,
       preparationHold,
       /** The stored marketplace date, or the posting day of the admin cutoff rule. */
       dispatchDeadlineAt: effectiveDispatchDeadlineAt,
@@ -166,17 +169,14 @@ export async function getSupplierPanelShipment(
     shopName: row.shopName,
     buyerName: row.buyerName,
     receivableCents: receivable,
-    labelState: supplierLabelState({
-      ...shipment,
-      marketplace: row.marketplace,
-      overdue: entry.urgency === "overdue",
-      splitOrder: row.splitOrder,
-      manualSale: row.manualSale,
-    }),
+    labelState: supplierLabelState({ ...shipment, ...row, overdue: entry.urgency === "overdue" }),
     /** The order has another supplier's parcel: Mercado Livre's single label cannot serve it. */
     splitOrder: row.splitOrder,
     /** The reseller typed the sale in: no connected store holds its label. */
     manualSale: row.manualSale,
+    /** The label file the reseller sent for that sale; null while there is none. */
+    resellerLabelFormat: row.resellerLabelFormat,
+    resellerLabelReplacedAt: row.resellerLabelReplacedAt,
     supplierName: row.supplierName,
     ...supplierDeadlines(shipment, row),
     events,

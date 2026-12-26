@@ -25,6 +25,10 @@ import {
 import { conflictError, notFoundError, validationError } from "@sellbridge/shared/errors";
 import { HOLD_REFUSALS } from "@sellbridge/shared/receiving-rules";
 import {
+  forwardNeedsResellerLabel,
+  RESELLER_LABEL_REQUIRED,
+} from "@sellbridge/shared/reseller-label-file";
+import {
   outOfStockCancelAt,
   REFORWARD_BLOCK_MESSAGES,
   reforwardBlockFor,
@@ -59,6 +63,11 @@ import {
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
+import {
+  type ResellerLabelUpload,
+  resellerLabelFormatSql,
+  resellerLabelReplacedAtSql,
+} from "./shipment-label-files.ts";
 import { containsPattern } from "./sql/search-pattern.ts";
 import { type ForwardActor, supplierGroups } from "./supplier-groups.ts";
 import { hashSupplierToken, issueSupplierLink } from "./supplier-link.ts";
@@ -263,9 +272,13 @@ function detailShipments(database: Database, tenantId: string, orderId: string) 
       marketplaceDispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
       updatedAt: orderShipments.updatedAt,
       supplierTokenExpiresAt: orderShipments.supplierTokenExpiresAt,
+      /** The file the reseller sent for a sale typed by hand; null while there is none. */
+      resellerLabelFormat: resellerLabelFormatSql,
+      labelPrintCount: orderShipments.labelPrintCount,
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(and(eq(orderShipments.orderId, orderId), eq(orderShipments.tenantId, tenantId)))
     .orderBy(asc(orderShipments.createdAt));
@@ -290,7 +303,7 @@ function outOfStockCancelMoment(
 /** The store the order came from, still the tenant's. */
 async function orderStore(database: Database, tenantId: string, storeConnectionId: string) {
   const [store] = await database
-    .select({ marketplace: storeConnections.marketplace })
+    .select({ marketplace: storeConnections.marketplace, manualSale: storeConnections.manual })
     .from(storeConnections)
     .where(
       and(eq(storeConnections.id, storeConnectionId), eq(storeConnections.tenantId, tenantId)),
@@ -335,6 +348,8 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       marketplaceFeeCents: order.marketplaceFeeCents,
       sellerShippingCents: order.sellerShippingCents,
       marketplace: store.marketplace,
+      /** Typed in by hand: no connected store holds its label. */
+      manualSale: store.manualSale,
       /** Encrypted; the web app opens it for the forward form only (never sent as is). */
       shippingAddressEnc: order.shippingAddressEnc,
     },
@@ -364,7 +379,10 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
 export async function forwardOrder(
   database: Database,
   tenantId: string,
-  input: z.infer<typeof forwardOrderSchema> & { actor?: ForwardActor },
+  input: z.infer<typeof forwardOrderSchema> & {
+    actor?: ForwardActor;
+    label?: ResellerLabelUpload | null;
+  },
 ) {
   return database.transaction(async (transaction) => {
     const [order] = await transaction
@@ -382,7 +400,11 @@ export async function forwardOrder(
       .from(orderShipments)
       .where(eq(orderShipments.orderId, order.id));
     if (existing.length) throw conflictError("Este pedido já foi encaminhado");
-    await refuseAddressOfOtherMarketplaces(transaction, order.storeConnectionId, input.address);
+    const [store] = await transaction
+      .select({ marketplace: storeConnections.marketplace, manualSale: storeConnections.manual })
+      .from(storeConnections)
+      .where(eq(storeConnections.id, order.storeConnectionId));
+    refuseAddressOfOtherMarketplaces(store?.marketplace ?? null, input.address);
 
     const grouped = await supplierGroups(transaction, tenantId, order.id);
     return createFulfillmentParcels(
@@ -393,23 +415,35 @@ export async function forwardOrder(
         address: input.address,
         notes: input.notes,
         actor: input.actor ?? "reseller",
+        label: forwardLabel(store, grouped, input.label ?? null),
       },
       grouped,
     );
   });
 }
 
+/** The label to keep with the parcel; refuses a typed sale that needs one and came without it. */
+function forwardLabel(
+  store: { marketplace: string; manualSale: boolean } | undefined,
+  groups: Awaited<ReturnType<typeof supplierGroups>>,
+  label: ResellerLabelUpload | null,
+): ResellerLabelUpload | null {
+  const catalogKinds = [...groups.values()].flatMap((lines) =>
+    lines[0] === undefined ? [] : [lines[0].catalogKind],
+  );
+  if (store === undefined || !forwardNeedsResellerLabel({ ...store, catalogKinds })) {
+    return null;
+  }
+  if (label === null) throw validationError(RESELLER_LABEL_REQUIRED);
+  return label;
+}
+
 /** Only a Shopee order may go without a district: the request schema lets it through for all. */
-async function refuseAddressOfOtherMarketplaces(
-  transaction: Transaction,
-  storeConnectionId: string,
+function refuseAddressOfOtherMarketplaces(
+  marketplace: string | null,
   address: z.infer<typeof forwardOrderSchema>["address"],
-): Promise<void> {
-  const [store] = await transaction
-    .select({ marketplace: storeConnections.marketplace })
-    .from(storeConnections)
-    .where(eq(storeConnections.id, storeConnectionId));
-  const parsed = deliveryAddressSchemaFor(store?.marketplace ?? null).safeParse(address);
+): void {
+  const parsed = deliveryAddressSchemaFor(marketplace).safeParse(address);
   if (parsed.success) return;
   throw validationError(parsed.error.issues[0]?.message ?? "Confira o endereço de entrega");
 }
@@ -572,6 +606,8 @@ export async function getSupplierShipment(database: Database, token: string) {
       orderStatus: orders.status,
       marketplace: storeConnections.marketplace,
       manualSale: storeConnections.manual,
+      resellerLabelFormat: resellerLabelFormatSql,
+      resellerLabelReplacedAt: resellerLabelReplacedAtSql,
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       preparationHold: timing.preparationHold,
@@ -616,6 +652,8 @@ export async function getSupplierShipment(database: Database, token: string) {
     preparationHold: row.preparationHold,
     marketplace: row.marketplace,
     manualSale: row.manualSale,
+    resellerLabelFormat: row.resellerLabelFormat,
+    resellerLabelReplacedAt: row.resellerLabelReplacedAt,
     supplierName: row.supplierName,
     ...timing.supplierDeadlines(shipment, row),
     events,

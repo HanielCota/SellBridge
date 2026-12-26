@@ -72,6 +72,7 @@ import {
   orderCheckJobId,
   orderCheckJobSchema,
   pingQueueConnection,
+  LABEL_FILE_RETENTION_JOB_NAME,
   PUBLISH_JOB_OPTIONS,
   QUEUE_NAMES,
   releaseFinishedJob,
@@ -122,6 +123,7 @@ import { runPaymentRounds } from "./processors/payment-rounds.ts";
 import { createSupplierPaymentProcessor } from "./processors/supplier-payments.ts";
 import { createReturnDeadlinesProcessor } from "./processors/return-deadlines.ts";
 import { createTicketAutoCloseProcessor } from "./processors/ticket-auto-close.ts";
+import { createLabelFileRetentionProcessor } from "./processors/label-file-retention.ts";
 import { createServerLogRetentionProcessor } from "./processors/server-log-retention.ts";
 import { createSupplierApprovalProcessor } from "./processors/supplier-approval.ts";
 import { createSupplierAutoAcceptProcessor } from "./processors/supplier-auto-accept.ts";
@@ -1012,6 +1014,7 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.webhookSweep, WEBHOOK_EVENT_PRUNE_JOB, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, "close-idle-tickets", 60 * 60 * 1000);
   await scheduleRecurring(queues.serverLogRetention, "prune-server-logs", 60 * 60 * 1000);
+  await scheduleRecurring(queues.serverLogRetention, LABEL_FILE_RETENTION_JOB_NAME, 60 * 60 * 1000);
   await scheduleRecurring(queues.ticketClose, RETURN_DEADLINES_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierAutoAccept, "accept-released-shipments", 60 * 1000);
@@ -1065,10 +1068,13 @@ function deployVersion(): string {
 
 function serverLogRetentionWorker(context: WorkerContext): Worker {
   const processRetention = createServerLogRetentionProcessor({ database: context.database });
-  return tracedWorker(QUEUE_NAMES.serverLogRetention, async () => processRetention(), {
-    connection: context.connection,
-    concurrency: 1,
-  });
+  const processLabelFiles = createLabelFileRetentionProcessor({ database: context.database });
+  return tracedWorker(
+    QUEUE_NAMES.serverLogRetention,
+    async (job) =>
+      job.name === LABEL_FILE_RETENTION_JOB_NAME ? processLabelFiles() : processRetention(),
+    { connection: context.connection, concurrency: 1 },
+  );
 }
 
 function observeWorkers(workers: readonly Worker[], runningJobs: RunningJobs): void {

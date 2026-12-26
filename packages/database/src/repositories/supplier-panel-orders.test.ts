@@ -6,6 +6,7 @@ import {
   orderItems,
   orders,
   orderShipments,
+  shipmentLabelFiles,
   shipmentEvents,
   shipmentInvoices,
   shipmentPayments,
@@ -18,6 +19,7 @@ import {
   createTestTenantPair,
   testAddress,
   testCpf,
+  testLabelUpload,
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { noteSupplierEmailFailed } from "./auto-forward.ts";
@@ -86,6 +88,7 @@ async function forwardedShipment(
     orderId: order.id,
     address: testAddress,
     notes: "",
+    label: testLabelUpload(),
   });
   if (link === undefined) throw new Error("No shipment");
   // Backdate the forward so each parcel has a different deadline.
@@ -758,9 +761,31 @@ describe("label records", () => {
     expect(row).toMatchObject({ labelState: "pending", splitOrder: false });
   });
 
-  it("gives no label to a Shopee sale the reseller typed in, and says so", async () => {
+  it("lists a sale the reseller typed in by the label file she sent", async () => {
     const manualStore = await ensureManualStore(database, tenants.tenantA, "shopee");
     const mine = await forwardedShipment({ storeId: manualStore });
+    const search = {
+      supplierId: supplier.supplierId,
+      tab: "todo",
+      query: mine.order.externalOrderId,
+      page: 1,
+    } as const;
+
+    const toPrint = await listSupplierShipments(database, { ...search, label: "pending" });
+    const printed = await listSupplierShipments(database, { ...search, label: "printed" });
+
+    expect(toPrint.items).toMatchObject([
+      { labelState: "pending", manualSale: true, resellerLabelFormat: "pdf" },
+    ]);
+    expect(printed.items).toEqual([]);
+  });
+
+  it("gives no label to a typed Shopee sale without the reseller's file, and says so", async () => {
+    const manualStore = await ensureManualStore(database, tenants.tenantA, "shopee");
+    const mine = await forwardedShipment({ storeId: manualStore });
+    await database
+      .delete(shipmentLabelFiles)
+      .where(eq(shipmentLabelFiles.shipmentId, mine.shipmentId));
     const search = {
       supplierId: supplier.supplierId,
       tab: "todo",

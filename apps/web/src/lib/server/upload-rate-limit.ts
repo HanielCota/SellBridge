@@ -31,6 +31,12 @@ export const OWN_COVER_UPLOAD_BUDGET: UploadBudget = {
   windowMilliseconds: TEN_MINUTES,
 };
 
+/** Labels of typed sales: a morning's worth of orders, each with a try or two. */
+export const RESELLER_LABEL_UPLOAD_BUDGET: UploadBudget = {
+  maxRequests: 60,
+  windowMilliseconds: TEN_MINUTES,
+};
+
 export interface UploadLimiter {
   /** Counts one upload for `key`; false when the budget for the window is spent. */
   take(key: string, now?: Date): boolean;
@@ -67,6 +73,7 @@ export const supportUploads = createUploadLimiter(SUPPORT_UPLOAD_BUDGET);
 export const avatarUploads = createUploadLimiter(AVATAR_UPLOAD_BUDGET);
 export const productImageUploads = createUploadLimiter(PRODUCT_IMAGE_UPLOAD_BUDGET);
 export const ownCoverUploads = createUploadLimiter(OWN_COVER_UPLOAD_BUDGET);
+export const resellerLabelUploads = createUploadLimiter(RESELLER_LABEL_UPLOAD_BUDGET);
 
 /**
  * Refuses with 429 when the account spent its budget: before the body is read for the photo,

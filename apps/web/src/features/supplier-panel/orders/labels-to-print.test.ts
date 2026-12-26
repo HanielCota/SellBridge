@@ -5,6 +5,7 @@ function row(patch: Partial<LabelWaitRow> = {}): LabelWaitRow {
   return {
     status: "accepted",
     marketplace: "mercado_livre",
+    resellerLabelFormat: null,
     labelState: "pending",
     orderStatus: "paid",
     preparationHold: null,
@@ -44,5 +45,14 @@ describe("waitsForSingleLabel", () => {
     expect(waitsForSingleLabel(row({ marketplace: "tiktok_shop" }))).toBe(true);
     expect(waitsForSingleLabel(row({ marketplace: "shopee" }))).toBe(false);
     expect(waitsForSingleLabel(row())).toBe(false);
+  });
+});
+
+describe("a label the reseller sent", () => {
+  it("joins the batch even on a TikTok Shop sale, whose own label prints one at a time", () => {
+    const sent = row({ marketplace: "tiktok_shop", resellerLabelFormat: "pdf" });
+
+    expect(waitsForBatchLabel(sent)).toBe(true);
+    expect(waitsForSingleLabel(sent)).toBe(false);
   });
 });

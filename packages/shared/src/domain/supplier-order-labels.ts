@@ -1,4 +1,4 @@
-import type { FulfillmentStatus } from "../schemas/fulfillment.ts";
+import type { FulfillmentStatus, LabelFormat } from "../schemas/fulfillment.ts";
 
 /**
  * Where a parcel's marketplace label stands for the supplier, from the label records kept on the
@@ -57,7 +57,7 @@ export function individualLabelMessage(marketplace: string): string | null {
 export const MANUAL_SALE_LABEL = {
   title: "Peça a etiqueta ao revendedor",
   description:
-    "O revendedor registrou esta venda à mão, então a etiqueta não sai pelo SellBridge. Peça a ele o PDF da etiqueta do pedido.",
+    "O revendedor registrou esta venda à mão e ainda não enviou a etiqueta. Peça a ele para enviar o arquivo na página do pedido: ele aparece aqui para imprimir.",
 } as const;
 
 /** Steps where the label still matters: once the parcel leaves, it was already used. */
@@ -68,28 +68,40 @@ export const LABEL_STATUSES = [
   "ready",
 ] as const satisfies readonly FulfillmentStatus[];
 
-export interface LabelRecord {
+/** What decides where a parcel's label comes from. */
+export interface LabelSource {
   marketplace: string;
+  /** The order, or the marketplace cart it was bought in, has another supplier's parcel too. */
+  splitOrder: boolean;
+  /** The reseller typed the sale in: no connected store to ask the label from. */
+  manualSale: boolean;
+  /** The label file the reseller sent for this parcel of a typed sale; null without one. */
+  resellerLabelFormat: LabelFormat | null;
+}
+
+/**
+ * Whether the supplier prints this parcel's label here: the marketplace's, or on a sale typed in
+ * by hand the file the reseller sent, one per parcel even when two suppliers share the sale.
+ */
+export function hasPrintableLabel(source: LabelSource): boolean {
+  if (source.manualSale) {
+    return source.resellerLabelFormat !== null;
+  }
+  return isLabelMarketplace(source.marketplace) && !source.splitOrder;
+}
+
+export interface LabelRecord extends LabelSource {
   status: FulfillmentStatus;
   labelPrintCount: number;
   labelWaitingSince: Date | null;
   /** Whether the parcel's next step is past its time. */
   overdue: boolean;
-  /** The order, or the marketplace cart it was bought in, has another supplier's parcel too. */
-  splitOrder: boolean;
-  /** The reseller typed the sale in: no connected store to ask the label from. */
-  manualSale: boolean;
 }
 
-/** The label state of a parcel; null when there is no marketplace label to speak of. */
+/** The label state of a parcel; null when there is no label to print here. */
 export function supplierLabelState(record: LabelRecord): SupplierLabelState | null {
   const statuses: readonly FulfillmentStatus[] = LABEL_STATUSES;
-  if (
-    !isLabelMarketplace(record.marketplace) ||
-    !statuses.includes(record.status) ||
-    record.splitOrder ||
-    record.manualSale
-  ) {
+  if (!hasPrintableLabel(record) || !statuses.includes(record.status)) {
     return null;
   }
   if (record.labelPrintCount > 0) {

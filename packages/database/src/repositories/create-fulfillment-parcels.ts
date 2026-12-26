@@ -2,6 +2,7 @@ import type { DeliveryAddress } from "@sellbridge/shared/schemas";
 import type { Transaction } from "../client.ts";
 import { orderShipments, shipmentEvents } from "../schema/index.ts";
 import { FORWARD_CREDIT, type ForwardActor, type supplierGroups } from "./supplier-groups.ts";
+import { type ResellerLabelUpload, saveNewParcelLabel } from "./shipment-label-files.ts";
 import { issueSupplierLink } from "./supplier-link.ts";
 
 type Groups = Awaited<ReturnType<typeof supplierGroups>>;
@@ -13,6 +14,8 @@ interface ParcelContext {
   address: DeliveryAddress;
   notes: string;
   actor: ForwardActor;
+  /** The label of a sale typed by hand, kept with its one parcel. */
+  label: ResellerLabelUpload | null;
 }
 
 async function recordCreation(context: ParcelContext, shipmentId: string, own: boolean) {
@@ -59,6 +62,8 @@ async function createParcel(context: ParcelContext, supplierId: string, lines: L
     .returning({ id: orderShipments.id });
   if (shipment === undefined) throw new Error("Não foi possível preparar o envio.");
   await recordCreation(context, shipment.id, own);
+  if (context.label !== null)
+    await saveNewParcelLabel(context.transaction, shipment.id, context.label);
   if (link === null) return null;
   return { shipmentId: shipment.id, supplierId, token: link.token };
 }

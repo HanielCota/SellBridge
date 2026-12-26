@@ -138,7 +138,9 @@ function PrintLabelsButton({
         open={choosing}
         onOpenChange={setChoosing}
         count={printable.length}
-        shopeeCount={printable.filter((row) => row.marketplace === "shopee").length}
+        shopeeCount={
+          printable.filter((row) => row.marketplace === "shopee" && !row.manualSale).length
+        }
         labels={labels}
         onPrint={print}
       />

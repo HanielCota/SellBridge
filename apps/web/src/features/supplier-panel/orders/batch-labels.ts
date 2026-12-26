@@ -27,6 +27,8 @@ export interface LabelFile {
   labelCount: number;
   format: LabelFormat;
   contentBase64: string;
+  /** The order of a label file the reseller sent herself; null for the marketplace's files. */
+  sentForOrder: string | null;
 }
 
 export interface BatchLabelsReport {
@@ -47,23 +49,25 @@ export interface LabelCandidate {
   shopName: string;
   marketplace: string;
   manualSale: boolean;
+  resellerLabelFormat: LabelFormat | null;
   preparationHold: PreparationHold | null;
 }
 
-/**
- * Why a selected parcel's label will not be asked for, read before any marketplace call so the
- * reason is plain. Null: ask the marketplace.
- */
-export function labelRefusal(
-  candidate: LabelCandidate | undefined,
-  format: LabelFormat,
-): string | null {
-  if (candidate === undefined) {
-    return "Pedido fora da sua lista. Atualize a página.";
-  }
-  if (candidate.manualSale) {
+/** Why the reseller's own file, on a sale typed by hand, does not suit this print; null: it does. */
+function sentLabelRefusal(candidate: LabelCandidate, format: LabelFormat): string | null {
+  if (candidate.resellerLabelFormat === null) {
     return MANUAL_SALE_LABEL.description;
   }
+  if (candidate.resellerLabelFormat === format) {
+    return null;
+  }
+  return format === "zpl"
+    ? "O revendedor enviou esta etiqueta em PDF. Para imprimir esta, escolha a impressora comum."
+    : "O revendedor enviou esta etiqueta para impressora Zebra. Para imprimir esta, escolha a impressora térmica.";
+}
+
+/** Why the marketplace has no label for this print; null: it does. */
+function marketplaceLabelRefusal(candidate: LabelCandidate, format: LabelFormat): string | null {
   if (!isBatchLabelMarketplace(candidate.marketplace)) {
     return (
       individualLabelMessage(candidate.marketplace) ??
@@ -72,6 +76,26 @@ export function labelRefusal(
   }
   if (format !== "pdf" && candidate.marketplace !== ZPL_LABEL_MARKETPLACE) {
     return "A Shopee entrega a etiqueta só em PDF. Para imprimir esta, escolha a impressora comum.";
+  }
+  return null;
+}
+
+/**
+ * Why a selected parcel's label will not be printed, read before any marketplace call so the
+ * reason is plain. Null: print it.
+ */
+export function labelRefusal(
+  candidate: LabelCandidate | undefined,
+  format: LabelFormat,
+): string | null {
+  if (candidate === undefined) {
+    return "Pedido fora da sua lista. Atualize a página.";
+  }
+  const sourceRefusal = candidate.manualSale
+    ? sentLabelRefusal(candidate, format)
+    : marketplaceLabelRefusal(candidate, format);
+  if (sourceRefusal !== null) {
+    return sourceRefusal;
   }
   if (isShippingBlocked(candidate.orderStatus)) {
     return "Venda sem liberação para envio.";
@@ -86,7 +110,10 @@ export function labelRefusal(
   return null;
 }
 
-/** The selected parcels split into refusals and, per reseller store, the ones to print. */
+/**
+ * The selected parcels split into refusals, the ones whose label the reseller sent, and, per
+ * reseller store, the ones to ask the marketplace for.
+ */
 export function planLabelBatch(
   shipmentIds: readonly string[],
   candidates: readonly LabelCandidate[],
@@ -105,7 +132,7 @@ export function planLabelBatch(
     printable.push(candidate);
   }
   const stores = new Map<string, LabelCandidate[]>();
-  for (const candidate of printable) {
+  for (const candidate of printable.filter((item) => !item.manualSale)) {
     const group = stores.get(candidate.storeId);
     if (group === undefined) {
       stores.set(candidate.storeId, [candidate]);
@@ -113,5 +140,9 @@ export function planLabelBatch(
     }
     group.push(candidate);
   }
-  return { refused, stores: [...stores.values()] };
+  return {
+    refused,
+    sent: printable.filter((candidate) => candidate.manualSale),
+    stores: [...stores.values()],
+  };
 }

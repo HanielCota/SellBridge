@@ -21,6 +21,7 @@ import {
   createTestUsers,
   testAddress,
   testStoreInput,
+  testLabelUpload,
 } from "../testing/fixtures.ts";
 import { forwardOrder } from "./fulfillment.ts";
 import { recordManualOrder, upsertMarketplaceOrder } from "./orders.ts";
@@ -123,6 +124,7 @@ async function addParcel(orderId: string, status: FulfillmentStatus): Promise<st
 /** A parcel forwarded and paid to the supplier, by the same steps the screens take. */
 async function payParcel(orderId: string): Promise<string> {
   const [link] = await forwardOrder(database, tenantId, {
+    label: testLabelUpload(),
     orderId,
     address: testAddress,
     notes: "",

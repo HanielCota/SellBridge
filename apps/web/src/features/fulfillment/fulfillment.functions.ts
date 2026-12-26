@@ -13,6 +13,7 @@ import {
   supplierTokenSchema,
 } from "@sellbridge/shared/schemas";
 import { resolvePeriod } from "@sellbridge/shared/period-range";
+import { labelBase64Schema } from "@sellbridge/shared/reseller-label-file";
 import { createServerFn } from "@tanstack/react-start";
 import { setResponseHeader } from "@tanstack/react-start/server";
 import { z } from "zod";
@@ -20,6 +21,7 @@ import { blockedContactLogging } from "@/lib/server/blocked-contact-logging";
 import { database } from "@/lib/server/database";
 import { publicMiddleware, tenantMiddleware } from "@/lib/server/middleware";
 import { loadFulfillmentDetail } from "./fulfillment-detail.server";
+import { changeResellerLabel } from "./reseller-label.server";
 import { listOperationsWithPayments } from "./operations-list.server";
 import { forwardAndNotify } from "./forward.server";
 import { writeShipmentUpdate } from "./shipments.server";
@@ -44,8 +46,13 @@ export const getFulfillmentFn = createServerFn({ method: "GET" })
   .handler(({ context, data }) => loadFulfillmentDetail(context.tenantId, data.orderId));
 export const forwardOrderFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])
-  .validator(forwardRequestSchema)
+  .validator(forwardRequestSchema.and(z.object({ labelBase64: labelBase64Schema.optional() })))
   .handler(({ context, data }) => forwardAndNotify(context.tenantId, data));
+/** Adds or changes the label file of a typed sale's parcel that has not left. */
+export const changeResellerLabelFn = createServerFn({ method: "POST" })
+  .middleware([tenantMiddleware])
+  .validator(z.object({ orderId: z.uuid(), shipmentId: z.uuid(), labelBase64: labelBase64Schema }))
+  .handler(({ context, data }) => changeResellerLabel(context.tenantId, data));
 export const updateShipmentFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware, blockedContactLogging("seller_app")])
   .validator(shipmentUpdateSchema)
