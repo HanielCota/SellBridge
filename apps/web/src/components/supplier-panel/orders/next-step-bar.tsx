@@ -56,7 +56,7 @@ function PrintAllButton({
         open={choosing}
         onOpenChange={setChoosing}
         count={rows.length}
-        shopeeCount={rows.filter((row) => row.marketplace === "shopee").length}
+        shopeeCount={rows.filter((row) => row.marketplace === "shopee" && !row.manualSale).length}
         labels={labels}
         onPrint={print}
       />

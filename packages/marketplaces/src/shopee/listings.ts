@@ -163,6 +163,15 @@ async function findExisting(context: ShopeeContext, store: StoreCredentials, sku
   return result.item_id_list[0];
 }
 
+/** The item a publication created, found by the SKU made from its key; undefined when none was. */
+export async function findPublishedItem(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  idempotencyKey: string,
+): Promise<number | undefined> {
+  return findExisting(context, store, publicationSku(idempotencyKey));
+}
+
 /**
  * The item does not exist yet when add_item answers "Item status error", so the refusal is about
  * the shop, not an item (see SHOPEE_SHOP_CANNOT_LIST_MESSAGE).

@@ -3,6 +3,7 @@ import { createServer } from "node:net";
 import { loadRootEnvironmentFile } from "@sellbridge/shared/environment-file";
 import {
   ERP_STOCK_JOB_NAMES,
+  LABEL_FILE_RETENTION_JOB_NAME,
   QUEUE_NAMES,
   RETURN_DEADLINES_JOB_NAME,
   STOCK_SYNC_JOB_NAME,
@@ -12,6 +13,7 @@ import { Queue } from "bullmq";
 import { and, eq, gte } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXPIRED_STORE_RECOVERY_JOB } from "./processors/expired-store-recovery.ts";
+import { LEFTOVER_COVER_LISTINGS_JOB } from "./processors/leftover-cover-listings.ts";
 import {
   ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
   ORDER_CHECK_DISPATCH_JOB,
@@ -91,6 +93,7 @@ const EXPECTED_SCHEDULES = [
   [QUEUE_NAMES.ticketAutoClose, "close-idle-tickets", HOUR_IN_MS],
   [QUEUE_NAMES.ticketAutoClose, RETURN_DEADLINES_JOB_NAME, 15 * MINUTE_IN_MS],
   [QUEUE_NAMES.serverLogRetention, "prune-server-logs", HOUR_IN_MS],
+  [QUEUE_NAMES.serverLogRetention, LABEL_FILE_RETENTION_JOB_NAME, HOUR_IN_MS],
   [QUEUE_NAMES.supplierApproval, "check-pending-suppliers", 15 * MINUTE_IN_MS],
   [QUEUE_NAMES.supplierAutoAccept, "accept-released-shipments", MINUTE_IN_MS],
   [QUEUE_NAMES.tokenRefresh, "refresh-expiring-tokens", 10 * MINUTE_IN_MS],
@@ -234,13 +237,13 @@ describe("startWorker", () => {
     TEST_TIMEOUT_IN_MS,
   );
 
-  it(
-    "queues the expired store recovery once, under its fixed id",
-    async () => {
+  it.each([EXPIRED_STORE_RECOVERY_JOB, LEFTOVER_COVER_LISTINGS_JOB])(
+    "queues %s once, under its fixed id",
+    async (name) => {
       running = await startTestWorker();
 
-      const job = await queueNamed(QUEUE_NAMES.tokenRefresh).getJob(EXPIRED_STORE_RECOVERY_JOB);
-      expect(job?.name).toBe(EXPIRED_STORE_RECOVERY_JOB);
+      const job = await queueNamed(QUEUE_NAMES.tokenRefresh).getJob(name);
+      expect(job?.name).toBe(name);
       expect(job?.opts.attempts).toBe(3);
     },
     TEST_TIMEOUT_IN_MS,

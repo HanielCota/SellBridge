@@ -12,6 +12,7 @@ import type { z } from "zod";
 import { database } from "@/lib/server/database";
 import { environment } from "@/lib/server/environment";
 import { sendEmail } from "@/lib/server/mailer";
+import { resellerLabelUpload } from "./reseller-label.server";
 
 /** A parcel just forwarded: its supplier link, and whether it already went out by e-mail. */
 export interface ForwardedLink {
@@ -41,14 +42,18 @@ async function acceptForSuppliers(orderId: string): Promise<void> {
 
 /**
  * The reseller's forward, plus an e-mail with the link to every supplier that has an order
- * e-mail (item 21.b). The e-mail never undoes the forward: a failed one is noted in the parcel's
+ * e-mail (item 21.b). A sale typed by hand brings its label file, kept for the supplier. The e-mail never undoes the forward: a failed one is noted in the parcel's
  * history and the reseller shares the link by hand, as before. Logs carry ids only.
  */
 export async function forwardAndNotify(
   tenantId: string,
-  input: z.infer<typeof forwardOrderSchema>,
+  {
+    labelBase64,
+    ...input
+  }: z.infer<typeof forwardOrderSchema> & { labelBase64?: string | undefined },
 ): Promise<ForwardedLink[]> {
-  const links = await forwardOrder(database, tenantId, input);
+  const label = labelBase64 === undefined ? null : resellerLabelUpload(tenantId, labelBase64);
+  const links = await forwardOrder(database, tenantId, { ...input, label });
   await acceptForSuppliers(input.orderId);
   await noticeReceivingAccountWaits(links.map((link) => link.shipmentId));
   const recipients = await forwardRecipients(

@@ -13,14 +13,22 @@ interface SummaryItem {
 export function ForwardSummary({
   address,
   items,
+  labelFileName,
   onEdit,
 }: {
   address: DeliveryAddress;
   items: readonly SummaryItem[];
+  /** The label file that goes along with a sale typed by hand; null when none does. */
+  labelFileName: string | null;
   onEdit: (step: ForwardStepId) => void;
 }) {
   return (
     <dl className="divide-y rounded-2xl bg-muted text-sm">
+      {labelFileName === null ? null : (
+        <SummaryRow label="Etiqueta que vai junto" onEdit={() => onEdit("label")}>
+          {labelFileName}
+        </SummaryRow>
+      )}
       <SummaryRow label="Destinatário" onEdit={() => onEdit("recipient")}>
         {address.recipient}
       </SummaryRow>

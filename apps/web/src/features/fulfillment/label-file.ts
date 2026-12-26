@@ -11,8 +11,8 @@ export const LABEL_FILE_ACCEPT =
   ".pdf,.zpl,.txt,.jpg,.jpeg,.png,.webp,application/pdf,text/plain,image/jpeg,image/png,image/webp";
 
 /**
- * The buyer's address from a shipping label file, read in the browser: the address never leaves
- * the reseller's machine. Text PDFs, ZPL and TXT are read directly; photos and scanned PDFs by OCR.
+ * The buyer's address from a shipping label file, read in the browser: reading sends nothing
+ * (only a typed sale's file goes to the server, when the reseller forwards it). Text PDFs, ZPL and TXT are read directly; photos and scanned PDFs by OCR.
  */
 export async function readLabelAddress(file: File): Promise<LabelAddress> {
   if (file.size > MAX_LABEL_BYTES) {
@@ -21,7 +21,8 @@ export async function readLabelAddress(file: File): Promise<LabelAddress> {
     );
   }
   if (isPdf(file)) return readPdfAddress(file);
-  if (isImage(file)) return parseShippingLabel(await recognizeText([await imageToCanvas(file)]));
+  if (isLabelImage(file))
+    return parseShippingLabel(await recognizeText([await imageToCanvas(file)]));
   if (isTextFile(file)) {
     const text = await file.text();
     return parseShippingLabel(isZpl(text) ? zplToText(text) : text);
@@ -46,7 +47,12 @@ function isPdf(file: File): boolean {
   return file.type === "application/pdf" || file.name.toLowerCase().endsWith(".pdf");
 }
 
-function isImage(file: File): boolean {
+/** Text that is not ZPL: it holds the address but no label to print. */
+export async function isPlainTextLabel(file: File): Promise<boolean> {
+  return isTextFile(file) && !isZpl(await file.text());
+}
+
+export function isLabelImage(file: File): boolean {
   return /^image\/(jpeg|png|webp)$/.test(file.type) || /\.(jpe?g|png|webp)$/i.test(file.name);
 }
 

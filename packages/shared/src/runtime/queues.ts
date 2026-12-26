@@ -250,6 +250,8 @@ export const WEBHOOK_EVENT_JOB_NAME = "webhook";
 export const STORE_ORDER_CATCH_UP_JOB_NAME = "order-catch-up";
 /** The return deadlines round, sharing the ticket queue: both are slow sweeps of deadlines. */
 export const RETURN_DEADLINES_JOB_NAME = "close-overdue-returns";
+/** The resellers' label files past their time, in the queue that cleans the server logs. */
+export const LABEL_FILE_RETENTION_JOB_NAME = "delete-finished-label-files";
 
 /**
  * Webhook processing: marketplaces expect a quick 200, the real work is retried here.

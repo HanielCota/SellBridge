@@ -77,6 +77,7 @@ function issueLabel(details: AdminEventDetails | null): string {
  */
 export const IMPERSONATED_ACTION_COPY: Readonly<Record<string, string>> = {
   forwardOrderFn: "encaminhou um pedido",
+  changeResellerLabelFn: "trocou a etiqueta enviada de um pacote",
   restartOwnShipmentFn: "retomou a preparação do próprio envio",
   reforwardShipmentFn: "reencaminhou um envio",
   updateShipmentFn: "atualizou um envio",

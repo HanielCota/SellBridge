@@ -32,6 +32,9 @@ vi.mock("@sellbridge/database/repositories", () => ({
   recordLabelsWaiting: mocks.recordLabelsWaiting,
 }));
 vi.mock("@/lib/server/database", () => ({ database: {} }));
+vi.mock("@/lib/server/environment", () => ({
+  environment: { TOKEN_ENCRYPTION_KEY: Buffer.alloc(32, 7).toString("base64") },
+}));
 vi.mock("@/lib/server/app-origin", () => ({ appOriginFor: () => "https://app.example.test" }));
 vi.mock("@/lib/server/tenant-session", () => ({
   requireSellerRequest: async () => ({ tenantId: "tenant" }),

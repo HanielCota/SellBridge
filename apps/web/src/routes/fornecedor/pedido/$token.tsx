@@ -1,8 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supplierPanelOrderPath } from "@sellbridge/shared/supplier-order-email";
 import { createFileRoute } from "@tanstack/react-router";
-import { isLabelMarketplace } from "@sellbridge/shared/supplier-order-labels";
-import { ManualSaleLabelNotice } from "@/components/fulfillment/split-order-notice";
+import { isLabelMarketplace, LABEL_STATUSES } from "@sellbridge/shared/supplier-order-labels";
+import type { FulfillmentStatus, LabelFormat } from "@sellbridge/shared/schemas";
+import { supplierLabelButton } from "@/features/fulfillment/supplier-label-button";
+import { TypedSaleLabelNotice } from "@/components/fulfillment/split-order-notice";
 import { useState } from "react";
 import { InlineFormError } from "@/components/form/inline-form-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -152,18 +154,47 @@ function PanelInviteNotice({ token }: { token: string }) {
   );
 }
 
-function MarketplaceLabelForm({ token, orderId }: { token: string; orderId: string }) {
+const labelStatuses: readonly FulfillmentStatus[] = LABEL_STATUSES;
+
+/** The marketplace's label, or the reseller's file on a sale typed by hand, while it is open. */
+function linkShowsLabel(shipment: {
+  manualSale: boolean;
+  marketplace: string;
+  address: unknown;
+  resellerLabelFormat: LabelFormat | null;
+}): boolean {
+  if (shipment.manualSale) {
+    return shipment.resellerLabelFormat !== null && shipment.address !== null;
+  }
+  return isLabelMarketplace(shipment.marketplace);
+}
+
+function LabelForm({
+  token,
+  shipment,
+}: {
+  token: string;
+  shipment: {
+    orderId: string;
+    manualSale: boolean;
+    resellerLabelFormat: LabelFormat | null;
+    labelPrintCount: number;
+  };
+}) {
+  const buttonText = shipment.manualSale
+    ? supplierLabelButton(shipment.resellerLabelFormat, shipment.labelPrintCount > 0)
+    : "Baixar etiqueta do marketplace";
   return (
     // A form post keeps the token out of the URL, the history and the access logs.
     <form
       method="post"
-      action={`/api/pedidos/${orderId}/etiqueta`}
+      action={`/api/pedidos/${shipment.orderId}/etiqueta`}
       target="_blank"
       rel="noopener noreferrer"
     >
       <input type="hidden" name="token" value={token} />
       <Button type="submit" variant="outline">
-        Baixar etiqueta do marketplace
+        {buttonText}
       </Button>
     </form>
   );
@@ -171,9 +202,7 @@ function MarketplaceLabelForm({ token, orderId }: { token: string; orderId: stri
 
 function SupplierOrderPage() {
   const { token } = Route.useParams();
-  const client = useQueryClient();
-  const shipmentQuery = supplierShipmentQueryOptions(token);
-  const query = useQuery(shipmentQuery);
+  const query = useQuery(supplierShipmentQueryOptions(token));
   if (query.isPending) {
     return (
       <SupplierPageFrame>
@@ -197,7 +226,18 @@ function SupplierOrderPage() {
       </SupplierPageFrame>
     );
   }
-  const shipment = query.data.shipment;
+  return <LinkedOrder token={token} shipment={query.data.shipment} />;
+}
+
+type LinkedShipment = Extract<
+  Awaited<
+    ReturnType<typeof import("@/features/fulfillment/fulfillment.functions").getSupplierShipmentFn>
+  >,
+  { access: "link" }
+>["shipment"];
+
+function LinkedOrder({ token, shipment }: { token: string; shipment: LinkedShipment }) {
+  const client = useQueryClient();
   const blocked = isPreparationStopped(shipment);
   const hold = shipment.preparationHold;
   return (
@@ -208,7 +248,9 @@ function SupplierOrderPage() {
         notice={saleStopNotice(shipment.orderStatus, shipment.status, "link")}
       />
       {hold !== null && <PreparationHoldAlert hold={hold} showAccountLink={false} />}
-      {shipment.manualSale && shipment.address !== null && !blocked && <ManualSaleLabelNotice />}
+      {shipment.address !== null && !blocked && labelStatuses.includes(shipment.status) && (
+        <TypedSaleLabelNotice shipment={shipment} />
+      )}
       <ShipmentPanel
         shipment={shipment}
         externalOrderId={shipment.externalOrderId}
@@ -216,12 +258,12 @@ function SupplierOrderPage() {
         blocked={blocked}
         onUpdate={async (update) => {
           await updateSupplierShipmentFn({ data: { token, update } });
-          await client.invalidateQueries({ queryKey: shipmentQuery.queryKey });
+          await client.invalidateQueries({
+            queryKey: supplierShipmentQueryOptions(token).queryKey,
+          });
         }}
       >
-        {isLabelMarketplace(shipment.marketplace) && !shipment.manualSale && !blocked && (
-          <MarketplaceLabelForm token={token} orderId={shipment.orderId} />
-        )}
+        {linkShowsLabel(shipment) && !blocked && <LabelForm token={token} shipment={shipment} />}
       </ShipmentPanel>
     </SupplierPageFrame>
   );

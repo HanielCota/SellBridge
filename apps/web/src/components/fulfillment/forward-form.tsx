@@ -24,6 +24,11 @@ import {
 import { OrderLossNotice } from "@/components/orders/order-loss-notice";
 import { ForwardSummary } from "./forward-steps/forward-summary";
 import { LabelStep } from "./forward-steps/label-step";
+import {
+  LABEL_PER_PARCEL,
+  TYPED_SALE_LABEL_QUESTIONS,
+  TypedSaleLabelStep,
+} from "./forward-steps/typed-sale-label-step";
 import { SUPPLIER_MAKES_LABEL_MESSAGE } from "@/features/fulfillment/shopee-label-maker";
 import { ContinueButton, ForwardStepFrame, StepFooter } from "./forward-steps/step-frame";
 import { useForwardSteps } from "./forward-steps/use-forward-steps";
@@ -48,6 +53,12 @@ const STEP_QUESTIONS: Record<ForwardStepId, string> = {
   send: "Confira tudo antes de mandar.",
 };
 
+function stepQuestion({ step, sentLabel }: ForwardState): string {
+  return step === "label" && sentLabel.source !== "store"
+    ? TYPED_SALE_LABEL_QUESTIONS[sentLabel.source]
+    : STEP_QUESTIONS[step];
+}
+
 /**
  * Forwarding an order, one step at a time: the label fills the recipient and the address, the
  * reseller checks each part, and the last step creates the supplier orders. A div, not a form:
@@ -69,7 +80,7 @@ export function ForwardForm({
       <ForwardStepFrame
         steps={state.steps}
         current={state.step}
-        question={STEP_QUESTIONS[state.step]}
+        question={stepQuestion(state)}
         footer={<ForwardStepFooter detail={detail} state={state} />}
       >
         <StepContent detail={detail} state={state} onItemLinked={onItemLinked} />
@@ -88,6 +99,9 @@ function StepContent({
   onItemLinked: () => Promise<void>;
 }) {
   const { marketplace } = detail.order;
+  if (state.step === "label" && state.sentLabel.source !== "store") {
+    return <TypedSaleLabelStep sentLabel={state.sentLabel} onAddress={state.importAddress} />;
+  }
   if (state.step === "label" && hasMarketplaceLabel(marketplace)) {
     return (
       <LabelStep
@@ -142,16 +156,20 @@ function ForwardStepFooter({ detail, state }: { detail: Detail; state: ForwardSt
   const blockedHere = state.step === "items" && detailBlockers(detail).length > 0;
   // Before the label is read, importing it is the step's main button.
   const marketplace = detail.order.marketplace;
+  const addressMissing = !(
+    addressReady(state.address, marketplace) && recipientReady(state.address)
+  );
+  // The label that must go along has no way around it: "Continuar" says it is missing.
+  const labelIsRequired = state.sentLabel.source === "required";
   const labelStillMissing =
-    state.step === "label" &&
-    !(addressReady(state.address, marketplace) && recipientReady(state.address));
+    state.step === "label" && (labelIsRequired ? state.sentLabel.label === null : addressMissing);
   return (
     <StepFooter onBack={state.back}>
       {blockedHere ? null : (
         <ContinueButton
           onContinue={state.next}
           secondary={labelStillMissing}
-          label={labelStillMissing ? "Continuar sem a etiqueta" : "Continuar"}
+          label={labelStillMissing && !labelIsRequired ? "Continuar sem a etiqueta" : "Continuar"}
         />
       )}
     </StepFooter>
@@ -237,7 +255,15 @@ function SendCheck({ detail, state }: { detail: Detail; state: ForwardState }) {
   return (
     <div className="space-y-4">
       <OrderLossNotice lossCents={detail.lossCents} />
-      <ForwardSummary address={state.address} items={detail.items} onEdit={state.edit} />
+      <ForwardSummary
+        address={state.address}
+        items={detail.items}
+        labelFileName={state.sentLabel.label?.fileName ?? null}
+        onEdit={state.edit}
+      />
+      {state.sentLabel.source === "per_parcel" ? (
+        <p className="text-sm text-muted-foreground">{LABEL_PER_PARCEL}</p>
+      ) : null}
       {state.supplierMakesLabel ? (
         <p className="text-sm text-muted-foreground">{SUPPLIER_MAKES_LABEL_MESSAGE}</p>
       ) : null}

@@ -5,8 +5,8 @@
  * The API, webhook and upload routes read their bodies with their own, tighter limits.
  */
 
-/** The largest payload a screen sends: a 2 MiB CSV, whose quotes and line breaks JSON escapes. */
-export const MAX_SERVER_FUNCTION_BODY_BYTES = 5 * 1024 * 1024;
+/** The largest payload a screen sends: a 5 MiB label file in base64 (a third bigger) and its form. */
+export const MAX_SERVER_FUNCTION_BODY_BYTES = 7 * 1024 * 1024;
 /** Sign-in, sign-up and session calls carry a few fields. */
 export const MAX_AUTH_BODY_BYTES = 64 * 1024;
 

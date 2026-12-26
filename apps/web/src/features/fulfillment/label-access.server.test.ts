@@ -50,7 +50,7 @@ describe("labelAccess", () => {
 
     await expect(labelAccess("tenant-1", "order-1")).rejects.toMatchObject({
       code: "CONFLICT",
-      message: expect.stringMatching(/Peça a ele o PDF da etiqueta/),
+      message: expect.stringMatching(/ainda não enviou a etiqueta/),
     });
   });
 });

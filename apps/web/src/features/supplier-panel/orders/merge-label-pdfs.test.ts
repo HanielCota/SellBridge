@@ -31,6 +31,7 @@ async function pdfWithPages(pages: number, size: [number, number]): Promise<Labe
     labelCount: pages,
     format: "pdf",
     contentBase64: Buffer.from(bytes).toString("base64"),
+    sentForOrder: null,
   };
 }
 
@@ -189,6 +190,7 @@ describe("mergeLabelPdfs", () => {
       labelCount: 2,
       format: "pdf",
       contentBase64: Buffer.from(await source.save()).toString("base64"),
+      sentForOrder: null,
     };
     const [firstLabel] = shopeeSheets(await twoLabelsAndDeclarations()) ?? [];
     if (firstLabel?.kind !== "label") {
@@ -242,5 +244,36 @@ describe("mergeLabelPdfs", () => {
     await expect(mergeLabelPdfs({ files: [], picking: null, photos: new Map() })).rejects.toThrow(
       /No label PDF/,
     );
+  });
+
+  it("prints a file the reseller sent with the others, each page on its own sheet", async () => {
+    const sent = { ...(await pdfWithPages(2, MERCADO_LIVRE_PAGE)), sentForOrder: "2412ABC" };
+    const shopee = await pdfWithPages(1, A4_PAGE);
+
+    const printed = await mergeLabelPdfs({
+      files: [sent, shopee],
+      picking: null,
+      photos: new Map(),
+    });
+
+    expect((await PDFDocument.load(printed)).getPageCount()).toBe(3);
+  });
+
+  it("keeps the other labels when a file the reseller sent does not open", async () => {
+    const broken = {
+      ...(await pdfWithPages(1, A4_PAGE)),
+      contentBase64: Buffer.from("%PDF-1.7 broken").toString("base64"),
+      sentForOrder: "2412ABC📦",
+    };
+    const shopee = await pdfWithPages(1, A4_PAGE);
+
+    const printed = await mergeLabelPdfs({
+      files: [broken, shopee],
+      picking: null,
+      photos: new Map(),
+    });
+
+    // The sheet that says which order's label did not open, then the good label.
+    expect((await PDFDocument.load(printed)).getPageCount()).toBe(2);
   });
 });

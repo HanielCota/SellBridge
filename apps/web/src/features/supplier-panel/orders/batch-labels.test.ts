@@ -11,6 +11,7 @@ const candidate: LabelCandidate = {
   shopName: "Ana Moda",
   marketplace: "mercado_livre",
   manualSale: false,
+  resellerLabelFormat: null,
   preparationHold: null,
 };
 
@@ -41,10 +42,26 @@ describe("labelRefusal", () => {
     );
   });
 
-  it("sends the supplier to the reseller for the label of a sale typed in by hand", () => {
+  it("sends the supplier to the reseller while a sale typed in by hand has no label file", () => {
     const typedIn = { ...candidate, marketplace: "shopee", manualSale: true };
 
-    expect(labelRefusal(typedIn, "pdf")).toMatch(/Peça a ele o PDF da etiqueta/);
+    expect(labelRefusal(typedIn, "pdf")).toMatch(/ainda não enviou a etiqueta/);
+  });
+
+  it("prints the file the reseller sent only on the printer it was made for", () => {
+    const typedIn = {
+      ...candidate,
+      marketplace: "tiktok_shop",
+      manualSale: true,
+      resellerLabelFormat: "pdf",
+    } as const;
+
+    expect(labelRefusal(typedIn, "pdf")).toBeNull();
+    expect(labelRefusal(typedIn, "zpl")).toMatch(/escolha a impressora comum/);
+    expect(labelRefusal({ ...typedIn, resellerLabelFormat: "zpl" }, "pdf")).toMatch(
+      /escolha a impressora térmica/,
+    );
+    expect(labelRefusal({ ...typedIn, preparationHold: "payment" }, "pdf")).toMatch(/pagamento/);
   });
 
   it("refuses a parcel that already left", () => {
@@ -80,5 +97,19 @@ describe("planLabelBatch", () => {
     expect(plan.refused).toEqual([
       { shipmentId: "missing", printed: false, reason: expect.stringMatching(/fora da sua lista/) },
     ]);
+  });
+
+  it("keeps the files the reseller sent out of the marketplace calls", () => {
+    const typedIn = {
+      ...candidate,
+      id: "s4",
+      manualSale: true,
+      resellerLabelFormat: "pdf",
+    } as const;
+
+    const plan = planLabelBatch(["s1", "s4"], [candidate, typedIn], "pdf");
+
+    expect(plan.sent.map((item) => item.id)).toEqual(["s4"]);
+    expect(plan.stores.flat().map((item) => item.id)).toEqual(["s1"]);
   });
 });

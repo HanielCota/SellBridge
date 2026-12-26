@@ -1,4 +1,5 @@
 import { MANUAL_SALE_LABEL } from "@sellbridge/shared/supplier-order-labels";
+import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { LayersIcon } from "@/components/icons/solar";
 import { Icon } from "@/components/icons/icon";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -56,8 +57,41 @@ export function SplitLabelNotice() {
   );
 }
 
-/** On the supplier's parcel of a sale the reseller typed in: only the reseller has the label. */
-export function ManualSaleLabelNotice() {
+/**
+ * On the supplier's parcel of a sale the reseller typed in: the label is still to come, or it was
+ * changed and the one already printed must not go on the box.
+ */
+export function TypedSaleLabelNotice({
+  shipment,
+}: {
+  shipment: {
+    readonly manualSale: boolean;
+    readonly resellerLabelFormat: LabelFormat | null;
+    readonly resellerLabelReplacedAt: Date | null;
+    readonly labelPrintCount: number;
+  };
+}) {
+  if (!shipment.manualSale) {
+    return null;
+  }
+  if (shipment.resellerLabelFormat === null) {
+    return <MissingLabelNotice />;
+  }
+  if (shipment.resellerLabelReplacedAt === null || shipment.labelPrintCount > 0) {
+    return null;
+  }
+  return (
+    <Alert className={NOTICE_CLASS}>
+      <Icon icon={LayersIcon} aria-hidden="true" />
+      <AlertTitle>O revendedor trocou a etiqueta</AlertTitle>
+      <AlertDescription className="text-current">
+        Imprima a etiqueta nova antes de enviar. Se você já tinha imprimido a antiga, jogue fora.
+      </AlertDescription>
+    </Alert>
+  );
+}
+
+function MissingLabelNotice() {
   return (
     <Alert className={NOTICE_CLASS}>
       <Icon icon={LayersIcon} aria-hidden="true" />

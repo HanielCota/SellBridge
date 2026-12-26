@@ -10,8 +10,13 @@ import {
 } from "@sellbridge/marketplaces";
 import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
+import { MANUAL_SALE_LABEL } from "@sellbridge/shared/supplier-order-labels";
 import type { BatchLabelsInput } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { keepLabelRecord } from "@/features/fulfillment/label-records.server";
+import {
+  openResellerLabels,
+  recordResellerLabelsPrinted,
+} from "@/features/fulfillment/reseller-label.server";
 import { withoutSenderAddress } from "@/features/fulfillment/shopee-pickup";
 import {
   type BatchLabelAsk,
@@ -139,6 +144,7 @@ async function printStoreLabels(
       labelCount: file.labelCount,
       format: file.format,
       contentBase64: Buffer.from(file.bytes).toString("base64"),
+      sentForOrder: null,
     }));
     return { files, results };
   } catch (error) {
@@ -150,9 +156,52 @@ async function printStoreLabels(
   }
 }
 
+/** The files the resellers sent for sales typed by hand: one per order, each checked as theirs. */
+async function printSentLabels(
+  supplierId: string,
+  parcels: readonly LabelCandidate[],
+): Promise<{ files: LabelFile[]; results: LabelItemResult[] }> {
+  try {
+    const labels = await openResellerLabels(
+      { supplierId },
+      parcels.map((parcel) => parcel.id),
+    );
+    await recordResellerLabelsPrinted(labels);
+    const byParcel = new Map(labels.map((label) => [label.shipmentId, label]));
+    const files = parcels.flatMap((parcel): LabelFile[] => {
+      const label = byParcel.get(parcel.id);
+      return label === undefined
+        ? []
+        : [
+            {
+              storeName: parcel.shopName,
+              carrier: null,
+              labelCount: 1,
+              format: label.format,
+              contentBase64: Buffer.from(label.bytes).toString("base64"),
+              sentForOrder: label.externalOrderId,
+            },
+          ];
+    });
+    const results = parcels.map(({ id }): LabelItemResult =>
+      byParcel.has(id)
+        ? { shipmentId: id, printed: true }
+        : { shipmentId: id, printed: false, reason: MANUAL_SALE_LABEL.description },
+    );
+    return { files, results };
+  } catch (error) {
+    const reason = refusalReason(supplierId, error);
+    return {
+      files: [],
+      results: parcels.map(({ id }) => ({ shipmentId: id, printed: false, reason })),
+    };
+  }
+}
+
 /**
- * The marketplace labels of the selected parcels in the format asked for, one file per reseller
- * store (each store has its own marketplace account), and per carrier for Shopee. Every emitted label is recorded, so the list shows it printed.
+ * The labels of the selected parcels in the format asked for, one file per reseller
+ * store (each store has its own marketplace account), and per carrier for Shopee; a sale typed by
+ * hand brings the reseller's own file. Every label is recorded, so the list shows it printed.
  */
 export async function printSupplierLabels(input: BatchLabelsInput): Promise<BatchLabelsReport> {
   const candidates = await supplierLabelShipments(database, input.supplierId, input.shipmentIds);
@@ -161,6 +210,11 @@ export async function printSupplierLabels(input: BatchLabelsInput): Promise<Batc
   // One store after the other: each one is a run of marketplace calls of its own.
   const files: LabelFile[] = [];
   const results: LabelItemResult[] = [...plan.refused];
+  if (plan.sent.length > 0) {
+    const sent = await printSentLabels(input.supplierId, plan.sent);
+    results.push(...sent.results);
+    files.push(...sent.files);
+  }
   for (const group of plan.stores) {
     const store = await printStoreLabels(input.supplierId, group, ask);
     results.push(...store.results);
