@@ -2,7 +2,12 @@ export * from "./types.ts";
 export * from "./shipping-address.ts";
 export { openShippingAddress, sealShippingAddress } from "./shipping-address-seal.ts";
 export * from "./errors.ts";
-export { shopeeShopDiscounts, updateShopeeShopProfile } from "./shopee/shopee-connector.ts";
+export {
+  readShopeeItemStanding,
+  shopeeShopDiscounts,
+  updateShopeeShopProfile,
+} from "./shopee/shopee-connector.ts";
+export type { ShopeeItemReference, ShopeeItemStanding } from "./shopee/item-standing.ts";
 export type { ShopeeDiscountItem } from "./shopee/discounts.ts";
 export type {
   PickupAndReturnResult,

@@ -13,6 +13,7 @@ import { Queue } from "bullmq";
 import { and, eq, gte } from "drizzle-orm";
 import { afterAll, afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { EXPIRED_STORE_RECOVERY_JOB } from "./processors/expired-store-recovery.ts";
+import { LEFTOVER_COVER_LISTINGS_JOB } from "./processors/leftover-cover-listings.ts";
 import {
   ORDER_CHECK_DISPATCH_INTERVAL_IN_MS,
   ORDER_CHECK_DISPATCH_JOB,
@@ -236,13 +237,13 @@ describe("startWorker", () => {
     TEST_TIMEOUT_IN_MS,
   );
 
-  it(
-    "queues the expired store recovery once, under its fixed id",
-    async () => {
+  it.each([EXPIRED_STORE_RECOVERY_JOB, LEFTOVER_COVER_LISTINGS_JOB])(
+    "queues %s once, under its fixed id",
+    async (name) => {
       running = await startTestWorker();
 
-      const job = await queueNamed(QUEUE_NAMES.tokenRefresh).getJob(EXPIRED_STORE_RECOVERY_JOB);
-      expect(job?.name).toBe(EXPIRED_STORE_RECOVERY_JOB);
+      const job = await queueNamed(QUEUE_NAMES.tokenRefresh).getJob(name);
+      expect(job?.name).toBe(name);
       expect(job?.opts.attempts).toBe(3);
     },
     TEST_TIMEOUT_IN_MS,

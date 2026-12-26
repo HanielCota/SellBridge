@@ -46,6 +46,11 @@ const itemStatusSchema = z.object({
     .default([]),
 });
 
+/** Whether Shopee answered that the item does not exist. */
+export function isItemNotFound(error: unknown): boolean {
+  return ITEM_NOT_FOUND.some((cause) => hasMarketplaceCause(error, cause));
+}
+
 /** Whether Shopee refused the change because of the item's own status, not the request. */
 function isItemStatusRefusal(error: unknown): boolean {
   if (ITEM_STATUS_REFUSALS.some((cause) => hasMarketplaceCause(error, cause))) {
@@ -124,7 +129,7 @@ export async function liveUpdateFailure(
   lookup: ShopeeItemLookup,
   error: unknown,
 ): Promise<unknown> {
-  if (ITEM_NOT_FOUND.some((cause) => hasMarketplaceCause(error, cause))) {
+  if (isItemNotFound(error)) {
     return marketplaceListingEndedError(SHOPEE_ITEM_NOT_FOUND_MESSAGE, {
       status: null,
       cause: error,
