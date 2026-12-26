@@ -11,7 +11,12 @@ import {
   testLabelUpload,
   testStoreInput,
 } from "../testing/fixtures.ts";
-import { forwardOrder, getFulfillmentDetail, getSupplierShipment } from "./fulfillment.ts";
+import {
+  forwardOrder,
+  getFulfillmentDetail,
+  getSupplierShipment,
+  reforwardShipment,
+} from "./fulfillment.ts";
 import { recordManualOrder } from "./orders.ts";
 import {
   deleteFinishedLabelFiles,
@@ -198,6 +203,30 @@ describe("putParcelLabel", () => {
       resellerLabelReplacedAt: expect.any(Date),
     });
     expect(panel.events.at(-1)?.note).toContain("Etiqueta trocada");
+  });
+
+  it("starts as not printed when the parcel goes out again after its file was deleted", async () => {
+    const { orderId, shipmentId, supplierId } = await parcelWithLabel();
+    await recordLabelsPrinted(database, [{ orderId, supplierShipmentId: shipmentId }]);
+    await moveParcel(shipmentId, "cancelled", daysBefore(8));
+    await deleteFinishedLabelFiles(database, NOW);
+    await reforwardShipment(database, tenantId, shipmentId);
+
+    const result = await putParcelLabel(database, {
+      tenantId,
+      orderId,
+      shipmentId,
+      upload: testLabelUpload("%PDF-again"),
+    });
+
+    const [panel, detail] = await Promise.all([
+      getSupplierPanelShipment(database, { supplierId, shipmentId }),
+      getFulfillmentDetail(database, tenantId, orderId),
+    ]);
+    expect(result).toEqual({ replaced: false });
+    expect(await contentOf(shipmentId)).toEqual([`${shipmentId}:%PDF-again`]);
+    expect(panel).toMatchObject({ labelState: "pending", resellerLabelFormat: "pdf" });
+    expect(detail.shipments).toMatchObject([{ labelPrintCount: 0 }]);
   });
 
   it("refuses another reseller", async () => {

@@ -1,5 +1,9 @@
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
-import { type LabelFormat, SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import {
+  type FulfillmentStatus,
+  type LabelFormat,
+  SHIPMENT_ACTORS,
+} from "@sellbridge/shared/schemas";
 import { LABEL_STATUSES } from "@sellbridge/shared/supplier-order-labels";
 import { BLOCKED_ORDER_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
 import { and, eq, inArray, or, type SQL, sql } from "drizzle-orm";
@@ -107,8 +111,11 @@ async function lockParcelForLabel(
 
 const REPLACED_LABEL_NOTE = "Etiqueta trocada. Imprima a nova antes de enviar.";
 
-/** The new label starts unprinted, and the history tells the supplier to print it. */
-async function announceReplacedLabel(transaction: Transaction, shipmentId: string): Promise<void> {
+/** A label that just arrived was never printed, whatever an earlier one on the parcel was. */
+async function markLabelUnprinted(
+  transaction: Transaction,
+  shipmentId: string,
+): Promise<FulfillmentStatus> {
   const [parcel] = await transaction
     .update(orderShipments)
     .set({ labelPrintedAt: null, labelPrintCount: 0, updatedAt: new Date() })
@@ -117,9 +124,15 @@ async function announceReplacedLabel(transaction: Transaction, shipmentId: strin
   if (parcel === undefined) {
     throw notFoundError("Envio não encontrado. Atualize a página do pedido e tente de novo.");
   }
+  return parcel.status;
+}
+
+/** The new label starts unprinted, and the history tells the supplier to print it. */
+async function announceReplacedLabel(transaction: Transaction, shipmentId: string): Promise<void> {
+  const status = await markLabelUnprinted(transaction, shipmentId);
   await transaction.insert(shipmentEvents).values({
     shipmentId,
-    status: parcel.status,
+    status,
     actor: SHIPMENT_ACTORS.reseller,
     note: REPLACED_LABEL_NOTE,
   });
@@ -162,6 +175,7 @@ export async function putParcelLabel(
       .where(eq(shipmentLabelFiles.shipmentId, shipmentId));
     if (existing === undefined) {
       await saveNewParcelLabel(transaction, shipmentId, upload);
+      await markLabelUnprinted(transaction, shipmentId);
       return { replaced: false };
     }
     await assertRoomForChange(transaction, shipmentId);
