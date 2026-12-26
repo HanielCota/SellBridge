@@ -2,12 +2,14 @@ import {
   findConnectedStoreById,
   findHeldWebhookEvents,
   markWebhookProcessed,
+  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
   isMarketplaceAuthError,
   isOrderUnderReview,
+  isReturnUnderReview,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -104,6 +106,11 @@ async function readOrders(
   for (const order of batch.orders) {
     await saveMarketplaceOrder(dependencies, store, order, { storeConnectionId: store.id });
   }
+  await startReturnReviews(dependencies.database, {
+    storeConnectionId: store.id,
+    externalOrderIds: batch.returnsUnderReview ?? [],
+    now: new Date(),
+  });
   if (batch.resumeFrom === null) {
     return { count: batch.orders.length, resumeFrom: null };
   }
@@ -216,6 +223,13 @@ async function recheckHeldEvent(
         webhookEventId: event.id,
         orderResource: reference.resource,
       });
+      if (isReturnUnderReview(error)) {
+        await startReturnReviews(dependencies.database, {
+          storeConnectionId: check.store.id,
+          externalOrderIds: [reference.resource],
+          now: new Date(),
+        });
+      }
       return { kind: "closed", note: ORDER_UNDER_REVIEW_NOTE };
     }
     if (isFinalMarketplaceAnswer(error)) {

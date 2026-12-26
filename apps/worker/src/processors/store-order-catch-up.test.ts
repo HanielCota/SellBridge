@@ -7,6 +7,7 @@ import {
   marketplaceAuthError,
   marketplaceError,
   ORDER_UNDER_REVIEW_CAUSE,
+  RETURN_UNDER_REVIEW_CAUSE,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { encodeMockOrderResource } from "@sellbridge/marketplaces/testing";
@@ -282,6 +283,42 @@ describe("store order catch-up after a reconnection", () => {
     expect(await noteOf(saved.id)).toBeNull();
   });
 
+  it("records the return reviews that started while the store had no access", async () => {
+    const listedOrderId = `CU-RETURN-LISTED-${randomUUID()}`;
+    const heldOrderId = `CU-RETURN-HELD-${randomUUID()}`;
+    const orderedAt = new Date(NOW.getTime() - ONE_MINUTE_IN_MS);
+    await database.insert(schema.orders).values(
+      [listedOrderId, heldOrderId].map((externalOrderId) => ({
+        tenantId: tenants.first,
+        storeConnectionId: storeId,
+        externalOrderId,
+        status: "delivered" as const,
+        totalCents: 4990,
+        orderedAt,
+      })),
+    );
+    const held = await holdSaleEvent(heldOrderId, heldOrderId);
+    listOrders.mockResolvedValue({
+      orders: [],
+      returnsUnderReview: [listedOrderId],
+      resumeFrom: null,
+    });
+    fetchOrder.mockRejectedValue(
+      marketplaceError("A Shopee ainda está analisando a devolução deste pedido.", {
+        retryable: true,
+        causes: [ORDER_UNDER_REVIEW_CAUSE, RETURN_UNDER_REVIEW_CAUSE],
+      }),
+    );
+
+    await processWebhook(catchUpJob(minutesBefore(held.receivedAt, 1)));
+
+    const reviewed = await database
+      .select({ startedAt: schema.orders.returnReviewStartedAt })
+      .from(schema.orders)
+      .where(inArray(schema.orders.externalOrderId, [listedOrderId, heldOrderId]));
+    expect(reviewed).toEqual([{ startedAt: expect.any(Date) }, { startedAt: expect.any(Date) }]);
+  });
+
   // Regression (production audit, 01/12/2026): one held sale failing for a reason worth retrying
   // stopped the check, so the held sales after it were never checked.
   it("checks the other held sales when one fails for a reason worth retrying, then fails the job", async () => {
@@ -349,11 +386,12 @@ async function setStoreStatus(status: "connected" | "expired") {
  * A sale notified while the store had no access: the event is closed with the held note and the
  * store is connected again, ready for the catch-up. Returns the database's receive time.
  */
-async function holdSaleEvent(externalOrderId: string) {
-  const resource = encodeMockOrderResource({
-    ...sale(externalOrderId),
-    orderedAt: NOW.toISOString(),
-  });
+function mockResource(externalOrderId: string): string {
+  return encodeMockOrderResource({ ...sale(externalOrderId), orderedAt: NOW.toISOString() });
+}
+
+/** `resource` is what the notice names; Shopee names the order by its own number. */
+async function holdSaleEvent(externalOrderId: string, resource = mockResource(externalOrderId)) {
   const recorded = await recordWebhookEvent(database, {
     marketplace: "mock",
     externalEventId: randomUUID(),

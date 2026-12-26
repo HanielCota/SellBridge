@@ -19,6 +19,7 @@ function heldState(overrides: Partial<EscrowHoldState> = {}): EscrowHoldState {
     returnCredit: null,
     cancelledMaybePosted: false,
     cancelledAfterDelivery: false,
+    returnReview: null,
     hasChargeback: false,
     teamDecision: null,
     escrow: { status: "active", expiresAt: EXPIRES_AT },
@@ -32,6 +33,24 @@ describe("escrowReleaseDueAt", () => {
     const dueAt = escrowReleaseDueAt(DELIVERED_AT);
 
     expect(dueAt.toISOString()).toBe("2026-12-08T15:00:00.000Z");
+  });
+
+  test("adds the days a return review lasted", () => {
+    const dueAt = escrowReleaseDueAt(DELIVERED_AT, {
+      startedAt: new Date("2026-12-03T15:00:00Z"),
+      endedAt: new Date("2026-12-13T15:00:00Z"),
+    });
+
+    expect(dueAt.toISOString()).toBe("2026-12-18T15:00:00.000Z");
+  });
+
+  test("does not count the days a review ran before the delivery", () => {
+    const dueAt = escrowReleaseDueAt(DELIVERED_AT, {
+      startedAt: new Date("2026-11-28T15:00:00Z"),
+      endedAt: new Date("2026-12-02T15:00:00Z"),
+    });
+
+    expect(dueAt.toISOString()).toBe("2026-12-09T15:00:00.000Z");
   });
 });
 
@@ -50,6 +69,31 @@ describe("escrowActionFor", () => {
       reason: "release_delay",
       until: new Date("2026-12-08T15:00:00Z"),
     });
+  });
+
+  test("keeps the money on the seventh day while the marketplace reviews a return", () => {
+    const returnReview = { startedAt: new Date("2026-12-03T15:00:00Z"), endedAt: null };
+
+    const action = escrowActionFor(heldState({ returnReview }));
+
+    expect(action).toEqual({ kind: "paused", reason: "return_review" });
+  });
+
+  test("goes on from where the delay stopped once the review ends", () => {
+    const returnReview = {
+      startedAt: new Date("2026-12-03T15:00:00Z"),
+      endedAt: new Date("2026-12-06T15:00:00Z"),
+    };
+
+    const stillWaiting = escrowActionFor(heldState({ returnReview }));
+    const due = escrowActionFor(heldState({ returnReview, now: new Date("2026-12-11T15:00:00Z") }));
+
+    expect(stillWaiting).toEqual({
+      kind: "wait",
+      reason: "release_delay",
+      until: new Date("2026-12-11T15:00:00Z"),
+    });
+    expect(due).toEqual({ kind: "release" });
   });
 
   test("waits while the parcel is still on its way", () => {

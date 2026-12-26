@@ -22,6 +22,7 @@ import { forwardOrder, updateShipment } from "./fulfillment.ts";
 import { listHeldPayments, markEscrowReleased } from "./held-payments.ts";
 import { moveParcelsLeftBehind } from "./marketplace-order-parcel.ts";
 import { upsertMarketplaceOrder } from "./orders.ts";
+import { endReturnReviews, startReturnReviews } from "./return-review.ts";
 import { setReceivingRules } from "./receiving-rules.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
@@ -99,7 +100,21 @@ async function forwardedSale(productIds: readonly string[]) {
     address: testAddress,
     notes: "",
   });
-  return { orderId, report, shipmentIds: parcels.map((parcel) => parcel.shipmentId) };
+  const changeAt = (daysLater: number) => ({
+    storeConnectionId: storeId,
+    externalOrderIds: [externalOrderId],
+    now: new Date(Date.now() + daysLater * DAY_IN_MS),
+  });
+  const startReview = async (daysLater: number) =>
+    startReturnReviews(database, changeAt(daysLater));
+  const endReview = async (daysLater: number) => endReturnReviews(database, changeAt(daysLater));
+  return {
+    orderId,
+    report,
+    startReview,
+    endReview,
+    shipmentIds: parcels.map((parcel) => parcel.shipmentId),
+  };
 }
 
 /** The one parcel of a sale with a single supplier. */
@@ -181,6 +196,7 @@ async function moneyAction(shipmentId: string, daysLater = 0): Promise<EscrowAct
     returnCredit: null,
     cancelledMaybePosted: held.cancelledMaybePosted,
     cancelledAfterDelivery: held.cancelledAfterDelivery,
+    returnReview: held.returnReview,
     hasChargeback: false,
     teamDecision: null,
     escrow: { status: "active", expiresAt: payment.escrowExpiresAt ?? new Date() },
@@ -331,6 +347,54 @@ describe.each(["own", "held"] as const)("the money of a paid parcel, %s account"
     expect(await parcelStatuses(sale.orderId)).toEqual(["delivered"]);
     expect(await moneyAction(sale.shipmentId)).toBe("paused");
     expect(await moneyAction(sale.shipmentId, 8)).toBe("paused");
+  });
+
+  it("waits past the seventh day while the marketplace reviews a return", async () => {
+    const sale = await singleParcelSale();
+    await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+
+    await sale.startReview(2);
+
+    expect(await moneyAction(sale.shipmentId, 7.1)).toBe("paused");
+    expect(await moneyAction(sale.shipmentId, 15)).toBe("paused");
+  });
+
+  it("gets back the days of a review that ended without undoing the sale", async () => {
+    const sale = await singleParcelSale();
+    await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+
+    await sale.startReview(2);
+    await sale.endReview(6);
+
+    expect(await moneyAction(sale.shipmentId, 10.9)).toBe("wait");
+    expect(await moneyAction(sale.shipmentId, 11.1)).toBe("release");
+  });
+
+  it("goes on counting when the marketplace reports the sale as delivered again", async () => {
+    const sale = await singleParcelSale();
+    await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+    await sale.startReview(0);
+
+    await sale.report("delivered");
+
+    expect(await moneyAction(sale.shipmentId, 7.1)).toBe("release");
+  });
+
+  it("stops again when the buyer asks for another return", async () => {
+    const sale = await singleParcelSale();
+    await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+    await sale.startReview(1);
+    await sale.endReview(2);
+
+    const reopened = await sale.startReview(3);
+    const repeated = await sale.startReview(4);
+
+    expect([reopened, repeated]).toEqual([1, 0]);
+    expect(await moneyAction(sale.shipmentId, 9)).toBe("paused");
   });
 
   it("stays with the supplier when the sale is cancelled after the money was released", async () => {

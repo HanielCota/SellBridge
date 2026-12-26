@@ -200,6 +200,8 @@ export interface MarketplaceOrder {
 /** A store's orders in a date range, oldest order first, read up to the connector's limit. */
 export interface MarketplaceOrderBatch {
   orders: MarketplaceOrder[];
+  /** Numbers of the orders left out of `orders` because the marketplace is reviewing a return. */
+  returnsUnderReview?: readonly string[] | undefined;
   /** Set when the read stopped at its limit with orders left: the next read starts here. */
   resumeFrom: Date | null;
 }

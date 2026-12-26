@@ -38,6 +38,13 @@ export interface EscrowGuarantee {
   readonly expiresAt: Date;
 }
 
+/** A buyer's return the marketplace is, or was, reviewing. */
+export interface ReturnReview {
+  readonly startedAt: Date;
+  /** Null while the marketplace has not decided. */
+  readonly endedAt: Date | null;
+}
+
 export interface EscrowHoldState {
   readonly shipmentStatus: FulfillmentStatus;
   /** The first delivery confirmed by the marketplace or the reseller; never by the supplier. */
@@ -54,6 +61,8 @@ export interface EscrowHoldState {
   readonly cancelledMaybePosted: boolean;
   /** The marketplace cancelled the sale after the delivery: the product may be on its way back. */
   readonly cancelledAfterDelivery: boolean;
+  /** The return review the marketplace reported on the order (Shopee); null when there was none. */
+  readonly returnReview: ReturnReview | null;
   readonly hasChargeback: boolean;
   /** What the team chose on the Problemas page for a case no rule covers. */
   readonly teamDecision: "release" | "refund" | null;
@@ -79,7 +88,8 @@ export type EscrowAction =
         | "return_refund_refused"
         | "chargeback"
         | "cancelled_after_accept"
-        | "cancelled_after_delivery";
+        | "cancelled_after_delivery"
+        | "return_review";
     }
   | { readonly kind: "finished" };
 
@@ -87,9 +97,31 @@ function refundedStatus(status: FulfillmentStatus): RefundedShipmentStatus | nul
   return REFUNDED_SHIPMENT_STATUSES.find((refunded) => refunded === status) ?? null;
 }
 
-/** The day the supplier gets the money: the confirmed delivery plus the release delay. */
-export function escrowReleaseDueAt(deliveredAt: Date): Date {
-  return new Date(deliveredAt.getTime() + ESCROW_RELEASE_DELAY_IN_DAYS * DAY_IN_MS);
+/** How long an ended review stopped the release delay, which only runs from the delivery on. */
+function reviewPauseInMs(deliveredAt: Date, review: ReturnReview | null): number {
+  if (review === null || review.endedAt === null) {
+    return 0;
+  }
+  const pausedFrom = Math.max(deliveredAt.getTime(), review.startedAt.getTime());
+  return Math.max(0, review.endedAt.getTime() - pausedFrom);
+}
+
+/**
+ * The day the supplier gets the money: the confirmed delivery plus the release delay, which stands
+ * still while the marketplace reviews a return (Guilherme, 26/12/2026). Only meaningful once the
+ * review ended: an open one has no release day.
+ */
+export function escrowReleaseDueAt(
+  deliveredAt: Date,
+  returnReview: ReturnReview | null = null,
+): Date {
+  const pauseInMs = reviewPauseInMs(deliveredAt, returnReview);
+  return new Date(deliveredAt.getTime() + ESCROW_RELEASE_DELAY_IN_DAYS * DAY_IN_MS + pauseInMs);
+}
+
+/** Whether the marketplace is still deciding the buyer's return. */
+export function isReturnReviewOpen(returnReview: ReturnReview | null): boolean {
+  return returnReview !== null && returnReview.endedAt === null;
 }
 
 function teamAction(state: EscrowHoldState): EscrowAction | null {
@@ -109,7 +141,7 @@ function deliveryAction(state: EscrowHoldState): EscrowAction {
   if (state.shipmentStatus !== "delivered" || state.deliveredAt === null) {
     return { kind: "wait", reason: "not_delivered_yet", until: null };
   }
-  const dueAt = escrowReleaseDueAt(state.deliveredAt);
+  const dueAt = escrowReleaseDueAt(state.deliveredAt, state.returnReview);
   if (state.now.getTime() < dueAt.getTime()) {
     return { kind: "wait", reason: "release_delay", until: dueAt };
   }
@@ -142,7 +174,7 @@ function returnCreditAction(state: EscrowHoldState, credit: ReturnCreditHold): E
  * everything; the team's choice wins over the rules; a parcel cancelled when the supplier may have
  * posted it pauses for the team; a cancelled, undelivered or returned parcel is refunded;
  * a return closed with the supplier owing gives that part back; an open return claim pauses, and
- * so does a sale the marketplace cancelled after the delivery;
+ * so does a sale the marketplace cancelled after the delivery or one whose return it is reviewing;
  * otherwise the money is released once the delivery is confirmed and the release delay has passed.
  */
 export function escrowActionFor(state: EscrowHoldState): EscrowAction {
@@ -171,6 +203,9 @@ export function escrowActionFor(state: EscrowHoldState): EscrowAction {
   }
   if (state.cancelledAfterDelivery) {
     return { kind: "paused", reason: "cancelled_after_delivery" };
+  }
+  if (isReturnReviewOpen(state.returnReview)) {
+    return { kind: "paused", reason: "return_review" };
   }
   return deliveryAction(state);
 }

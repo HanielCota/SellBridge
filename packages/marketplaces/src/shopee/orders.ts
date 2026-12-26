@@ -2,7 +2,12 @@ import { BRAZILIAN_STATE_NAMES } from "@sellbridge/shared/brazilian-states";
 import { logger } from "@sellbridge/shared/logger";
 import { MAX_STORED_CENTS } from "@sellbridge/shared/money";
 import { z } from "zod";
-import { isFinalMarketplaceAnswer, marketplaceError, ORDER_UNDER_REVIEW_CAUSE } from "../errors.ts";
+import {
+  isFinalMarketplaceAnswer,
+  marketplaceError,
+  ORDER_UNDER_REVIEW_CAUSE,
+  RETURN_UNDER_REVIEW_CAUSE,
+} from "../errors.ts";
 import { readableOrders } from "../readable-orders.ts";
 import { shippingAddressReading } from "../shipping-address.ts";
 import type { MarketplaceOrder, MarketplaceOrderBatch, StoreCredentials } from "../types.ts";
@@ -119,6 +124,7 @@ const WINDOW_SECONDS = 15 * 24 * 60 * 60;
 const ORDER_FIELDS = "item_list,recipient_address";
 const unresolvedOrderStatus = z.enum(["IN_CANCEL", "TO_RETURN"]);
 const unresolvedOrder = z.object({ order_status: unresolvedOrderStatus });
+const orderUnderReturn = z.object({ order_sn: orderNumber, order_status: z.literal("TO_RETURN") });
 
 interface OrderWindow {
   field: "create_time" | "update_time";
@@ -251,7 +257,12 @@ function mapOrder(
     if (unresolvedOrderStatus.safeParse(raw.order_status).success) {
       throw marketplaceError(
         "A Shopee ainda está analisando o cancelamento ou a devolução deste pedido.",
-        { retryable: true, causes: [ORDER_UNDER_REVIEW_CAUSE] },
+        {
+          retryable: true,
+          causes: orderUnderReturn.safeParse(raw).success
+            ? [ORDER_UNDER_REVIEW_CAUSE, RETURN_UNDER_REVIEW_CAUSE]
+            : [ORDER_UNDER_REVIEW_CAUSE],
+        },
       );
     }
 
@@ -374,6 +385,14 @@ async function readIncome(context: ShopeeContext, store: StoreCredentials, seria
   }
 
   return incomes;
+}
+
+/** The requested orders Shopee is reviewing a return of. */
+function serialsUnderReturn(rows: readonly unknown[], requested: readonly string[]): string[] {
+  return rows.flatMap((row) => {
+    const parsed = orderUnderReturn.safeParse(row);
+    return parsed.success && requested.includes(parsed.data.order_sn) ? [parsed.data.order_sn] : [];
+  });
 }
 
 function feeCandidates(rows: readonly unknown[]): string[] {
@@ -505,6 +524,7 @@ export async function listOrders(
   field: OrderWindow["field"] = "create_time",
 ): Promise<MarketplaceOrderBatch> {
   const orders = new Map<string, MarketplaceOrder>();
+  const returnsUnderReview = new Set<string>();
   const until = Math.floor(context.now().getTime() / 1_000);
   let from = Math.floor(since.getTime() / 1_000);
   while (from <= until && orders.size < MAX_BATCH_ORDERS) {
@@ -521,6 +541,9 @@ export async function listOrders(
       const detail = await readDetails(context, store, requested, ORDER_FIELDS);
       // Keep the last confirmed state during a cancellation or a return request.
       const rows = detail.order_list.filter((row) => !unresolvedOrder.safeParse(row).success);
+      for (const serial of serialsUnderReturn(detail.order_list, requested)) {
+        returnsUnderReview.add(serial);
+      }
       const income = await readIncome(context, store, feeCandidates(rows));
       const windowOrders = readableOrders(rows, {
         schema: orderSchema,
@@ -547,6 +570,7 @@ export async function listOrders(
     orders: [...orders.values()].toSorted(
       (first, second) => first.orderedAt.getTime() - second.orderedAt.getTime(),
     ),
+    returnsUnderReview: [...returnsUnderReview],
     resumeFrom: from <= until ? new Date(from * 1_000) : null,
   };
 }

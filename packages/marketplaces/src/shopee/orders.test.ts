@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from "vitest";
-import { isOrderUnderReview } from "../errors.ts";
+import { isOrderUnderReview, isReturnUnderReview } from "../errors.ts";
 import type { DownloadImage } from "../tiktok-shop/image-download.ts";
 import { createShopeeConnector } from "./shopee-connector.ts";
 import {
@@ -127,6 +127,9 @@ describe("Shopee order under a cancellation or return review", () => {
       const reading = connector.fetchOrder(STORE, SERIAL);
 
       await expect(reading).rejects.toSatisfy(isOrderUnderReview);
+      await expect(reading).rejects.toSatisfy(
+        (error) => isReturnUnderReview(error) === (status === "TO_RETURN"),
+      );
     },
   );
 });

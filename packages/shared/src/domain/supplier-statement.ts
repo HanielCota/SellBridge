@@ -1,4 +1,4 @@
-import { escrowReleaseDueAt } from "./escrow-release.ts";
+import { escrowReleaseDueAt, isReturnReviewOpen, type ReturnReview } from "./escrow-release.ts";
 import type { ShipmentPaymentStatus, SupplierPayMethod } from "./shipment-payments.ts";
 import { asaasFeeEstimateCents } from "./supplier-net-amount.ts";
 
@@ -14,6 +14,7 @@ export type StatementSituation =
   | { kind: "releases_on"; on: Date }
   | { kind: "released"; on: Date | null }
   | { kind: "team_review" }
+  | { kind: "return_review" }
   | { kind: "returning" }
   | { kind: "returned"; on: Date | null }
   | { kind: "card_dispute" };
@@ -47,6 +48,8 @@ export interface StatementPayment {
   deliveredAt: Date | null;
   /** The marketplace cancelled the sale after the delivery: the team decides. */
   cancelledAfterDelivery: boolean;
+  /** The return review the marketplace reported on the order; null when there was none. */
+  returnReview: ReturnReview | null;
 }
 
 /** One line of the statement, every amount in cents. */
@@ -139,10 +142,16 @@ export function statementSituationOf(payment: StatementPayment): StatementSituat
   if (payment.refundHeldAt !== null || payment.cancelledAfterDelivery) {
     return { kind: "team_review" };
   }
+  if (isReturnReviewOpen(payment.returnReview)) {
+    return { kind: "return_review" };
+  }
   if (payment.deliveredAt === null) {
     return { kind: "waiting_delivery" };
   }
-  return { kind: "releases_on", on: escrowReleaseDueAt(payment.deliveredAt) };
+  return {
+    kind: "releases_on",
+    on: escrowReleaseDueAt(payment.deliveredAt, payment.returnReview),
+  };
 }
 
 function bucketOf(situation: StatementSituation): StatementBucket {

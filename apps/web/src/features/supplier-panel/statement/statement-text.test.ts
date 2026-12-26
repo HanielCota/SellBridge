@@ -19,6 +19,13 @@ describe("statementSituationPill", () => {
     expect(pill).toEqual({ tone: "success", text: "Liberado em 02/12/2026" });
   });
 
+  it("says the return is being reviewed instead of a release day", () => {
+    expect(statementSituationPill({ kind: "return_review" })).toEqual({
+      tone: "warning",
+      text: "Devolução em análise",
+    });
+  });
+
   it("uses the same words as the parcel window for a refund on its way", () => {
     expect(statementSituationPill({ kind: "returning" }).text).toBe("Devolução em andamento");
   });

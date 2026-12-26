@@ -203,6 +203,14 @@ function deliveredAtOnUpdate(
   return new Date();
 }
 
+/** The marketplace reports the order's own status only once no return is under review. */
+function returnReviewEndOnUpdate(existing: typeof orders.$inferSelect, now: Date): Date | null {
+  if (existing.returnReviewStartedAt === null) {
+    return null;
+  }
+  return existing.returnReviewEndedAt ?? now;
+}
+
 /** Public event snapshot of an order write (see packages/shared/src/public-api/events.ts). */
 function orderEventData(
   write: OrderWrite,
@@ -268,6 +276,7 @@ async function updateExistingOrder(
       paidAt,
       freeSaleSlot,
       reversedAt,
+      returnReviewEndedAt: returnReviewEndOnUpdate(existing, now),
       // A later delivery without the address (a status-only update) never erases it.
       shippingAddressEnc: write.order.shippingAddressEnc ?? existing.shippingAddressEnc,
       marketplacePackId: write.order.packId ?? existing.marketplacePackId,

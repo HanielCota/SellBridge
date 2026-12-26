@@ -1,8 +1,10 @@
 import {
+  endReturnReviews,
   findConnectedStoreById,
   findStoreOrderStatuses,
   listOrderCheckStores,
   type OrderCheckStore,
+  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
@@ -10,6 +12,7 @@ import {
   type MarketplaceConnector,
   type MarketplaceId,
   type MarketplaceOrder,
+  type MarketplaceOrderBatch,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { userMessageOr } from "@sellbridge/shared/errors";
@@ -343,6 +346,29 @@ async function checkSales(
   return outcomes;
 }
 
+/**
+ * Starts and ends the return reviews of the orders read, so one whose notice was lost neither pays
+ * the supplier during the review nor holds the money after it.
+ */
+async function followReturnReviews(
+  run: StoreRun,
+  batch: MarketplaceOrderBatch,
+  now: Date,
+): Promise<void> {
+  const { database } = run.dependencies;
+  const storeConnectionId = run.store.id;
+  await endReturnReviews(database, {
+    storeConnectionId,
+    externalOrderIds: batch.orders.map((order) => order.externalOrderId),
+    now,
+  });
+  await startReturnReviews(database, {
+    storeConnectionId,
+    externalOrderIds: batch.returnsUnderReview ?? [],
+    now,
+  });
+}
+
 /** Reads the store's sales from `from`, a thousand at a time, up to the per-run limit. */
 async function checkStoreSales(run: StoreRun, from: Date, now: Date): Promise<SaleOutcome[]> {
   const noticeCutoff = new Date(now.getTime() - NOTICE_GRACE_IN_MS);
@@ -353,6 +379,7 @@ async function checkStoreSales(run: StoreRun, from: Date, now: Date): Promise<Sa
     const batch = await (run.connector.listUpdatedOrders?.(run.credentials, readFrom) ??
       run.connector.listOrders(run.credentials, readFrom));
     outcomes.push(...(await checkSales(run, batch.orders, noticeCutoff)));
+    await followReturnReviews(run, batch, now);
 
     if (batch.resumeFrom === null) {
       return outcomes;

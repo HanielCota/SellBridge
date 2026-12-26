@@ -169,6 +169,13 @@ async function storedOrders(externalOrderId: string) {
     );
 }
 
+async function returnReview(externalOrderId: string) {
+  return database.query.orders.findFirst({
+    where: eq(schema.orders.externalOrderId, externalOrderId),
+    columns: { returnReviewStartedAt: true, returnReviewEndedAt: true },
+  });
+}
+
 /** What the notification path saves for the sale (`webhook-event.ts` calls the same function). */
 async function noticeSaves(order: MarketplaceOrder): Promise<"created" | "updated"> {
   const { status } = await saveMarketplaceOrder(dependencies, store, order, {
@@ -186,6 +193,27 @@ function problemsReported(
 }
 
 describe("periodic order check of one store", () => {
+  it("starts and ends a return review whose notices never came", async () => {
+    const reviewed = sale({ status: "delivered" });
+    await noticeSaves(reviewed);
+    listOrders.mockResolvedValueOnce({
+      orders: [],
+      returnsUnderReview: [reviewed.externalOrderId],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+    const during = await returnReview(reviewed.externalOrderId);
+    marketplaceHas(reviewed);
+    await checkStoreOrders(dependencies, job());
+
+    expect(during).toEqual({ returnReviewStartedAt: NOW, returnReviewEndedAt: null });
+    expect(await returnReview(reviewed.externalOrderId)).toEqual({
+      returnReviewStartedAt: NOW,
+      returnReviewEndedAt: NOW,
+    });
+  });
+
   it("brings in a sale whose notice never came and reports it on Problemas", async () => {
     const warn = vi.spyOn(logger, "warn");
     const lost = sale();

@@ -5,6 +5,7 @@ import {
   marketplaceError,
   openShippingAddress,
   ORDER_UNDER_REVIEW_CAUSE,
+  RETURN_UNDER_REVIEW_CAUSE,
 } from "@sellbridge/marketplaces";
 import { encodeMockOrderResource } from "@sellbridge/marketplaces/testing";
 import { logger } from "@sellbridge/shared/logger";
@@ -382,6 +383,7 @@ describe("webhook-event processor: order under a cancellation or return review",
     "A Shopee ainda está analisando o cancelamento ou a devolução deste pedido.",
     { retryable: true, causes: [ORDER_UNDER_REVIEW_CAUSE] },
   );
+  const fetchUnderReview = vi.fn<() => Promise<never>>().mockRejectedValue(underReview);
   const processUnderReview = createWebhookEventProcessor({
     ...environment,
     acquireRateLimit,
@@ -392,11 +394,34 @@ describe("webhook-event processor: order under a cancellation or return review",
       ...environment.connectors,
       mock: {
         ...environment.connectors.mock,
-        fetchOrder: async () => {
-          throw underReview;
-        },
+        fetchOrder: fetchUnderReview,
       },
     },
+  });
+
+  it.each([
+    { reviewed: "return", causes: [ORDER_UNDER_REVIEW_CAUSE, RETURN_UNDER_REVIEW_CAUSE] },
+    { reviewed: "cancellation", causes: [ORDER_UNDER_REVIEW_CAUSE] },
+  ])("records only a return's review on the sale: $reviewed", async ({ reviewed, causes }) => {
+    const externalOrderId = `SIM-RETURN-${randomUUID()}`;
+    const stored = await recordEvent({
+      shopId,
+      resource: orderResource("MOCK-ITEM-WH", "paid", externalOrderId),
+    });
+    await processWebhook(job(stored));
+    const eventId = await recordEvent({ shopId, resource: externalOrderId });
+    fetchUnderReview.mockRejectedValueOnce(
+      marketplaceError("Em análise", { retryable: true, causes }),
+    );
+
+    await processUnderReview(job(eventId));
+
+    const order = await database.query.orders.findFirst({
+      where: eq(schema.orders.externalOrderId, externalOrderId),
+      columns: { returnReviewStartedAt: true, returnReviewEndedAt: true },
+    });
+    expect(order?.returnReviewStartedAt !== null).toBe(reviewed === "return");
+    expect(order?.returnReviewEndedAt).toBeNull();
   });
 
   it("closes the event with a note and keeps the stored sale as it was", async () => {
