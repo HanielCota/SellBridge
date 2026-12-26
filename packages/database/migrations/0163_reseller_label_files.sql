@@ -9,5 +9,4 @@ CREATE TABLE "shipment_label_files" (
 	CONSTRAINT "shipment_label_files_size_check" CHECK ("shipment_label_files"."size_bytes" between 1 and 5242880)
 );
 --> statement-breakpoint
-ALTER TABLE "shipment_label_files" ADD CONSTRAINT "shipment_label_files_shipment_id_order_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."order_shipments"("id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
-CREATE INDEX "shipment_label_files_created_idx" ON "shipment_label_files" USING btree ("created_at");
+ALTER TABLE "shipment_label_files" ADD CONSTRAINT "shipment_label_files_shipment_id_order_shipments_id_fk" FOREIGN KEY ("shipment_id") REFERENCES "public"."order_shipments"("id") ON DELETE cascade ON UPDATE no action;

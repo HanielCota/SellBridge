@@ -1,5 +1,5 @@
 {
-  "id": "4e917f25-e6e1-429f-97e3-aaaaa671d224",
+  "id": "27823314-9ab4-4fff-aa97-82ac587516d3",
   "prevId": "ccdc2014-9794-45c5-a0f0-d81c7f19704b",
   "version": "7",
   "dialect": "postgresql",
@@ -9557,23 +9557,7 @@
           "default": "now()"
         }
       },
-      "indexes": {
-        "shipment_label_files_created_idx": {
-          "name": "shipment_label_files_created_idx",
-          "columns": [
-            {
-              "expression": "created_at",
-              "isExpression": false,
-              "asc": true,
-              "nulls": "last"
-            }
-          ],
-          "isUnique": false,
-          "concurrently": false,
-          "method": "btree",
-          "with": {}
-        }
-      },
+      "indexes": {},
       "foreignKeys": {
         "shipment_label_files_shipment_id_order_shipments_id_fk": {
           "name": "shipment_label_files_shipment_id_order_shipments_id_fk",

@@ -1,14 +1,5 @@
 import { sql } from "drizzle-orm";
-import {
-  check,
-  customType,
-  index,
-  integer,
-  pgTable,
-  text,
-  timestamp,
-  uuid,
-} from "drizzle-orm/pg-core";
+import { check, customType, integer, pgTable, text, timestamp, uuid } from "drizzle-orm/pg-core";
 import type { LabelFormat } from "@sellbridge/shared/schemas";
 import { orderShipments } from "./fulfillment.ts";
 
@@ -33,7 +24,6 @@ export const shipmentLabelFiles = pgTable(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("shipment_label_files_created_idx").on(table.createdAt),
     check("shipment_label_files_format_check", sql`${table.format} in ('pdf','zpl')`),
     check("shipment_label_files_size_check", sql`${table.sizeBytes} between 1 and 5242880`),
   ],
