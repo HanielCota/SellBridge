@@ -24,7 +24,7 @@ import { noteSupplierEmailFailed } from "./auto-forward.ts";
 import { forwardOrder } from "./fulfillment.ts";
 import { saveBillingHolder } from "./region.ts";
 import { recordLabelsPrinted, recordLabelsWaiting } from "./shipment-labels.ts";
-import { upsertStoreConnection } from "./stores.ts";
+import { ensureManualStore, upsertStoreConnection } from "./stores.ts";
 import { getSupplierPanelShipment } from "./supplier-panel-orders-detail.ts";
 import { queueDueAt } from "./supplier-panel-orders-sql.ts";
 import { findSupplierShipmentsByCode } from "./supplier-panel-scan.ts";
@@ -756,6 +756,28 @@ describe("label records", () => {
     const row = await labelRow(mine);
 
     expect(row).toMatchObject({ labelState: "pending", splitOrder: false });
+  });
+
+  it("gives no label to a Shopee sale the reseller typed in, and says so", async () => {
+    const manualStore = await ensureManualStore(database, tenants.tenantA, "shopee");
+    const mine = await forwardedShipment({ storeId: manualStore });
+    const search = {
+      supplierId: supplier.supplierId,
+      tab: "todo",
+      query: mine.order.externalOrderId,
+      page: 1,
+    } as const;
+
+    const all = await listSupplierShipments(database, search);
+    const toPrint = await listSupplierShipments(database, { ...search, label: "pending" });
+    const detail = await getSupplierPanelShipment(database, {
+      supplierId: supplier.supplierId,
+      shipmentId: mine.shipmentId,
+    });
+
+    expect(all.items).toMatchObject([{ labelState: null, manualSale: true }]);
+    expect(toPrint.items).toEqual([]);
+    expect(detail).toMatchObject({ labelState: null, manualSale: true });
   });
 
   it("gives no label state to a channel without marketplace labels", async () => {

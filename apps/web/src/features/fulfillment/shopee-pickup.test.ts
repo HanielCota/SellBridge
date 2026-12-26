@@ -99,7 +99,7 @@ describe("the refusal of a shop without the supplier's address", () => {
 
     expect(shown).toContain("Rua das Fábricas, 250 - Galpão 2 · Centro, Divinópolis - MG");
     expect(logged).toBe(
-      "A loja Loja Centro ainda não tem o endereço atual do fornecedor cadastrado na Shopee. O revendedor precisa cadastrar e marcar como coleta e devolução. Nenhuma etiqueta foi gerada.",
+      "A loja Loja Centro ainda não tem o endereço atual do fornecedor cadastrado na Shopee. Peça ao revendedor para cadastrar e marcar como coleta e devolução. Nenhuma etiqueta foi gerada.",
     );
   });
 

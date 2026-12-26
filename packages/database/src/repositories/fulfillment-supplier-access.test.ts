@@ -217,7 +217,12 @@ describe("findSupplierDispatchParcel", () => {
       shipmentId,
     });
 
-    expect(own).toMatchObject({ tenantId: tenants.tenantA, trackingCode: null, splitOrder: false });
+    expect(own).toMatchObject({
+      tenantId: tenants.tenantA,
+      trackingCode: null,
+      splitOrder: false,
+      manualSale: false,
+    });
     expect(foreign).toBeNull();
   });
 });

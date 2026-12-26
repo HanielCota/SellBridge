@@ -7,6 +7,7 @@ const record: LabelRecord = {
   labelPrintCount: 0,
   labelWaitingSince: null,
   splitOrder: false,
+  manualSale: false,
   overdue: false,
 };
 
@@ -41,6 +42,13 @@ describe("supplierLabelState", () => {
 
   it("has no label state for other channels", () => {
     expect(supplierLabelState({ ...record, marketplace: "manual" })).toBeNull();
+  });
+
+  it("has no label state for a sale the reseller typed in, on any channel", () => {
+    const typedIn = { ...record, marketplace: "shopee", manualSale: true };
+
+    expect(supplierLabelState(typedIn)).toBeNull();
+    expect(supplierLabelState({ ...typedIn, overdue: true })).toBeNull();
   });
 
   it("has no label state once the parcel left", () => {

@@ -7,7 +7,7 @@ import {
 } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { shopeeApiConfig } from "@/lib/server/marketplaces";
-import { shopSenderPlan } from "./shop-sender-address";
+import { shopAddressDifferences, shopSenderPlan } from "./shop-sender-address";
 import type { SupplierAddress } from "./shopee-pickup";
 
 /** One shop's Shopee address book for one label request: read once, each address flagged once. */
@@ -51,13 +51,17 @@ export async function prepareShopSender(
   book: ShopAddressBook,
   supplier: SupplierAddress,
 ): Promise<ShopSenderRefusal | null> {
-  const plan = shopSenderPlan(await book.read(), supplier);
+  const addresses = await book.read();
+  const plan = shopSenderPlan(addresses, supplier);
   if (plan.kind === "current") {
     return null;
   }
   const shop = { externalShopId: book.externalShopId };
   if (plan.kind !== "flag") {
-    logger.info("fulfillment.shop_sender_refused", { ...shop, reason: plan.kind });
+    // Which parts differ in each shop address, never the address: tells one written another way
+    // from one the shop does not have.
+    const differences = addresses.map((address) => shopAddressDifferences(address, supplier));
+    logger.info("fulfillment.shop_sender_refused", { ...shop, reason: plan.kind, differences });
     return plan.kind;
   }
   const result = await book.flag(plan.address);

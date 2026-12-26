@@ -2,6 +2,7 @@ import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { supplierPanelOrderPath } from "@sellbridge/shared/supplier-order-email";
 import { createFileRoute } from "@tanstack/react-router";
 import { isLabelMarketplace } from "@sellbridge/shared/supplier-order-labels";
+import { ManualSaleLabelNotice } from "@/components/fulfillment/split-order-notice";
 import { useState } from "react";
 import { InlineFormError } from "@/components/form/inline-form-error";
 import { Alert, AlertDescription, AlertTitle } from "@/components/ui/alert";
@@ -207,6 +208,7 @@ function SupplierOrderPage() {
         notice={saleStopNotice(shipment.orderStatus, shipment.status, "link")}
       />
       {hold !== null && <PreparationHoldAlert hold={hold} showAccountLink={false} />}
+      {shipment.manualSale && shipment.address !== null && !blocked && <ManualSaleLabelNotice />}
       <ShipmentPanel
         shipment={shipment}
         externalOrderId={shipment.externalOrderId}
@@ -217,7 +219,7 @@ function SupplierOrderPage() {
           await client.invalidateQueries({ queryKey: shipmentQuery.queryKey });
         }}
       >
-        {isLabelMarketplace(shipment.marketplace) && !blocked && (
+        {isLabelMarketplace(shipment.marketplace) && !shipment.manualSale && !blocked && (
           <MarketplaceLabelForm token={token} orderId={shipment.orderId} />
         )}
       </ShipmentPanel>

@@ -64,9 +64,9 @@ export const recheckBuyerAddressFn = createServerFn({ method: "POST" })
 export const recheckPickupAddressFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])
   .validator(z.object({ storeConnectionId: z.uuid() }))
-  .handler(async ({ context, data }) => ({
-    result: await recheckPickupAddressForTenant(context.tenantId, data.storeConnectionId),
-  }));
+  .handler(async ({ context, data }) =>
+    recheckPickupAddressForTenant(context.tenantId, data.storeConnectionId),
+  );
 
 export const disconnectStoreFn = createServerFn({ method: "POST" })
   .middleware([tenantMiddleware])

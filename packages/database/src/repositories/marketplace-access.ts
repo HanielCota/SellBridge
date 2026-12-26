@@ -14,6 +14,7 @@ export async function findOrderStore(
       store: {
         id: storeConnections.id,
         marketplace: storeConnections.marketplace,
+        manual: storeConnections.manual,
         status: storeConnections.status,
         expiresAt: storeConnections.expiresAt,
         accessTokenEnc: storeConnections.accessTokenEnc,

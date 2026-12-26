@@ -1,4 +1,5 @@
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
+import type { AddressPart } from "@/features/fulfillment/shop-sender-address";
 import type { StatusTone } from "@/components/data/tone-status";
 import type { PickupSupplierAddress } from "@sellbridge/database/repositories";
 import { supplierAddressLines } from "@/features/fulfillment/shopee-pickup";
@@ -208,6 +209,25 @@ export function pickupAddressNoticeCopy(
         guide: null,
       };
   }
+}
+
+/** Each part as the reseller reads it in the Shopee address form. */
+const PART_WORDS: Readonly<Record<AddressPart, string>> = {
+  cep: "o CEP",
+  street: "a rua",
+  number: "o número",
+  complement: "o complemento",
+};
+
+const partList = new Intl.ListFormat("pt-BR", { type: "conjunction" });
+
+/** What is off in the shop address that is almost the supplier's; null when there is none. */
+export function pickupDifferencesCopy(differences: readonly AddressPart[]): string | null {
+  if (differences.length === 0) {
+    return null;
+  }
+  const parts = partList.format(differences.map((part) => PART_WORDS[part]));
+  return `Achamos o endereço na Shopee, mas falta acertar ${parts}. Deixe igual ao do passo 1 e toque de novo em ${ADDED}.`;
 }
 
 /** What the toast says after "Já cadastrei" or "Já arrumei". */
