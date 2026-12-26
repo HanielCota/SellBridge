@@ -230,7 +230,7 @@ function pickupReaderMessage(step: Exclude<ShopeePickupStep, { kind: "proceed" }
   if (step.kind === "confirm" || step.missing.ambiguous) {
     return PICKUP_READER_MESSAGES[step.kind];
   }
-  return `A loja ${step.missing.shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. Na Central do Vendedor da Shopee, cadastre e marque como coleta e devolução: ${step.missing.supplierAddress.join(" · ")}. Nenhuma etiqueta foi gerada.`;
+  return `A loja ${step.missing.shopName} ainda não tem o endereço atual do fornecedor cadastrado na Shopee. Peça ao revendedor para cadastrar e marcar como coleta e devolução: ${step.missing.supplierAddress.join(" · ")}. Nenhuma etiqueta foi gerada.`;
 }
 
 function htmlPage(html: string, status: number): Response {

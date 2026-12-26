@@ -31,6 +31,7 @@ import { ApiProblemError } from "@/features/public-api/problem";
 import { database } from "@/lib/server/database";
 import { productGridEnabled } from "@/lib/server/product-grid-switch";
 import { enqueueTargets } from "@/features/listings/publish-listing.server";
+import { checkPickupAddressAfterChange } from "@/features/stores/pickup-address.server";
 import type { LooseSetupPlan } from "./loose-setup-groups";
 import { persistPublication, preparePublications } from "./store-setup-approval.server";
 
@@ -295,10 +296,20 @@ export async function createAutomaticStoreSetup(
     skippedIds: split.skippedIds,
     total: products.length,
   });
-  if (targetIds.length > 0) {
-    await enqueueTargets(tenantId, targetIds);
-  }
+  await startAutomaticSetup({ tenantId, storeId: shop.storeId, targetIds });
   return resultOf(setup);
+}
+
+/** After the commit: publishes, then checks the pickup address of the supplier just linked. */
+async function startAutomaticSetup(input: {
+  tenantId: string;
+  storeId: string;
+  targetIds: string[];
+}): Promise<void> {
+  if (input.targetIds.length > 0) {
+    await enqueueTargets(input.tenantId, input.targetIds);
+  }
+  await checkPickupAddressAfterChange(input.storeId, input.tenantId);
 }
 
 function checkPlannedSupplier(supplierId: string) {

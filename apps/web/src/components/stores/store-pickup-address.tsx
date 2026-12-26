@@ -9,7 +9,9 @@ import {
   type PickupAddressGuide,
   type PickupAddressNoticeCopy,
   pickupAddressNoticeCopy,
+  pickupDifferencesCopy,
 } from "@/features/stores/pickup-address-copy";
+import type { AddressPart } from "@/features/fulfillment/shop-sender-address";
 import type { StoreWithActivity } from "@/features/stores/store-card-state";
 import { useRecheckPickupAddress } from "@/features/stores/use-recheck-pickup-address";
 import { cn } from "@/lib/utils";
@@ -91,6 +93,44 @@ function GuideStep({
   );
 }
 
+/** Checks the store again and, when its address is almost right, says what to correct. */
+function ConfirmStep({
+  title,
+  actionLabel,
+  storeId,
+}: {
+  title: string;
+  actionLabel: string | null;
+  storeId: string;
+}) {
+  const recheck = useRecheckPickupAddress();
+  const [differences, setDifferences] = useState<readonly AddressPart[]>([]);
+  const toCorrect = pickupDifferencesCopy(differences);
+  const checkAgain = () =>
+    recheck.mutate(storeId, {
+      // Null: the store was not read again, so what was off before still stands.
+      onSuccess: (answer) => setDifferences((shown) => answer.differences ?? shown),
+    });
+  return (
+    <GuideStep number={3} title={title} last>
+      <Button
+        type="button"
+        className="h-auto min-h-11 w-full whitespace-normal"
+        disabled={recheck.isPending}
+        onClick={checkAgain}
+      >
+        <Icon icon={RestartIcon} weight="bold" aria-hidden="true" />
+        {recheck.isPending ? "Conferindo…" : actionLabel}
+      </Button>
+      <div aria-live="polite">
+        {toCorrect === null ? null : (
+          <p className="text-sm leading-relaxed font-medium">{toCorrect}</p>
+        )}
+      </div>
+    </GuideStep>
+  );
+}
+
 function Guide({
   guide,
   copy,
@@ -100,7 +140,6 @@ function Guide({
   copy: PickupAddressNoticeCopy;
   storeId: string;
 }) {
-  const recheck = useRecheckPickupAddress();
   return (
     <ol>
       <GuideStep number={1} title={guide.addressStep}>
@@ -127,17 +166,7 @@ function Guide({
           </a>
         )}
       </GuideStep>
-      <GuideStep number={3} title={guide.confirmStep} last>
-        <Button
-          type="button"
-          className="h-auto min-h-11 w-full whitespace-normal"
-          disabled={recheck.isPending}
-          onClick={() => recheck.mutate(storeId)}
-        >
-          <Icon icon={RestartIcon} weight="bold" aria-hidden="true" />
-          {recheck.isPending ? "Conferindo…" : copy.actionLabel}
-        </Button>
-      </GuideStep>
+      <ConfirmStep title={guide.confirmStep} actionLabel={copy.actionLabel} storeId={storeId} />
     </ol>
   );
 }

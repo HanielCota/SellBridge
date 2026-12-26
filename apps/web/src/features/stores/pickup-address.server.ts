@@ -21,6 +21,7 @@ import { DeadlineExceededError, withDeadline } from "@sellbridge/shared/deadline
 import { notFoundError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { StorePickupAddressResult } from "@sellbridge/shared/store-pickup-address";
+import type { AddressPart } from "@/features/fulfillment/shop-sender-address";
 import { database } from "@/lib/server/database";
 import { mercadoLivreApiConfig, shopeeApiConfig, tokenCipher } from "@/lib/server/marketplaces";
 import {
@@ -53,10 +54,17 @@ function callsFor(credentials: StoreCredentials): PickupAddressCalls {
   };
 }
 
+/** A store's verdict and, when read just now, what is off in its almost right address. */
+export interface PickupAddressAnswer {
+  readonly result: StorePickupAddressResult;
+  /** Null when the store was not read again: the verdict is the last one saved. */
+  readonly differences: readonly AddressPart[] | null;
+}
+
 async function checkTarget(
   transaction: Transaction,
   target: PickupAddressCheckTarget,
-): Promise<StorePickupAddressResult | null> {
+): Promise<PickupAddressAnswer | null> {
   if (target.suppliers.length === 0) {
     await clearPickupAddressCheck(transaction, target.id);
     return null;
@@ -68,21 +76,23 @@ async function checkTarget(
       accessToken: tokenCipher.decrypt(target.accessTokenEnc),
     }),
   );
+  const { differences = [], ...record } = verdict;
   const result = await recordPickupAddressCheck(transaction, {
     storeConnectionId: target.id,
-    ...verdict,
+    ...record,
     now: new Date(),
   });
   logger.info("store.pickup_address_checked", {
     storeConnectionId: target.id,
     result,
     applied: verdict.applied,
+    differences,
   });
-  return result;
+  return { result, differences };
 }
 
 /**
- * After a store's suppliers change or the store connects: makes its supplier's address the pickup
+ * After a store's suppliers change, the store connects or a label stops at its address: makes its supplier's address the pickup
  * and return address where the marketplace lets SellBridge, and records what the reseller still
  * has to do. Never stops the step that called it: a slow or failed check is logged.
  */
@@ -116,7 +126,7 @@ export async function checkPickupAddressAfterChange(
 export async function recheckPickupAddressForTenant(
   tenantId: string,
   storeConnectionId: string,
-): Promise<StorePickupAddressResult> {
+): Promise<PickupAddressAnswer> {
   const checked = await withPickupAddressCheckTarget(
     database,
     storeConnectionId,
@@ -131,18 +141,18 @@ export async function recheckPickupAddressForTenant(
         last.supplierId === supplierId &&
         Date.now() - last.checkedAt.getTime() < RECHECK_INTERVAL_MILLISECONDS
       ) {
-        return { result: last.result };
+        return { answer: { result: last.result, differences: null } };
       }
-      return { result: await checkTarget(transaction, target) };
+      return { answer: await checkTarget(transaction, target) };
     },
   );
   if (checked === null) {
     throw notFoundError("Esta loja está desconectada. Vá em Lojas e toque em Reconectar.");
   }
-  if (checked.result === null) {
+  if (checked.answer === null) {
     throw notFoundError("Esta loja ainda não tem fornecedor. Escolha um fornecedor para ela.");
   }
-  return checked.result;
+  return checked.answer;
 }
 
 /** Stores checked at once after a supplier moves, so a big supplier never floods the marketplace. */
@@ -189,8 +199,9 @@ async function recheckStoreOfSupplier(
       const [supplier] = target.suppliers;
       if (checksPickupAddress(target.marketplace) && supplier !== undefined) {
         const tellReseller = shouldTellReseller(supplierMoved, target.lastCheck);
-        const result = await checkTarget(transaction, target);
-        if (target.suppliers.length === 1 && pickupAddressNeedsAction(result) && tellReseller) {
+        const answer = await checkTarget(transaction, target);
+        const needsAction = pickupAddressNeedsAction(answer?.result ?? null);
+        if (target.suppliers.length === 1 && needsAction && tellReseller) {
           await notifyPickupAddressNeeded(transaction, {
             target,
             supplierName: supplier.name,
