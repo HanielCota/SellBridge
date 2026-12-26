@@ -24,6 +24,11 @@ import { publishProduct, updateDescription, updateStockPrice } from "./listings.
 import { publishShopeeModels } from "./variations.ts";
 import { endShopeeListing } from "./end-listing.ts";
 import {
+  readItemStanding,
+  type ShopeeItemReference,
+  type ShopeeItemStanding,
+} from "./item-standing.ts";
+import {
   readShopeeBuyerBilling as readBuyerBilling,
   readShopeeSaleInvoice as readSaleInvoice,
   readShopeeSalePayments as readSalePayments,
@@ -58,6 +63,15 @@ export async function updateShopeeShopProfile(
   profile: StoreSetupProfile,
 ) {
   return updateShopProfile(createContext(config), store, profile);
+}
+
+/** How an item stands on Shopee, read without changing it (see `readItemStanding`). */
+export async function readShopeeItemStanding(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  reference: ShopeeItemReference,
+): Promise<ShopeeItemStanding> {
+  return readItemStanding(createContext(config), store, reference);
 }
 
 /** The shop discount of a Loja Pronta setup: plan the prices, create it, add the items. */

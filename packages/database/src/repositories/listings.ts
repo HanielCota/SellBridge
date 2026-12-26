@@ -579,7 +579,7 @@ type PublishedTarget = {
   publishedDescription?: string;
 };
 
-async function persistTargetPublished(
+export async function persistTargetPublished(
   transaction: Transaction,
   listingTargetId: string,
   result: PublishedTarget,

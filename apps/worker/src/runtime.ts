@@ -28,6 +28,7 @@ import {
   sendMercadoLivreSaleInvoice,
   readMercadoLivreShipmentOrders,
   readShopeeBuyerBilling,
+  readShopeeItemStanding,
   readShopeeSaleInvoice,
   readShopeeSalePayments,
   searchMercadoLivreClaims,
@@ -94,6 +95,10 @@ import { createPublishListingProcessor } from "./processors/publish-listing.ts";
 import { aiCoverWhenConfigured } from "./processors/listing-ai-cover.ts";
 import { aiTextWhenConfigured } from "./processors/listing-ai-text.ts";
 import { createListingAiDraftProcessor } from "./processors/listing-ai-draft.ts";
+import {
+  LEFTOVER_COVER_LISTINGS_JOB,
+  settleLeftoverCoverListings,
+} from "./processors/leftover-cover-listings.ts";
 import { createPublishRecoveryProcessor, type RecoveryJob } from "./processors/publish-recovery.ts";
 import { processStoreSetupProfiles } from "./processors/store-setup-profiles.ts";
 import { processStoreSetupDiscounts } from "./processors/store-setup-discounts.ts";
@@ -376,7 +381,7 @@ function listingRemovalWorker(context: WorkerContext): Worker {
   );
 }
 
-/** The token queue: the periodic store and ERP renewals, and the one-time expired store recovery. */
+/** The token queue: the periodic store and ERP renewals, and the jobs that run a single time. */
 function createTokenRefreshJob(context: WorkerContext) {
   const { database, connectors, cipher } = context;
   const processRefresh = createTokenRefreshProcessor({ database, connectors, cipher });
@@ -395,6 +400,15 @@ function createTokenRefreshJob(context: WorkerContext) {
         cipher,
         requestCatchUp: async (catchUp) =>
           enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, catchUp),
+      });
+    }
+    if (job.name === LEFTOVER_COVER_LISTINGS_JOB) {
+      return settleLeftoverCoverListings({
+        database,
+        cipher,
+        acquireRateLimit: context.acquireRateLimit,
+        readStanding: async (store, reference) =>
+          readShopeeItemStanding(context.shopeeConfig, store, reference),
       });
     }
     return runTokenRefreshes({ stores: processRefresh, erp: processErpRefresh });
@@ -1000,6 +1014,21 @@ async function scheduleRecurring(queue: Queue, id: string, every: number): Promi
   await queue.upsertJobScheduler(id, { every }, recurringJobTemplate(id));
 }
 
+/** Runs a job a single time: its fixed id stays in the queue, so later boots do not add it again. */
+async function queueOnce(queue: Queue, id: string, retryDelayInMs: number): Promise<void> {
+  await queue.add(
+    id,
+    {},
+    {
+      jobId: id,
+      attempts: 3,
+      backoff: { type: "exponential", delay: retryDelayInMs },
+      removeOnComplete: false,
+      removeOnFail: false,
+    },
+  );
+}
+
 async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.stock, STOCK_SYNC_JOB_NAME, 15 * 60 * 1000);
   await scheduleRecurring(queues.webhookDelivery, "deliver-outbound-webhooks", 10 * 1000);
@@ -1019,18 +1048,9 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.supplierApproval, "check-pending-suppliers", 15 * 60 * 1000);
   await scheduleRecurring(queues.supplierAutoAccept, "accept-released-shipments", 60 * 1000);
   await scheduleRecurring(queues.tokenRefresh, "refresh-expiring-tokens", 10 * 60 * 1000);
-  // Once: the fixed job id stays in the queue after it runs, so later boots do not add it again.
-  await queues.tokenRefresh.add(
-    EXPIRED_STORE_RECOVERY_JOB,
-    {},
-    {
-      jobId: EXPIRED_STORE_RECOVERY_JOB,
-      attempts: 3,
-      backoff: { type: "exponential", delay: 60_000 },
-      removeOnComplete: false,
-      removeOnFail: false,
-    },
-  );
+  await queueOnce(queues.tokenRefresh, EXPIRED_STORE_RECOVERY_JOB, 60_000);
+  // Half an hour lets a store whose access Shopee refused renew before the next try.
+  await queueOnce(queues.tokenRefresh, LEFTOVER_COVER_LISTINGS_JOB, 30 * 60_000);
   await scheduleRecurring(queues.shipmentTracking, "track-shipments", 30 * 60 * 1000);
   await scheduleRecurring(
     queues.orderCheck,
