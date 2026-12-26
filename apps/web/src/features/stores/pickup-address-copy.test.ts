@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { type PickupAddressNoticeInput, pickupAddressNoticeCopy } from "./pickup-address-copy";
+import {
+  type PickupAddressNoticeInput,
+  pickupAddressNoticeCopy,
+  pickupDifferencesCopy,
+} from "./pickup-address-copy";
 
 const now = new Date("2026-12-09T12:00:00Z");
 
@@ -96,5 +100,17 @@ describe("pickupAddressNoticeCopy", () => {
 
     expect(copy?.paragraphs[0]).toContain("Mercado Livre");
     expect(copy?.actionLabel).toBeNull();
+  });
+});
+
+describe("pickupDifferencesCopy", () => {
+  it("names the parts to correct in the reseller's words", () => {
+    expect(pickupDifferencesCopy(["number", "complement"])).toBe(
+      "Achamos o endereço na Shopee, mas falta acertar o número e o complemento. Deixe igual ao do passo 1 e toque de novo em Já cadastrei.",
+    );
+  });
+
+  it("says nothing when no shop address is close to the supplier's", () => {
+    expect(pickupDifferencesCopy([])).toBeNull();
   });
 });

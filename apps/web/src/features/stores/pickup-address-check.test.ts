@@ -87,6 +87,22 @@ describe("judgeStorePickupAddress on Shopee", () => {
     expect(makeShopeePickupAndReturn).not.toHaveBeenCalled();
   });
 
+  it("says what is off when the shop has the supplier's address with another number", async () => {
+    const mistyped = { ...warehouse, address: "Avenida Afonso Pena, 150" };
+
+    const verdict = await judgeStorePickupAddress(
+      { marketplace: "shopee", suppliers: [supplier] },
+      calls({ readShopeeAddresses: async () => [resellerHome, mistyped] }),
+    );
+
+    expect(verdict).toEqual({
+      result: "missing",
+      supplierId: "supplier-1",
+      applied: false,
+      differences: ["number"],
+    });
+  });
+
   it("asks the reseller to add the address when the shop does not have it", async () => {
     const verdict = await judgeStorePickupAddress(
       { marketplace: "shopee", suppliers: [supplier] },

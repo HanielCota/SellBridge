@@ -33,6 +33,7 @@ const mocks = vi.hoisted(() => ({
       ) => Promise<unknown>
     >(),
   enqueueTargets: vi.fn<() => Promise<void>>(),
+  checkPickupAddressAfterChange: vi.fn<() => Promise<void>>(),
 }));
 
 vi.mock("@sellbridge/database/repositories", () => mocks);
@@ -42,6 +43,9 @@ vi.mock("@/lib/server/database", () => ({
 vi.mock("@/lib/server/product-grid-switch", () => ({ productGridEnabled: () => true }));
 vi.mock("@/features/listings/publish-listing.server", () => ({
   enqueueTargets: mocks.enqueueTargets,
+}));
+vi.mock("@/features/stores/pickup-address.server", () => ({
+  checkPickupAddressAfterChange: mocks.checkPickupAddressAfterChange,
 }));
 vi.mock("./store-setup-approval.server", () => ({
   preparePublications: mocks.preparePublications,
@@ -268,6 +272,15 @@ describe("createAutomaticStoreSetup", () => {
         approvedBy: "user-1",
         skippedProductIds: [PRODUCT_IDS[1]],
       }),
+    );
+  });
+
+  it("checks the shop's pickup address once the supplier is linked", async () => {
+    await create();
+
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledExactlyOnceWith("store-1", "org-1");
+    expect(mocks.checkPickupAddressAfterChange).toHaveBeenCalledAfter(
+      mocks.insertAutomaticStoreSetup,
     );
   });
 

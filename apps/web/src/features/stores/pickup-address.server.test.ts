@@ -105,7 +105,8 @@ vi.mock("@/lib/server/marketplaces", () => ({
   tokenCipher: { decrypt: (value: string) => value.replace("enc:", "") },
 }));
 
-const { recheckStoresAfterSupplierSave } = await import("./pickup-address.server");
+const { recheckPickupAddressForTenant, recheckStoresAfterSupplierSave } =
+  await import("./pickup-address.server");
 
 beforeEach(() => {
   lastCheck = null;
@@ -193,5 +194,27 @@ describe("recheckStoresAfterSupplierSave", () => {
 
     expect(mocks.recordPickupAddressCheck).toHaveBeenCalled();
     expect(mocks.notifyPickupAddressNeeded).not.toHaveBeenCalled();
+  });
+});
+
+describe("recheckPickupAddressForTenant", () => {
+  it("answers with what is off in the address the reseller registered", async () => {
+    mocks.readShopeeShopAddresses.mockResolvedValue([
+      OLD_PLACE,
+      { ...NEW_PLACE, address: "Rua das Fábricas, 25" },
+    ]);
+
+    const answer = await recheckPickupAddressForTenant("tenant-1", "store-1");
+
+    expect(answer).toEqual({ result: "missing", differences: ["number"] });
+  });
+
+  it("does not read the store again right after a check, and says so", async () => {
+    lastCheck = { ...MISSING_CHECK, checkedAt: new Date() };
+
+    const answer = await recheckPickupAddressForTenant("tenant-1", "store-1");
+
+    expect(answer).toEqual({ result: "missing", differences: null });
+    expect(mocks.readShopeeShopAddresses).not.toHaveBeenCalled();
   });
 });

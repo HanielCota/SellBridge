@@ -89,7 +89,7 @@ export function supplierAddressLines(
   ];
 }
 
-const SENDER_TO_REGISTER = "O revendedor precisa cadastrar e marcar como coleta e devolução";
+const SENDER_TO_REGISTER = "Peça ao revendedor para cadastrar e marcar como coleta e devolução";
 const NO_LABEL_MADE = "Nenhuma etiqueta foi gerada.";
 
 /** The refusal of a label whose shop does not have the supplier's address, with it to copy. */

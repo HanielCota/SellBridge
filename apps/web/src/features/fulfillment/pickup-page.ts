@@ -85,7 +85,7 @@ export function pickupConfirmationPage(confirmation: PickupConfirmation): string
 <div class="box"><span class="label">A coleta será em:</span>${lines(pickupAddressLines(choice), "address")}${pickupWhen(choice)}</div>
 <form method="post" action="${escapeHtml(confirmation.action)}">${hiddenFields(confirmation.form)}<input type="hidden" name="${PICKUP_ADDRESS_FIELD}" value="${choice.addressId}"><input type="hidden" name="${PICKUP_TIME_FIELD}" value="${escapeHtml(choice.pickupTimeId ?? "")}"><button type="submit">Confirmar coleta e gerar etiqueta</button></form>
 <p class="note">Ao confirmar, a Shopee agenda a coleta neste endereço e a etiqueta abre logo em seguida.</p>
-<p class="note">Endereço errado? Corrija o endereço de coleta da loja ${escapeHtml(confirmation.shopName)} na Shopee e peça a etiqueta de novo.</p>`,
+<p class="note">Endereço errado? Peça ao revendedor para corrigir o endereço de coleta da loja ${escapeHtml(confirmation.shopName)} na Shopee e depois gere a etiqueta de novo.</p>`,
     SUBMIT_ONCE,
   );
 }
@@ -100,19 +100,26 @@ export interface PickupMissing {
   readonly ambiguous: boolean;
 }
 
-/** Says what the reseller must register on Shopee before the pickup can be scheduled. */
+/**
+ * Tells the supplier what to ask the reseller for: only the reseller can change the shop's
+ * addresses on Shopee.
+ */
 export function pickupMissingPage(missing: PickupMissing): string {
   const reason = missing.ambiguous
-    ? `A loja ${missing.shopName} tem mais de um endereço de coleta igual ao do fornecedor na Shopee. Deixe só um e peça a etiqueta de novo.`
+    ? `A loja ${missing.shopName} tem mais de um endereço de coleta igual ao do fornecedor na Shopee.`
     : `A etiqueta e a coleta usam o endereço atual do fornecedor, mas a loja ${missing.shopName} ainda não tem esse endereço cadastrado na Shopee.`;
+  const request = missing.ambiguous
+    ? "Peça ao revendedor para deixar só um, marcado como coleta e devolução. Quando ele terminar, gere a etiqueta de novo."
+    : "Peça ao revendedor para cadastrar este endereço na loja dele da Shopee e marcar como coleta e devolução. Quando ele terminar, gere a etiqueta de novo.";
   return labelTabPage(
     "Falta o endereço de coleta",
     `<p class="context">Pedido ${escapeHtml(missing.externalOrderId)} · Shopee · ${escapeHtml(missing.shopName)}</p>
 <h1>${missing.ambiguous ? "Endereço de coleta repetido na Shopee" : "Falta o endereço de coleta na Shopee"}</h1>
 <p>${escapeHtml(reason)}</p>
+<p><strong>${request}</strong></p>
 <div class="box"><span class="label">Endereço que a loja precisa ter na Shopee:</span><div data-address class="lines">${lines(missing.supplierAddress, "address")}</div></div>
 <button type="button">Copiar endereço</button>
-<p class="note">Na Central do Vendedor da Shopee, cadastre este endereço nos endereços da loja e marque como endereço de coleta e de devolução. Depois, peça a etiqueta de novo. Nenhuma etiqueta foi gerada e nenhuma coleta foi agendada.</p>`,
+<p class="note">Nenhuma etiqueta foi gerada e nenhuma coleta foi agendada.</p>`,
     COPY_ADDRESS,
   );
 }
