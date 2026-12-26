@@ -39,7 +39,7 @@ export interface LeftoverCoverDependencies {
   ) => Promise<ShopeeItemStanding>;
 }
 
-type Outcome = "closed" | "resumed" | "banned" | "kept" | "changed" | "unread";
+type Outcome = "closed" | "resumed" | "banned" | "kept" | "undecided" | "changed" | "unread";
 
 export type LeftoverCoverSummary = Record<Outcome, number>;
 
@@ -89,7 +89,8 @@ async function applyStanding(
     return (await markLeftoverCoverTargetsBanned(database, ids)) ? "banned" : "changed";
   }
   if (standing === "selling") {
-    return resume(database, item);
+    // An active supplier can still ship it, so the owner decides: nothing here may take it down.
+    return item.some(({ supplierActive }) => supplierActive) ? "undecided" : resume(database, item);
   }
   return "kept";
 }
@@ -98,8 +99,14 @@ async function settleItem(
   dependencies: LeftoverCoverDependencies,
   item: LeftoverItem,
 ): Promise<Outcome> {
-  const [{ store, tenantId }] = item;
-  const context = { tenantId, storeConnectionId: store.id, targetIds: item.map(({ id }) => id) };
+  const [{ store, tenantId, supplierId, supplierActive }] = item;
+  const context = {
+    tenantId,
+    storeConnectionId: store.id,
+    supplierId,
+    supplierActive,
+    targetIds: item.map(({ id }) => id),
+  };
   try {
     const credentials = resolveStoreCredentials(dependencies.cipher, store);
     if (credentials === null) {
@@ -120,7 +127,8 @@ async function settleItem(
 
 /**
  * Settles every leftover by what Shopee answers: gone ends for good, banned shows Shopee's notice,
- * selling goes back under SellBridge's care, and hidden stays as it is. Nothing changes on Shopee.
+ * selling goes back under SellBridge's care when its supplier is switched off, and stays as it is
+ * otherwise, like a hidden one. This job changes nothing on Shopee itself.
  *
  * @throws {Error} When some item could not be read, so the job tries those again.
  */
@@ -133,6 +141,7 @@ export async function settleLeftoverCoverListings(
     resumed: 0,
     banned: 0,
     kept: 0,
+    undecided: 0,
     changed: 0,
     unread: 0,
   };

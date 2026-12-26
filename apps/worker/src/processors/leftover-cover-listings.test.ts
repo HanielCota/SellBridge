@@ -1,6 +1,9 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
-import { resetListingErrorsForRetry } from "@sellbridge/database/repositories";
+import {
+  findTargetsNeedingSync,
+  resetListingErrorsForRetry,
+} from "@sellbridge/database/repositories";
 import type { ShopeeItemStanding } from "@sellbridge/marketplaces";
 import { marketplaceError } from "@sellbridge/marketplaces";
 import { AI_COVER_WAITING_REASON, COVER_CHOICE_NEEDED_REASON } from "@sellbridge/shared/listing-ai";
@@ -26,6 +29,7 @@ const BEFORE_THE_CLOSING = new Date("2026-12-04T15:00:00Z");
 const AFTER_THE_CLOSING = new Date("2026-12-24T02:39:00Z");
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let product: Awaited<ReturnType<typeof createTestProduct>>;
+let activeProduct: Awaited<ReturnType<typeof createTestProduct>>;
 
 beforeAll(async () => {
   tenants = await createTestTenants(database, 1);
@@ -34,11 +38,21 @@ beforeAll(async () => {
     title: "Tênis casual",
     stock: 7,
   });
+  await database
+    .update(schema.suppliers)
+    .set({ active: false })
+    .where(eq(schema.suppliers.id, product.supplierId));
+  activeProduct = await createTestProduct(database, {
+    sku: `LEFTOVER-ACTIVE-${randomUUID().slice(0, 8)}`,
+    title: "Bolsa de couro",
+    stock: 7,
+  });
 });
 
 afterAll(async () => {
   await tenants.cleanup();
   await product.cleanup();
+  await activeProduct.cleanup();
   await database.$client.end();
 });
 
@@ -54,10 +68,14 @@ async function shopeeStore(status: "connected" | "disconnected" = "connected") {
 type TargetFields = Partial<typeof schema.listingTargets.$inferInsert>;
 
 /** A publication stopped at the AI cover that Shopee had already taken before the closing. */
-async function leftover(storeId: string, fields: TargetFields = {}) {
+async function leftover(
+  storeId: string,
+  fields: TargetFields = {},
+  productId: string = product.productId,
+) {
   const id = await createTestTarget(database, {
     tenantId: tenants.first,
-    productId: product.productId,
+    productId,
     storeId,
     title: "Tênis casual",
   });
@@ -111,22 +129,46 @@ describe("settleLeftoverCoverListings", () => {
     expect(row.closedAt).not.toBeNull();
   });
 
-  it("puts a publication that still sells back on the air, keeping its Shopee code", async () => {
+  it("leaves an active supplier's publication that still sells for the owner to decide", async () => {
+    const id = await leftover(await shopeeStore(), {}, activeProduct.productId);
+    const before = await rowOf(id);
+
+    const summary = await run("selling").done;
+
+    expect(summary).toMatchObject({ undecided: 1, resumed: 0, closed: 0 });
+    expect(await rowOf(id)).toEqual(before);
+    await database.delete(schema.listingTargets).where(eq(schema.listingTargets.id, id));
+  });
+
+  it("ends an active supplier's publication whose item Shopee no longer has", async () => {
+    const id = await leftover(await shopeeStore(), {}, activeProduct.productId);
+
+    await run("gone").done;
+
+    expect((await rowOf(id)).closedAt).not.toBeNull();
+  });
+
+  it("pauses a switched-off supplier's publication that still sells, so its stock goes to zero", async () => {
     const id = await leftover(await shopeeStore(), { externalId: "58224350619" });
 
     await run("selling").done;
 
     expect(await rowOf(id)).toMatchObject({
-      status: "published",
+      status: "paused",
+      pauseReason: "supplier_unavailable",
       errorReason: null,
       externalId: "58224350619",
       closedAt: null,
-      syncedStock: null,
+    });
+    const syncs = await findTargetsNeedingSync(database, 10_000);
+    expect(syncs.find(({ targetId }) => targetId === id)).toMatchObject({
+      externalId: "58224350619",
+      stock: 0,
     });
   });
 
   it("shows Shopee's notice on a banned item and lets no retry publish a copy", async () => {
-    const id = await leftover(await shopeeStore());
+    const id = await leftover(await shopeeStore(), {}, activeProduct.productId);
 
     await run("banned").done;
 
@@ -161,8 +203,8 @@ describe("settleLeftoverCoverListings", () => {
     await done;
 
     expect(readStanding).toHaveBeenCalledTimes(1);
-    expect((await rowOf(first)).status).toBe("published");
-    expect((await rowOf(second)).status).toBe("published");
+    expect((await rowOf(first)).status).toBe("paused");
+    expect((await rowOf(second)).status).toBe("paused");
   });
 
   it("looks for an ad without a code by its group and never resumes it blindly", async () => {
