@@ -168,6 +168,11 @@ export interface MarketplaceOrder {
   /** Omitted when the marketplace has yet to report its fee. */
   marketplaceFeeCents?: Cents | undefined;
   /**
+   * The part of `marketplaceFeeCents` that pays affiliates (Shopee): the seller's own choice, not
+   * what the marketplace charges on every sale. Undefined when there is none.
+   */
+  affiliateFeeCents?: Cents | undefined;
+  /**
    * Money already given back to the buyer across the order's payments (latest total); undefined
    * when the source did not report payments this time.
    */

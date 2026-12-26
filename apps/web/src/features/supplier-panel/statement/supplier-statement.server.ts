@@ -1,6 +1,8 @@
 import {
   listSupplierStatementPayments,
   listSupplierStatementRows,
+  sumSupplierReceivables,
+  type SupplierReceivables,
 } from "@sellbridge/database/repositories";
 import { resolveReportPeriod } from "@sellbridge/shared/report-period";
 import type { ReportPeriodSearch } from "@sellbridge/shared/schemas";
@@ -12,6 +14,7 @@ import {
 import { validationError } from "@sellbridge/shared/errors";
 import { database } from "@/lib/server/database";
 import { decodeStatementCursor, encodeStatementCursor } from "./statement-cursor";
+import { receivingAccountsOf } from "@/features/supplier-payments/asaas.server";
 import { statementItemsLabel } from "./statement-text";
 import type { StatementPage } from "./statement-view";
 
@@ -30,6 +33,17 @@ export async function loadStatementTotals(input: {
     to: period.to,
   });
   return statementTotalsOf(payments.map(statementLineOf));
+}
+
+/** What resellers still owe the supplier now, whatever the period, and whether it can receive. */
+export async function loadSupplierReceivables(
+  supplierId: string,
+): Promise<SupplierReceivables & { canReceive: boolean }> {
+  const [receivables, accounts] = await Promise.all([
+    sumSupplierReceivables(database, supplierId),
+    receivingAccountsOf(supplierId),
+  ]);
+  return { ...receivables, canReceive: accounts.receiving.provider !== null };
 }
 
 function cursorOf(cursor: string | undefined) {

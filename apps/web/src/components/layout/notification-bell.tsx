@@ -1,5 +1,6 @@
 import {
   BellBingIcon,
+  BillIcon,
   CartLarge2Icon,
   ChatSquareQuestionMarkIcon,
   CheckCircleIcon,
@@ -83,6 +84,7 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
     icon: LayersIcon,
     className: WARNING_TINT,
   },
+  marketplace_fee_raised: { icon: LayersIcon, className: WARNING_TINT },
   support_reply: {
     icon: ChatSquareQuestionMarkIcon,
     className: "bg-sky-500/15 text-sky-700 dark:text-sky-400",
@@ -117,6 +119,7 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
   invoice_issued: { icon: DocumentTextIcon, className: "bg-brand/15 text-brand-text" },
   order_delivered: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
   sale_undone: { icon: UndoLeftIcon, className: WARNING_TINT },
+  supplier_payment_due: { icon: BillIcon, className: WARNING_TINT },
   // Listed under "Problemas" (Guilherme, 03/12/2026): the same warning tint as its neighbours.
   setup_reminder: { icon: BellBingIcon, className: WARNING_TINT },
 };

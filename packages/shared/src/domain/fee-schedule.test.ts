@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { feeScheduleFrom } from "./fee-schedule";
+import { feeScheduleFrom } from "./fee-schedule.ts";
 
 describe("feeScheduleFrom", () => {
   it("carries the configured fees and leaves out SellBridge's, which the supplier pays", () => {

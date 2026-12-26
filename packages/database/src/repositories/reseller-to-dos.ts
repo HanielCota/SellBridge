@@ -1,13 +1,13 @@
-import { and, count, eq, notExists, sql } from "drizzle-orm";
+import { and, count, eq, notExists } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orders, orderShipments, suppliers } from "../schema/index.ts";
-import { preparationHold } from "./shipment-timing.ts";
+import { supplierPaymentDue } from "./supplier-payments-due.ts";
 
 /** What only the reseller can move: paid sales not sent yet, and parcels waiting for its payment. */
 export interface ResellerToDos {
   /** Paid orders with no parcel yet: the "Pagos a encaminhar" stage of the orders list. */
   ordersToForward: number;
-  /** Parcels the supplier may prepare only after the reseller pays them. */
+  /** Parcels the reseller can pay now and has not, whether or not the supplier waits for it. */
   supplierPaymentsDue: number;
 }
 
@@ -38,13 +38,7 @@ async function countSupplierPaymentsDue(database: Database, tenantId: string): P
     .from(orderShipments)
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
-    .where(
-      and(
-        eq(orderShipments.tenantId, tenantId),
-        eq(orders.status, "paid"),
-        sql`${preparationHold} = 'payment'`,
-      ),
-    );
+    .where(and(eq(orderShipments.tenantId, tenantId), supplierPaymentDue()));
   return row?.value ?? 0;
 }
 

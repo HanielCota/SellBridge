@@ -9,6 +9,7 @@ import {
   invoiceAuthorizedContent,
   listingFailedContent,
   listingLossPausedContent,
+  marketplaceFeeRaisedContent,
   newTicketContent,
   orderDeliveredContent,
   orderMessageContent,
@@ -18,6 +19,7 @@ import {
   shipmentProblemContent,
   storeExpiredContent,
   storePickupAddressContent,
+  supplierPaymentsDueContent,
   supportReplyContent,
 } from "./notification-events.ts";
 
@@ -37,6 +39,14 @@ it("uses Mercado Livre instructions in the pickup address notification", () => {
   });
 
   expect(content.preview).toBe("Confira o endereço de coleta da loja no Mercado Livre.");
+  expect(notificationContentSchema.safeParse(content).success).toBe(true);
+});
+
+it("says which marketplace raised its fee and that the listings that still pay stay on sale", () => {
+  const content = marketplaceFeeRaisedContent("mercado_livre");
+
+  expect(content.subject).toBe("A tarifa do Mercado Livre subiu");
+  expect(content.preview).toBe("Anúncios no ar, mas com lucro menor.");
   expect(notificationContentSchema.safeParse(content).success).toBe(true);
 });
 
@@ -163,6 +173,7 @@ describe("listing paused at a loss", () => {
 
   it("says the price that pays and opens the listing to adjust it", () => {
     const content = listingLossPausedContent({
+      cause: "supplier_cost",
       listingTitle: "Bolsa Tiracolo",
       priceAdvice:
         "Com as taxas do Mercado Livre, o preço mínimo para não ter prejuízo é R$ 245,90",
@@ -176,9 +187,28 @@ describe("listing paused at a loss", () => {
   });
 
   it("asks for a higher price when the floor check said nothing", () => {
-    const content = listingLossPausedContent({ listingTitle: "Bolsa", priceAdvice: null });
+    const content = listingLossPausedContent({
+      cause: "supplier_cost",
+      listingTitle: "Bolsa",
+      priceAdvice: null,
+    });
 
     expect(content.paragraphs[1]).toBe("Aumente o preço para voltar a ter lucro.");
+  });
+
+  it("blames the marketplace fees, not the supplier, when they are what changed", () => {
+    const content = notificationContentSchema.parse(
+      listingLossPausedContent({
+        cause: "marketplace_fee",
+        listingTitle: "Bolsa",
+        priceAdvice: null,
+      }),
+    );
+
+    expect(content.paragraphs[0]).toBe(
+      "Com as taxas que o marketplace cobra hoje, cada venda de Bolsa dá prejuízo, então pausamos o anúncio.",
+    );
+    expect(`${content.preview} ${content.paragraphs.join(" ")}`).not.toContain("custo");
   });
 });
 
@@ -268,5 +298,39 @@ describe("saleUndoneContent", () => {
     expect(content.subject).toBe("Venda devolvida: pedido SIM-05");
     expect(content.paragraphs.join(" ")).toContain("você não precisa fazer nada");
     expect(content.actionPath).toBe("/pedidos/order-1");
+  });
+});
+
+describe("supplierPaymentsDueContent", () => {
+  const first = {
+    orderId: "o-1",
+    externalOrderId: "2000001",
+    supplierName: "BH Beauty",
+    delivered: true,
+  };
+
+  it("names the order when a single parcel is unpaid", () => {
+    const content = notificationContentSchema.parse(
+      supplierPaymentsDueContent({ first, parcels: 1 }),
+    );
+
+    expect(content.paragraphs[0]).toBe(
+      "O pacote do pedido 2000001 já foi entregue, e BH Beauty ainda não recebeu por ele.",
+    );
+    expect(content.actionPath).toBe("/pedidos/o-1");
+  });
+
+  it("counts the parcels and opens the list when there are several", () => {
+    const content = notificationContentSchema.parse(
+      supplierPaymentsDueContent({ first, parcels: 3 }),
+    );
+
+    expect(content.heading).toBe("Falta pagar o fornecedor em 3 pacotes");
+    expect(content.actionPath).toBe("/pedidos?view=operations&stage=payment_due");
+  });
+
+  it("goes to the bell by default, and by e-mail only when the reseller asks", () => {
+    expect(channelEnabled("supplier_payment_due", "in_app", undefined)).toBe(true);
+    expect(channelEnabled("supplier_payment_due", "email", undefined)).toBe(false);
   });
 });

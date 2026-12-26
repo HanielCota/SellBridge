@@ -5,11 +5,16 @@ import {
   acceptReleasedShipments,
   cancelOverdueOutOfStockParcels,
   deliverOrderMessageNotice,
+  findFeeQuotes,
+  findMercadoLivreFeeAccess,
+  findProductFeeProfile,
   listPendingSupplierIds,
   orderMessageMoments,
   runSupplierApprovalCheck,
+  saveFeeQuotes,
 } from "@sellbridge/database/repositories";
 import {
+  createMercadoLivreRatesReader,
   getMercadoLivreShipping,
   parseMercadoLivreNotice,
   readMercadoLivreAccountAddresses,
@@ -39,6 +44,7 @@ import { mercadoPagoSettingsFrom } from "@sellbridge/payments/mercado-pago";
 import { createRedisSlotStore } from "@sellbridge/shared/redis-slots";
 import { createTokenCipher } from "@sellbridge/shared/token-cipher";
 import { createCnpjLookup } from "@sellbridge/shared/cnpj-lookup";
+import { feeScheduleFrom } from "@sellbridge/shared/fee-schedule";
 import { installErrorAlerts } from "@sellbridge/shared/error-alerts";
 import { installProcessSafetyNet } from "@sellbridge/shared/process-safety-net";
 import { installProblemRecorder } from "@sellbridge/database/problem-recorder";
@@ -94,6 +100,13 @@ import { processStoreSetupDiscounts } from "./processors/store-setup-discounts.t
 import { trackStoreSetupProgress } from "./processors/store-setup-progress.ts";
 import { createPartnerWebhookProcessor } from "./processors/partner-webhooks.ts";
 import { createAutoForwardProcessor } from "./processors/order-auto-forward.ts";
+import { createResellerPricingReader } from "./lib/reseller-pricing.ts";
+import {
+  createMarketplaceFeeCheckProcessor,
+  MARKETPLACE_FEE_CHECK_JOB,
+  MARKETPLACE_FEE_CHECK_SCHEDULE,
+} from "./processors/marketplace-fee-check.ts";
+import { createSaleLossCheck } from "./processors/sale-loss-check.ts";
 import { createStockPriceSyncProcessor } from "./processors/stock-price-sync.ts";
 import { createAsaasPaymentProcessor } from "./processors/asaas-payments.ts";
 import {
@@ -135,7 +148,7 @@ import {
   type ErpStockSyncDependencies,
 } from "./processors/erp-stock-sync.ts";
 import { createResellerInvoiceReadProcessor } from "./processors/reseller-invoice-read.ts";
-import { resolveStoreCredentials } from "./lib/store-access.ts";
+import { resolveStoreCredentials, storeRateKey } from "./lib/store-access.ts";
 import { createSupplierBuyerBillingReader } from "./lib/buyer-billing.ts";
 import { resellerBlingClient } from "./processors/erp-bling-client.ts";
 import type { ResellerSaleIssueDependencies } from "./processors/reseller-sale-issue.ts";
@@ -187,6 +200,7 @@ function createQueues(connection: { url: string; maxRetriesPerRequest: null }) {
     supplierApproval: new Queue(QUEUE_NAMES.supplierApproval, { connection }),
     supplierAutoAccept: new Queue(QUEUE_NAMES.supplierAutoAccept, { connection }),
     buyerAddressCheck: new Queue(QUEUE_NAMES.buyerAddressCheck, { connection }),
+    feeCheck: new Queue(QUEUE_NAMES.marketplaceFeeCheck, { connection }),
     orderCheck: new Queue(QUEUE_NAMES.orderCheck, { connection }),
   };
 }
@@ -584,6 +598,46 @@ function mercadoLivreNoticeReaders(config: MercadoLivreConfig): NoticeReaders {
   };
 }
 
+/** What both loss checks share: the site's own price floor and the pause's stock sync. */
+function lossCheckDependencies(context: WorkerContext) {
+  return {
+    database: context.database,
+    schedule: feeScheduleFrom(environment),
+    readResellerPricing: createResellerPricingReader(context.database, context.cipher, environment),
+    requestStockSync: async () => requestStockSync(context),
+  };
+}
+
+function saleLossCheckOf(context: WorkerContext) {
+  return createSaleLossCheck(lossCheckDependencies(context));
+}
+
+/** The monthly check that live prices still pay what the marketplaces charge. */
+function feeCheckWorker(context: WorkerContext): Worker {
+  const { database, cipher } = context;
+  const dependencies = lossCheckDependencies(context);
+  const processFeeCheck = createMarketplaceFeeCheckProcessor({
+    ...dependencies,
+    stopSignal: context.stopping.signal,
+    readRates: createMercadoLivreRatesReader({
+      config: context.mercadoLivreConfig,
+      schedule: dependencies.schedule,
+      decrypt: (value) => cipher.decrypt(value),
+      findStores: async (tenantId, storeIds, now) =>
+        findMercadoLivreFeeAccess(database, tenantId, storeIds, now),
+      findProfile: async (productId) => findProductFeeProfile(database, productId),
+      findQuotes: async (storeId, quoteKeys) => findFeeQuotes(database, storeId, quoteKeys),
+      saveQuotes: async (storeId, quotes) => saveFeeQuotes(database, storeId, quotes),
+      waitTurn: async (storeId) =>
+        context.acquireRateLimit(storeRateKey({ marketplace: "mercado_livre", id: storeId })),
+    }),
+  });
+  return tracedWorker(QUEUE_NAMES.marketplaceFeeCheck, async () => processFeeCheck(), {
+    connection: context.connection,
+    concurrency: 1,
+  });
+}
+
 function orderWorkers(context: WorkerContext): Worker[] {
   const { database, connectors, cipher, connection, mercadoLivreConfig, sendEmail } = context;
   const processWebhook = createWebhookEventProcessor({
@@ -593,6 +647,7 @@ function orderWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit: context.acquireRateLimit,
     requestStockSync: async () => requestStockSync(context),
     requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    checkSaleLoss: saleLossCheckOf(context),
     requestCatchUp: async (job) => enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, job),
     notices: mercadoLivreNoticeReaders(mercadoLivreConfig),
   });
@@ -700,6 +755,7 @@ function orderCheckWorkers(context: WorkerContext): Worker[] {
     unchangedReads: createRedisUnchangedReads(queues.orderCheck, ORDER_CHECK_WINDOW_IN_MS),
     requestStockSync: async () => requestStockSync(context),
     requestAutoForward: async (orderId: string) => requestAutoForward(context, orderId),
+    checkSaleLoss: saleLossCheckOf(context),
   };
   return [
     tracedWorker(
@@ -864,6 +920,7 @@ function storeAccountWorkers(context: WorkerContext): Worker[] {
       connection: context.connection,
       concurrency: 1,
     }),
+    feeCheckWorker(context),
   ];
 }
 
@@ -996,6 +1053,11 @@ async function scheduleQueues(queues: WorkerContext["queues"]): Promise<void> {
   await scheduleRecurring(queues.supplierPayments, PLAN_CHARGES_JOB, PLAN_CHARGES_EVERY_IN_MS);
   // Hourly, so a day's checks are spread out; each store is due once a day.
   await scheduleRecurring(queues.buyerAddressCheck, "check-buyer-addresses", 60 * 60 * 1000);
+  await queues.feeCheck.upsertJobScheduler(
+    MARKETPLACE_FEE_CHECK_JOB,
+    MARKETPLACE_FEE_CHECK_SCHEDULE,
+    recurringJobTemplate(MARKETPLACE_FEE_CHECK_JOB),
+  );
 }
 
 /** The deploy this worker runs: the commit Coolify builds from, baked in by the Dockerfile. */

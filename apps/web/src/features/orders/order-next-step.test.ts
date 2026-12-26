@@ -25,6 +25,7 @@ const parcel: NextStepShipment = {
   catalogKind: "supplier",
   supplierName: "BH Beauty",
   preparationHold: null,
+  paymentDue: false,
   forwardedAt: new Date("2026-11-23T11:00:00Z"),
   acceptBy: new Date("2026-11-24T11:00:00Z"),
   dispatchBy: null,
@@ -235,6 +236,23 @@ describe("order next step", () => {
 
     expect(step.title).toBe("Falta pagar o fornecedor");
     expect(step.action).toEqual({ kind: "pay", shipmentId: "shipment-2" });
+  });
+
+  it.each([
+    { status: "shipped", place: "está a caminho do comprador" },
+    { status: "delivered", place: "já foi entregue" },
+  ] as const)("asks to pay the supplier of a $status parcel never paid", ({ status, place }) => {
+    const step = orderNextStep(
+      input({ orderStatus: status, shipments: [{ ...parcel, status, paymentDue: true }] }),
+    );
+
+    expect(step).toMatchObject({
+      tone: "action",
+      title: "Falta pagar o fornecedor",
+      action: { kind: "pay", shipmentId: "shipment-1" },
+    });
+    expect(step.detail).toContain(place);
+    expect(step.detail).toContain("BH Beauty ainda não recebeu");
   });
 
   it("follows the parcel furthest behind when there are several", () => {

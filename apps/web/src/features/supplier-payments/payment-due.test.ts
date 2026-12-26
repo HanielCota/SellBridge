@@ -51,9 +51,18 @@ describe("isParcelPaymentDue", () => {
     expect(isParcelPaymentDue({ ...unpaid, orderStatus: "cancelled" })).toBe(false);
   });
 
-  it("is not due on a parcel that already ended", () => {
-    expect(isParcelPaymentDue({ ...unpaid, shipmentStatus: "cancelled" })).toBe(false);
+  it.each(["shipped", "delivered"] as const)("is still due on a %s parcel never paid", (status) => {
+    expect(isParcelPaymentDue({ ...unpaid, shipmentStatus: status, orderStatus: status })).toBe(
+      true,
+    );
   });
+
+  it.each(["cancelled", "returned", "not_delivered"] as const)(
+    "is not due on a %s parcel",
+    (shipmentStatus) => {
+      expect(isParcelPaymentDue({ ...unpaid, shipmentStatus })).toBe(false);
+    },
+  );
 
   it("is not due on the reseller's own stock", () => {
     expect(isParcelPaymentDue({ ...unpaid, catalogKind: "seller" })).toBe(false);

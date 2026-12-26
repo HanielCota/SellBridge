@@ -35,7 +35,7 @@ const UNCHECKED_MESSAGE =
   "Não conseguimos conferir com o Asaas agora. Tente de novo em alguns minutos.";
 const ACCOUNT_MESSAGE =
   "A conta de recebimento deste fornecedor está com problema no Asaas. Assim que ele resolver, o pagamento aparece aqui.";
-const ALREADY_PAID_MESSAGE = "Este envio já foi pago. O valor está protegido até a entrega.";
+const ALREADY_PAID_MESSAGE = "Este envio já foi pago.";
 
 /** Asaas refuses a charge under R$ 5,00 for Pix, card and boleto alike (sandbox, 04/12/2026). */
 export const ASAAS_MINIMUM_CHARGE_CENTS = 500;

@@ -1,4 +1,4 @@
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 interface SavedQuote {
   quoteKey: string;
@@ -152,6 +152,7 @@ describe("readMercadoLivreRates", () => {
       liveShipping: false,
       readAt: null,
       mercadoEnviosOff: false,
+      incomplete: true,
     });
     expect(mocks.warn).toHaveBeenCalledWith(
       "mercado_livre.fee_quote_failed",
@@ -284,5 +285,107 @@ describe("readMercadoLivreRates", () => {
 
     expect(await readMercadoLivreRates("tenant", request)).toBeNull();
     expect(mocks.fetch).not.toHaveBeenCalled();
+  });
+});
+
+function chargeCommission(percentage: number): void {
+  mocks.fetch.mockImplementation(async (input) =>
+    isShippingQuote(input)
+      ? answerLikeMercadoLivre(input)
+      : Response.json([
+          { listing_type_id: "gold_special", sale_fee_details: { percentage_fee: percentage } },
+        ]),
+  );
+}
+
+function keepItemIn(answer: () => Response): void {
+  mocks.fetch.mockImplementation(async (input) => {
+    const url = new URL(input instanceof Request ? input.url : String(input));
+    return url.pathname === "/items/MLB900" ? answer() : answerLikeMercadoLivre(input);
+  });
+}
+
+describe("a published item's category", () => {
+  const itemRequest = { ...request, itemIds: { "store-green": "MLB900" } };
+
+  it("sets the commission of a product without a category", async () => {
+    mocks.profile.mockResolvedValue({ ...packaged, categoryId: null });
+    keepItemIn(() => Response.json({ category_id: "MLB777" }));
+
+    const reading = await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(reading).toMatchObject({ liveCommission: true, incomplete: false });
+    expect(mocks.saved.get("store-green")?.has("commission:MLB777")).toBe(true);
+  });
+
+  it("wins over the product's own category", async () => {
+    keepItemIn(() => Response.json({ category_id: "MLB777" }));
+
+    await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(mocks.saved.get("store-green")?.has("commission:MLB1234")).toBe(false);
+  });
+
+  it("leaves the commission a guess when unread, whatever the product's category", async () => {
+    keepItemIn(() => Response.json({ message: "down" }, { status: 503 }));
+
+    const reading = await readMercadoLivreRates("tenant", itemRequest);
+
+    expect(reading?.liveCommission).toBe(false);
+  });
+});
+
+async function checkOn(monthStart: Date, percentage: number) {
+  vi.setSystemTime(new Date(monthStart.getTime() + 4 * 60 * 60 * 1000));
+  chargeCommission(percentage);
+  const reading = await readMercadoLivreRates("tenant", { ...request, readSince: monthStart });
+  return {
+    before: reading?.previousRates?.commissionBasisPoints,
+    now: reading?.rates.commissionBasisPoints,
+  };
+}
+
+describe("the monthly check's comparison", () => {
+  const january = new Date("2027-01-01T03:00:00.000Z");
+  const february = new Date("2027-02-01T03:00:00.000Z");
+  const march = new Date("2027-03-01T03:00:00.000Z");
+
+  beforeEach(() => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it("compares each month with the check before it", async () => {
+    const first = await checkOn(january, 14);
+    const second = await checkOn(february, 16);
+    const third = await checkOn(march, 16);
+
+    expect(first).toEqual({ before: 1_400, now: 1_400 });
+    expect(second).toEqual({ before: 1_400, now: 1_600 });
+    expect(third).toEqual({ before: 1_600, now: 1_600 });
+  });
+
+  it("still sees a rise a price screen had already read during the month", async () => {
+    await checkOn(january, 14);
+    vi.setSystemTime(new Date("2027-01-20T12:00:00.000Z"));
+    chargeCommission(16);
+    await readMercadoLivreRates("tenant", request);
+
+    expect(await checkOn(february, 16)).toEqual({ before: 1_400, now: 1_600 });
+  });
+
+  it("compares the first check with the last answer any screen had read", async () => {
+    vi.setSystemTime(new Date("2026-12-20T12:00:00.000Z"));
+    await readMercadoLivreRates("tenant", request);
+
+    expect(await checkOn(january, 16)).toEqual({ before: 1_400, now: 1_600 });
+  });
+
+  it("gives the price screens no earlier rates", async () => {
+    const reading = await readMercadoLivreRates("tenant", request);
+
+    expect(reading).not.toHaveProperty("previousRates");
   });
 });

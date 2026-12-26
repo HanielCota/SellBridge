@@ -91,7 +91,7 @@ function useCheckoutReturn(shipmentId: string) {
       if (view.badge.kind === "paid") {
         toast.success(
           view.protectedPayment
-            ? "Pagamento confirmado. O valor fica protegido até a entrega."
+            ? "Pagamento ao fornecedor confirmado."
             : "Pagamento confirmado. O valor já está na conta do fornecedor.",
         );
       }
@@ -210,7 +210,7 @@ function usePixWaiting(shipmentId: string, open: boolean, paid: boolean, close: 
   useEffect(() => {
     if (open && paid) {
       close();
-      toast.success("Pix recebido. O valor fica protegido até a entrega.");
+      toast.success("Pix recebido. Pagamento ao fornecedor feito.");
     }
   }, [open, paid, close]);
 }
@@ -371,7 +371,7 @@ function PayNow(props: {
   );
 }
 
-const PAYEE_LINE = "Pagamento ao fornecedor deste pedido. O valor fica guardado até a entrega.";
+const PAYEE_LINE = "Pagamento ao fornecedor deste pedido.";
 
 /** Pays the open card charge and shows the payment as it now stands. */
 function useCardPayment(shipmentId: string, close: () => void) {
@@ -382,7 +382,7 @@ function useCardPayment(shipmentId: string, close: () => void) {
     close();
     toast.success(
       view.badge.kind === "paid"
-        ? "Cartão aprovado. O valor fica protegido até a entrega."
+        ? "Cartão aprovado. Pagamento ao fornecedor feito."
         : "Pagamento em análise. Avisamos aqui assim que for aprovado.",
     );
   };
@@ -462,9 +462,13 @@ function PaidLine({ view }: { view: PaymentView }) {
 }
 
 /** The block's own tag; none while the payment is due, since the parcel's tag already says so. */
-function HeaderPill({ badge }: { badge: PaymentView["badge"] }) {
+function HeaderPill({ view }: { view: PaymentView }) {
+  const { badge } = view;
   if (isSupplierPaymentDue(badge)) {
     return null;
+  }
+  if (view.owedCents !== null) {
+    return <PaymentPill tone="warning">{`Falta pagar ${formatCents(view.owedCents)}`}</PaymentPill>;
   }
   if (badge.kind === "no_account") {
     // Their missing account is the supplier's to fix: the reseller only learns there is nothing
@@ -492,7 +496,7 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
   const view = query.data;
   const refundText = resellerRefundText(view);
   const seal = showsProtectionSeal(view) ? (
-    <ProtectedSeal text={protectionSealText(view.badge)} />
+    <ProtectedSeal text={protectionSealText(view.badge, view.delivered)} />
   ) : null;
   return (
     // The order page's "Pagar o fornecedor" lands here.
@@ -503,7 +507,7 @@ export function ResellerSupplierPayment({ shipmentId }: { shipmentId: string }) 
     >
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-semibold">Pagamento ao fornecedor</span>
-        <HeaderPill badge={view.badge} />
+        <HeaderPill view={view} />
       </div>
       {view.canPay ? (
         <PayNow

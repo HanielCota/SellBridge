@@ -107,13 +107,17 @@ const EXPECTED_SCHEDULES = [
   [QUEUE_NAMES.supplierPayments, PLATFORM_FEE_CHECK_JOB, PLATFORM_FEE_CHECK_EVERY_IN_MS],
   [QUEUE_NAMES.supplierPayments, PLAN_CHARGES_JOB, PLAN_CHARGES_EVERY_IN_MS],
   [QUEUE_NAMES.buyerAddressCheck, "check-buyer-addresses", HOUR_IN_MS],
+  // 4 am in Brazil on days 1 to 3: a calendar date, not an interval.
+  [QUEUE_NAMES.marketplaceFeeCheck, "check-marketplace-fees", "0 4 1-3 * * America/Sao_Paulo"],
 ] as const;
 
 async function readSchedules(): Promise<string[]> {
   const perQueue = await Promise.all(
     queues.map(async (queue) => {
       const schedulers = await queue.getJobSchedulers();
-      return schedulers.map((scheduler) => `${queue.name} ${scheduler.key} ${scheduler.every}`);
+      return schedulers.map(
+        ({ key, every, pattern, tz }) => `${queue.name} ${key} ${every ?? `${pattern} ${tz}`}`,
+      );
     }),
   );
   return perQueue.flat().toSorted();

@@ -155,7 +155,7 @@ test("a revendedora vê o anúncio dando prejuízo e o aviso no sino", async ({ 
 
   await page.getByRole("button", { name: /^Notificações/ }).click();
   await expect(page.getByText(`Anúncio pausado: ${productTitle}`)).toBeVisible();
-  await expect(page.getByText("Dá prejuízo com o custo novo. Ajuste o preço.")).toBeVisible();
+  await expect(page.getByText("O preço de hoje dá prejuízo. Ajuste o preço.")).toBeVisible();
   await page.keyboard.press("Escape");
 
   await card.getByRole("button", { name: "Ajustar preço" }).click();
