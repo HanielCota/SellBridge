@@ -466,6 +466,8 @@ export interface SaleCancelledNotice {
   externalOrderId: string;
   /** Where the sale was cancelled ("no Mercado Livre", "na Shopee"), or null when unnamed. */
   channelPlace: string | null;
+  /** The marketplace had already reported the order as sent: the supplier may have posted it. */
+  maybePosted: boolean;
 }
 
 /** For the supplier: the sale of a parcel in its queue was cancelled, so it must not ship it. */
@@ -477,7 +479,9 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
     heading: "Venda cancelada: não envie",
     paragraphs: [
       `O pedido ${notice.externalOrderId} foi cancelado${where} e passou para Encerrados. O prazo dele não conta mais.`,
-      "Não envie o produto. Se você já separou, devolva ao estoque.",
+      notice.maybePosted
+        ? "Se você ainda não postou, não envie o produto. Se já postou, a equipe do SellBridge confere com você antes de mexer no pagamento."
+        : "Não envie o produto. Se você já separou, devolva ao estoque.",
     ],
     actionLabel: "Ver no painel",
     actionPath: "/fornecedor/painel/pedidos?tab=closed",

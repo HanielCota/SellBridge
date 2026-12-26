@@ -45,6 +45,9 @@ const DAY_IN_MS = 24 * 60 * 60 * 1000;
 const DEADLINE_CLOSE_WHY =
   "o prazo de segurança do Asaas está acabando e a entrega não foi confirmada.";
 
+const REVIEW_DEADLINE_CLOSE_WHY =
+  "o prazo de segurança do Asaas está acabando e o canal de venda ainda analisa a devolução do comprador.";
+
 export type HeldMoneyOutcome =
   | { kind: "released" }
   | { kind: "refund_requested"; reason: ShipmentPaymentRefundReason }
@@ -65,7 +68,9 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
             owedCents: held.returnCredit.owedCents,
             refundRefused: held.returnCredit.refundRefusedAt !== null,
           },
-    cancelledByResellerAfterAccept: held.cancelledByResellerAfterAccept,
+    cancelledMaybePosted: held.cancelledMaybePosted,
+    cancelledAfterDelivery: held.cancelledAfterDelivery,
+    returnReview: held.returnReview,
     hasChargeback: payment.status === "charged_back",
     teamDecision: payment.teamDecision,
     escrow:
@@ -389,7 +394,7 @@ export function reportHeldWithoutAccount(held: HeldPayment, now: Date): void {
   const needsSomeone =
     action.kind === "refund" ||
     action.kind === "return_refund" ||
-    action.kind === "paused" ||
+    (action.kind === "paused" && action.reason !== "return_review") ||
     escrowNeedsAttention(state);
   if (!needsSomeone) {
     return;
@@ -522,8 +527,21 @@ export async function settleHeldPayment(
   if (action.kind === "paused" && action.reason === "cancelled_after_accept") {
     reportNeedsDecision(
       input.held,
-      "o revendedor cancelou depois que o fornecedor aceitou. Confira com o fornecedor se ele já postou.",
+      "o envio foi cancelado quando o fornecedor já podia ter postado. Confira com ele se postou.",
     );
+  }
+  if (action.kind === "paused" && action.reason === "cancelled_after_delivery") {
+    reportNeedsDecision(
+      input.held,
+      "a venda foi cancelada depois da entrega. Confira se o produto voltou para o fornecedor.",
+    );
+  }
+  if (
+    action.kind === "paused" &&
+    action.reason === "return_review" &&
+    escrowNeedsAttention(state)
+  ) {
+    reportNeedsDecision(input.held, REVIEW_DEADLINE_CLOSE_WHY);
   }
   if (action.kind !== "paused" && escrowNeedsAttention(state)) {
     reportNeedsDecision(input.held, DEADLINE_CLOSE_WHY);

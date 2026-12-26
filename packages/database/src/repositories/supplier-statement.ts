@@ -8,6 +8,8 @@ import {
   shipmentPayments,
   type ShipmentItem,
 } from "../schema/index.ts";
+import { returnReviewOf } from "./return-review.ts";
+import { cancelledAfterDelivery } from "./supplier-payments.ts";
 
 /** A line of the supplier's statement: the paid parcel's payment and the order it belongs to. */
 export interface SupplierStatementRow extends StatementPayment {
@@ -55,7 +57,18 @@ const paymentColumns = {
   teamDecision: shipmentPayments.teamDecision,
   teamDecisionAt: shipmentPayments.teamDecisionAt,
   deliveredAt: firstDeliveredAt,
+  cancelledAfterDelivery: cancelledAfterDelivery(),
+  review: {
+    returnReviewStartedAt: orders.returnReviewStartedAt,
+    returnReviewEndedAt: orders.returnReviewEndedAt,
+  },
 };
+
+type ReviewColumns = Parameters<typeof returnReviewOf>[0];
+
+function withReturnReview<Row extends { review: ReviewColumns }>({ review, ...row }: Row) {
+  return { ...row, returnReview: returnReviewOf(review) };
+}
 
 function periodFilter(period: StatementPeriod): SQL | undefined {
   return and(
@@ -86,7 +99,7 @@ export async function listSupplierStatementRows(
   database: Database,
   input: StatementPeriod & { cursor: StatementCursor | null; limit: number },
 ): Promise<SupplierStatementRow[]> {
-  return database
+  const rows = await database
     .select({
       id: shipmentPayments.id,
       shipmentId: shipmentPayments.shipmentId,
@@ -100,6 +113,7 @@ export async function listSupplierStatementRows(
     .where(and(periodFilter(input), afterCursor(input.cursor)))
     .orderBy(desc(shipmentPayments.paidAt), desc(shipmentPayments.id))
     .limit(input.limit);
+  return rows.map(withReturnReview);
 }
 
 /**
@@ -110,5 +124,11 @@ export async function listSupplierStatementPayments(
   database: Database,
   input: StatementPeriod,
 ): Promise<StatementPayment[]> {
-  return database.select(paymentColumns).from(shipmentPayments).where(periodFilter(input));
+  const rows = await database
+    .select(paymentColumns)
+    .from(shipmentPayments)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .where(periodFilter(input));
+  return rows.map(withReturnReview);
 }

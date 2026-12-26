@@ -205,7 +205,7 @@ describe("a sale the marketplace cancels", () => {
       limit: 500,
     });
     const candidate = candidates.find((row) => row.payment.id === paymentId);
-    expect(candidate?.cancelledByResellerAfterAccept).toBe(false);
+    expect(candidate?.cancelledMaybePosted).toBe(false);
     expect(
       candidate === undefined
         ? null

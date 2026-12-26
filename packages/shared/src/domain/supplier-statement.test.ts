@@ -26,6 +26,8 @@ function payment(overrides: Partial<StatementPayment> = {}): StatementPayment {
     teamDecision: null,
     teamDecisionAt: null,
     deliveredAt: null,
+    cancelledAfterDelivery: false,
+    returnReview: null,
     ...overrides,
   };
 }
@@ -41,6 +43,24 @@ describe("statementSituationOf", () => {
     const situation = statementSituationOf(payment({ deliveredAt }));
 
     expect(situation).toEqual({ kind: "releases_on", on: new Date("2026-11-22T13:00:00Z") });
+  });
+
+  it("promises no release date for a sale cancelled after the delivery", () => {
+    const deliveredAt = new Date("2026-11-15T13:00:00Z");
+
+    const situation = statementSituationOf(payment({ deliveredAt, cancelledAfterDelivery: true }));
+
+    expect(situation).toEqual({ kind: "team_review" });
+  });
+
+  it("shows no release day while the marketplace reviews a return", () => {
+    const returnReview = { startedAt: new Date("2026-11-16T13:00:00Z"), endedAt: null };
+
+    const situation = statementSituationOf(
+      payment({ deliveredAt: new Date("2026-11-15T13:00:00Z"), returnReview }),
+    );
+
+    expect(situation).toEqual({ kind: "return_review" });
   });
 
   it("says when Asaas released the money", () => {

@@ -172,7 +172,9 @@ function held(overrides: Partial<HeldPayment> = {}): HeldPayment {
     deliveredAt: new Date(NOW.getTime() - 8 * DAY_IN_MS),
     hasOpenReturnClaim: false,
     returnCredit: null,
-    cancelledByResellerAfterAccept: false,
+    cancelledMaybePosted: false,
+    cancelledAfterDelivery: false,
+    returnReview: null,
     ...overrides,
   };
 }
@@ -438,7 +440,7 @@ describe("settleHeldPayment", () => {
 
     const outcome = await settleHeldPayment(context, {
       account,
-      held: held({ shipmentStatus: "cancelled", cancelledByResellerAfterAccept: true }),
+      held: held({ shipmentStatus: "cancelled", cancelledMaybePosted: true }),
       now: NOW,
     });
 
@@ -449,6 +451,66 @@ describe("settleHeldPayment", () => {
     );
     expect(mocks.requestRefund).not.toHaveBeenCalled();
     expect(requests).toHaveLength(0);
+  });
+
+  test.each([false, true])(
+    "asks the team instead of releasing a sale cancelled after the delivery, own account %s",
+    async (directToSupplier) => {
+      const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+      const payment = directToSupplier
+        ? parcel({ directToSupplier, escrowId: null, escrowStatus: null, escrowExpiresAt: null })
+        : parcel();
+
+      const outcome = await settleHeldPayment(context, {
+        account,
+        held: held({ payment, cancelledAfterDelivery: true }),
+        now: NOW,
+      });
+
+      expect(outcome).toEqual({ kind: "kept", action: "paused" });
+      expect(errors).toHaveBeenCalledWith(
+        "asaas.held_payment_needs_decision",
+        expect.objectContaining({ shipmentPaymentId: PAYMENT_ID }),
+      );
+      expect(requests).toHaveLength(0);
+    },
+  );
+
+  test.each([false, true])(
+    "releases nothing and calls nobody while a return is under review, own account %s",
+    async (directToSupplier) => {
+      const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+      const payment = directToSupplier
+        ? parcel({ directToSupplier, escrowId: null, escrowStatus: null, escrowExpiresAt: null })
+        : parcel();
+      const returnReview = { startedAt: new Date(NOW.getTime() - 3 * DAY_IN_MS), endedAt: null };
+
+      const outcome = await settleHeldPayment(context, {
+        account,
+        held: held({ payment, returnReview }),
+        now: NOW,
+      });
+
+      expect(outcome).toEqual({ kind: "kept", action: "paused" });
+      expect(mocks.claimRelease).not.toHaveBeenCalled();
+      expect(mocks.markReleased).not.toHaveBeenCalled();
+      expect(errors).not.toHaveBeenCalled();
+      expect(requests).toHaveLength(0);
+    },
+  );
+
+  test("warns the team when Asaas's deadline is near and the return is still under review", async () => {
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    const nearDeadline = parcel({ escrowExpiresAt: new Date(NOW.getTime() + 3 * DAY_IN_MS) });
+    const returnReview = { startedAt: new Date(NOW.getTime() - 3 * DAY_IN_MS), endedAt: null };
+
+    await settleHeldPayment(context, {
+      account,
+      held: held({ payment: nearDeadline, returnReview }),
+      now: NOW,
+    });
+
+    expect(errors).toHaveBeenCalledWith("asaas.held_payment_needs_decision", expect.anything());
   });
 
   test("warns the team when Asaas's deadline is near and nothing was delivered", async () => {

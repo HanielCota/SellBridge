@@ -1,3 +1,4 @@
+import type { ReturnReview } from "@sellbridge/shared/escrow-release";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
@@ -10,7 +11,12 @@ import {
   shipmentPayments,
   suppliers,
 } from "../schema/index.ts";
-import { cancelledByResellerAfterAccept, type ShipmentPayment } from "./supplier-payments.ts";
+import {
+  cancelledAfterDelivery,
+  cancelledMaybePosted,
+  type ShipmentPayment,
+} from "./supplier-payments.ts";
+import { returnReviewOf } from "./return-review.ts";
 
 /** A return closed with the supplier owing the reseller, not yet paid back from the held money. */
 export interface HeldReturnCredit {
@@ -36,8 +42,12 @@ export interface HeldPayment {
   /** A return in review, or one closed with the supplier still owing the reseller. */
   hasOpenReturnClaim: boolean;
   returnCredit: HeldReturnCredit | null;
-  /** The reseller cancelled it after the supplier accepted: the supplier may have posted it. */
-  cancelledByResellerAfterAccept: boolean;
+  /** Cancelled when the supplier may already have posted it: the team decides. */
+  cancelledMaybePosted: boolean;
+  /** The marketplace cancelled the sale after the delivery: the team decides. */
+  cancelledAfterDelivery: boolean;
+  /** The return review the marketplace reported on the order; null when there was none. */
+  returnReview: ReturnReview | null;
 }
 
 const firstDeliveredAt = sql<Date | null>`(
@@ -114,7 +124,12 @@ export async function listHeldPayments(
       shipmentStatus: orderShipments.status,
       deliveredAt: firstDeliveredAt,
       hasOpenReturnClaim: openReturnClaim,
-      cancelledByResellerAfterAccept: cancelledByResellerAfterAccept(),
+      cancelledMaybePosted: cancelledMaybePosted(),
+      cancelledAfterDelivery: cancelledAfterDelivery(),
+      review: {
+        returnReviewStartedAt: orders.returnReviewStartedAt,
+        returnReviewEndedAt: orders.returnReviewEndedAt,
+      },
       claim: {
         claimId: returnClaims.id,
         status: returnClaims.status,
@@ -127,6 +142,7 @@ export async function listHeldPayments(
     })
     .from(shipmentPayments)
     .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
     // One return per parcel at most (unique on the shipment).
     .leftJoin(returnClaims, eq(returnClaims.shipmentId, orderShipments.id))
     .where(
@@ -141,7 +157,11 @@ export async function listHeldPayments(
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
     .limit(input.limit);
-  return rows.map(({ claim, ...row }) => ({ ...row, returnCredit: returnCreditOf(claim) }));
+  return rows.map(({ claim, review, ...row }) => ({
+    ...row,
+    returnCredit: returnCreditOf(claim),
+    returnReview: returnReviewOf(review),
+  }));
 }
 
 /**

@@ -49,6 +49,8 @@ export async function syncOrderFromShipments(
     ? "returned"
     : await reconciledOrderStatus(database, order.id, "paid");
   if (status === "paid" || status === order.status) return;
+  // The marketplace already said it arrived: a parcel marked as sent later never rewinds it.
+  if (order.status === "delivered" && status === "shipped") return;
   const now = new Date();
   const reversedAt = reversedAtOfKnownOrder({
     reversedAt: order.reversedAt,

@@ -1,10 +1,11 @@
 import type { FeeChannel } from "@sellbridge/shared/channel-fees";
 import { saleCancelledContent } from "@sellbridge/shared/notification-events";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
-import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
+import { type OrderStatus, SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
 import { and, eq, inArray } from "drizzle-orm";
 import type { Transaction } from "../client.ts";
 import { orderShipments, shipmentEvents, storeConnections, suppliers } from "../schema/index.ts";
+import { dispatchedOrderStatus } from "./marketplace-order-parcel.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 
 /** Where the sale was cancelled, as the note reads it: "no Mercado Livre", "na Shopee". */
@@ -35,8 +36,11 @@ export function channelSubject(marketplace: string): string {
 }
 
 /** The history note the supplier and the reseller read on the cancelled parcel. */
-export function saleCancelledNote(channelPlace: string | null): string {
+export function saleCancelledNote(channelPlace: string | null, maybePosted = false): string {
   const where = channelPlace === null ? "" : ` ${channelPlace}`;
+  if (maybePosted) {
+    return `Venda cancelada${where} depois do envio. Se você ainda não postou, não envie o produto.`;
+  }
   return `Venda cancelada${where}. Não envie o produto; se já separou, devolva ao estoque.`;
 }
 
@@ -48,6 +52,7 @@ async function noticeSupplier(
     supplierId: string;
     externalOrderId: string;
     channelPlace: string | null;
+    maybePosted: boolean;
   },
 ): Promise<void> {
   const [supplier] = await transaction
@@ -64,6 +69,7 @@ async function noticeSupplier(
     content: saleCancelledContent({
       externalOrderId: input.externalOrderId,
       channelPlace: input.channelPlace,
+      maybePosted: input.maybePosted,
     }),
   });
 }
@@ -84,14 +90,23 @@ async function channelPlaceOfStore(
  * is cancelled too, so it leaves the queue, its deadline stops and no penalty can come of it.
  * The cancellation is SellBridge's, not the reseller's, so a paid parcel follows the automatic
  * refund for cancelled parcels. A parcel already shipped is left to its tracking: it comes back
- * as a return. Runs inside the order's transaction; a repeated notice finds nothing to cancel.
+ * as a return. On an order split between suppliers that the marketplace already reported as sent,
+ * any of the parcels may be the one that left: the texts say so, and the money waits for the team
+ * (`cancelledMaybePosted`). Runs inside the order's transaction; a repeated notice finds nothing to cancel.
  *
  * A sale typed by hand is cancelled by the reseller instead: the history credits the reseller, so
  * the money of a parcel the supplier had accepted waits for the team, as in "Cancelar envio".
  */
 export async function cancelQueuedParcelsOfCancelledSale(
   transaction: Transaction,
-  order: { id: string; tenantId: string; storeConnectionId: string; externalOrderId: string },
+  order: {
+    id: string;
+    tenantId: string;
+    storeConnectionId: string;
+    externalOrderId: string;
+    /** Where the order was before the cancellation. */
+    status: OrderStatus;
+  },
   cancelledBy: "marketplace" | "reseller" = "marketplace",
 ): Promise<number> {
   const parcels = await transaction
@@ -112,6 +127,7 @@ export async function cancelQueuedParcelsOfCancelledSale(
   const cancelledWhere = byReseller
     ? "pelo revendedor"
     : await channelPlaceOfStore(transaction, order.storeConnectionId);
+  const maybePosted = dispatchedOrderStatus(order.status) !== null;
   const now = new Date();
   for (const parcel of parcels) {
     await transaction
@@ -122,13 +138,14 @@ export async function cancelQueuedParcelsOfCancelledSale(
       shipmentId: parcel.id,
       status: "cancelled",
       actor: byReseller ? SHIPMENT_ACTORS.reseller : SHIPMENT_ACTORS.sellbridge,
-      note: saleCancelledNote(cancelledWhere),
+      note: saleCancelledNote(cancelledWhere, maybePosted),
     });
     await noticeSupplier(transaction, {
       shipmentId: parcel.id,
       supplierId: parcel.supplierId,
       externalOrderId: order.externalOrderId,
       channelPlace: cancelledWhere,
+      maybePosted,
     });
   }
   return parcels.length;

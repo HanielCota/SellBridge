@@ -60,6 +60,8 @@ export const SHIPMENT_NOT_AVAILABLE_CAUSE = "shipment_not_available";
  * confirmed state, and the marketplace notifies again once it decides.
  */
 export const ORDER_UNDER_REVIEW_CAUSE = "order_under_review";
+/** Beside `ORDER_UNDER_REVIEW_CAUSE` when what is under review is a return, not a cancellation. */
+export const RETURN_UNDER_REVIEW_CAUSE = "return_under_review";
 
 /**
  * The marketplace refused because the app lacks the functional permission for the resource
@@ -74,6 +76,11 @@ export function isAppPermissionMissing(value: unknown): boolean {
 /** Whether the failure is an order whose cancellation or return the marketplace is deciding. */
 export function isOrderUnderReview(value: unknown): boolean {
   return hasMarketplaceCause(value, ORDER_UNDER_REVIEW_CAUSE);
+}
+
+/** Whether the failure is an order whose return, not cancellation, the marketplace is deciding. */
+export function isReturnUnderReview(value: unknown): boolean {
+  return hasMarketplaceCause(value, RETURN_UNDER_REVIEW_CAUSE);
 }
 
 /**

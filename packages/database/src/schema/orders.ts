@@ -69,6 +69,13 @@ export const orders = pgTable(
      * reports take the sale back in the period of this date, so a closed month never changes.
      */
     reversedAt: timestamp({ withTimezone: true }),
+    /**
+     * When the marketplace said it was reviewing the buyer's return (Shopee's `TO_RETURN`), and
+     * when it stopped: the supplier's release delay stands still in between. A review opened again
+     * keeps the first start, so the time between the two counts as review too.
+     */
+    returnReviewStartedAt: timestamp({ withTimezone: true }),
+    returnReviewEndedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

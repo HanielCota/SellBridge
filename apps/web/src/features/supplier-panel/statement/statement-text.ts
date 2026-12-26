@@ -21,6 +21,9 @@ export function statementSituationPill(situation: StatementSituation): {
   if (situation.kind === "team_review") {
     return { tone: "warning", text: "Em análise pela equipe" };
   }
+  if (situation.kind === "return_review") {
+    return { tone: "warning", text: "Devolução em análise" };
+  }
   if (situation.kind === "returning") {
     return { tone: "warning", text: "Devolução em andamento" };
   }

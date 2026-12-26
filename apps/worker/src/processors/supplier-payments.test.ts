@@ -445,6 +445,41 @@ describe("automatic refund", () => {
     expect(String(held[0]?.[1]?.reason)).toContain("R$ 20,00");
   });
 
+  it("leaves a Shopee sale cancelled after the delivery to the team", async () => {
+    const parcel = await paidParcel(1);
+    const [shopee] = await database
+      .insert(schema.storeConnections)
+      .values({
+        tenantId: tenants.first,
+        marketplace: "shopee",
+        externalShopId: `PAY-SHOPEE-${randomUUID()}`,
+        shopName: "Loja Shopee",
+        status: "connected",
+      })
+      .returning();
+    if (shopee === undefined) throw new Error("Test store was not created");
+    await database
+      .update(schema.orders)
+      .set({ status: "cancelled", storeConnectionId: shopee.id })
+      .where(eq(schema.orders.id, parcel.shipment.orderId));
+    await database
+      .update(schema.orderShipments)
+      .set({ status: "delivered" })
+      .where(eq(schema.orderShipments.id, parcel.shipment.id));
+    const alerts = vi.spyOn(logger, "error");
+
+    const round = await processor()();
+
+    const saved = await findShipmentPaymentById(database, parcel.payment.id);
+    const held = alerts.mock.calls.find(
+      ([event, details]) =>
+        event === "mercado_pago.refund_held" && details?.problemKey === parcel.payment.id,
+    );
+    expect(round.refundsHeld).toBe(1);
+    expect(saved?.status).toBe("approved");
+    expect(String(held?.[1]?.reason)).toContain("cancelada depois da entrega");
+  });
+
   it("still refunds at once when the reseller cancels before the supplier accepts", async () => {
     const parcel = await paidParcel(1);
     await moveParcel(parcel, "cancelled", "reseller");

@@ -171,6 +171,7 @@ export * from "./asaas-payments.ts";
 export * from "./receiving-rules.ts";
 export * from "./signup-rules.ts";
 export * from "./held-payments.ts";
+export * from "./return-review.ts";
 export * from "./problem-events.ts";
 export * from "./server-logs.ts";
 export * from "./fee-quotes.ts";
@@ -188,6 +189,7 @@ export {
   type GroupingSuggestionView,
   type GroupProductsResult,
 } from "./product-groupings.ts";
+export { moveParcelsLeftBehind } from "./marketplace-order-parcel.ts";
 export * from "./platform-fee-checks.ts";
 export * from "./platform-revenue.ts";
 export * from "./supplier-statement.ts";

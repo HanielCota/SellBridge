@@ -118,7 +118,8 @@ const payable: PayableShipment = {
   supplierName: "Cestaria",
   catalogKind: "supplier",
   status: "forwarded",
-  cancelledByResellerAfterAccept: false,
+  cancelledMaybePosted: false,
+  cancelledAfterDelivery: false,
   amountCents: 8000,
   payment,
 };

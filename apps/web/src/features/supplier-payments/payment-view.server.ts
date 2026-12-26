@@ -51,12 +51,14 @@ const ENDED_WITHOUT_DELIVERY: ReadonlySet<string> = new Set(["cancelled", "retur
 
 /**
  * What happened to the paid parcel: ended without a delivery, and whether the team settles it
- * (the reseller cancelled after the supplier accepted and no refund was asked for yet).
+ * (cancelled when the supplier may have posted it, or the sale cancelled after the delivery, and
+ * no refund was asked for yet).
  */
 function parcelFate(payable: PayableShipment): PaidParcelFate {
   return fateOf({
     shipmentStatus: payable.status,
-    cancelledByResellerAfterAccept: payable.cancelledByResellerAfterAccept,
+    cancelledMaybePosted: payable.cancelledMaybePosted,
+    cancelledAfterDelivery: payable.cancelledAfterDelivery,
     refundRequestedAt: payable.payment?.refundRequestedAt ?? null,
     refundHeldAt: payable.payment?.refundHeldAt ?? null,
     releasedAt: payable.payment?.releasedAt ?? null,
@@ -72,7 +74,8 @@ function summaryFate(summary: ShipmentPaymentSummary): PaidParcelFate {
 
 function fateOf(parcel: {
   shipmentStatus: string;
-  cancelledByResellerAfterAccept: boolean;
+  cancelledMaybePosted: boolean;
+  cancelledAfterDelivery: boolean;
   refundRequestedAt: Date | null;
   refundHeldAt: Date | null;
   releasedAt: Date | null;
@@ -80,10 +83,10 @@ function fateOf(parcel: {
   teamDecision: string | null;
 }): PaidParcelFate {
   const refundAsked = parcel.refundRequestedAt !== null;
+  const teamSettles = parcel.cancelledMaybePosted || parcel.cancelledAfterDelivery;
   return {
     endedWithoutDelivery: ENDED_WITHOUT_DELIVERY.has(parcel.shipmentStatus),
-    heldForTeam:
-      parcel.refundHeldAt !== null || (parcel.cancelledByResellerAfterAccept && !refundAsked),
+    heldForTeam: parcel.refundHeldAt !== null || (teamSettles && !refundAsked),
     moneyReleased:
       parcel.releasedAt !== null ||
       parcel.escrowStatus === "done" ||

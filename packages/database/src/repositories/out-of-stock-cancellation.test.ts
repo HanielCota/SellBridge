@@ -188,7 +188,7 @@ describe("a reseller cancelling a paid parcel", () => {
 
     await cancelAsReseller(parcel.shipmentId);
 
-    expect((await refundCandidate(parcel.paymentId))?.cancelledByResellerAfterAccept).toBe(false);
+    expect((await refundCandidate(parcel.paymentId))?.cancelledMaybePosted).toBe(false);
     expect((await parcelFacts(parcel.shipmentId))?.countsForSupplier).toBe(true);
   });
 
@@ -201,7 +201,7 @@ describe("a reseller cancelling a paid parcel", () => {
 
     await cancelAsReseller(parcel.shipmentId);
 
-    expect((await refundCandidate(parcel.paymentId))?.cancelledByResellerAfterAccept).toBe(true);
+    expect((await refundCandidate(parcel.paymentId))?.cancelledMaybePosted).toBe(true);
     expect((await parcelFacts(parcel.shipmentId))?.countsForSupplier).toBe(false);
   });
 
@@ -210,7 +210,7 @@ describe("a reseller cancelling a paid parcel", () => {
 
     await cancelAsReseller(parcel.shipmentId);
 
-    expect((await refundCandidate(parcel.paymentId))?.cancelledByResellerAfterAccept).toBe(true);
+    expect((await refundCandidate(parcel.paymentId))?.cancelledMaybePosted).toBe(true);
     expect((await parcelFacts(parcel.shipmentId))?.countsForSupplier).toBe(false);
   });
 });
@@ -285,7 +285,7 @@ describe("cancelOverdueOutOfStockParcels", () => {
         ),
       );
     expect(cancelEvent).toEqual({ actor: "SellBridge", note: OUT_OF_STOCK_CANCEL_NOTE });
-    expect((await refundCandidate(parcel.paymentId))?.cancelledByResellerAfterAccept).toBe(false);
+    expect((await refundCandidate(parcel.paymentId))?.cancelledMaybePosted).toBe(false);
   });
 
   it("cancels a paid parcel whose item the stock never covered once its deadline passed", async () => {

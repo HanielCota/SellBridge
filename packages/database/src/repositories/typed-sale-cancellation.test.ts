@@ -291,7 +291,7 @@ describe("the money of a paid parcel in a cancelled typed sale", () => {
     await cancelTypedSale(database, tenantId, orderId);
 
     expect(await refundCandidate(paymentId)).toMatchObject({
-      cancelledByResellerAfterAccept: true,
+      cancelledMaybePosted: true,
     });
   });
 
@@ -302,7 +302,7 @@ describe("the money of a paid parcel in a cancelled typed sale", () => {
     await cancelTypedSale(database, tenantId, orderId);
 
     expect(await refundCandidate(paymentId)).toMatchObject({
-      cancelledByResellerAfterAccept: false,
+      cancelledMaybePosted: false,
     });
   });
 });

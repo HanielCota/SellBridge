@@ -260,6 +260,19 @@ describe("the store's sale arriving after the same sale was typed by hand", () =
     expect(await historyOf(parcelId)).toEqual([]);
   });
 
+  it("moves the parcel along when the store brings the sale already sent", async () => {
+    const number = saleNumber();
+    const parcelId = await forward(await typeSale(number));
+
+    await syncSale(storeSale(number, { status: "shipped" }));
+
+    const [parcel] = await database
+      .select({ status: orderShipments.status })
+      .from(orderShipments)
+      .where(eq(orderShipments.id, parcelId));
+    expect(parcel?.status).toBe("shipped");
+  });
+
   it("cancels the parcel and gives the stock back when the store later cancels the sale", async () => {
     const number = saleNumber();
     const before = await reserved(bag);

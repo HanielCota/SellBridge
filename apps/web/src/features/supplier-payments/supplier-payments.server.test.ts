@@ -114,7 +114,8 @@ const payable = {
   supplierName: "Fornecedor",
   catalogKind: "supplier",
   status: "forwarded",
-  cancelledByResellerAfterAccept: false,
+  cancelledMaybePosted: false,
+  cancelledAfterDelivery: false,
   amountCents: 5990,
   payment: earlierPayment,
 };
@@ -568,7 +569,8 @@ function cancelledPaidParcel(afterAccept: boolean, payment: Record<string, unkno
   return {
     ...payable,
     status: "cancelled",
-    cancelledByResellerAfterAccept: afterAccept,
+    cancelledMaybePosted: afterAccept,
+    cancelledAfterDelivery: false,
     payment: {
       ...earlierPayment,
       provider: "asaas",
@@ -611,6 +613,21 @@ describe("loadResellerSupplierPayment, a paid parcel the reseller cancelled", ()
 
     expect(view.badge).toEqual({ kind: "held" });
     expect(view.refund).toBeNull();
+  });
+
+  it("says the team checks first when the sale was cancelled after the delivery", async () => {
+    mocks.findPayable.mockResolvedValue({
+      ...cancelledPaidParcel(false),
+      status: "delivered",
+      cancelledAfterDelivery: true,
+    });
+
+    const view = await loadResellerSupplierPayment({
+      tenantId: "tenant-1",
+      shipmentId: SHIPMENT_ID,
+    });
+
+    expect(view.badge).toEqual({ kind: "held" });
   });
 
   it("shows the supplier paid once the team released the money of a parcel cancelled after the accept", async () => {
@@ -684,7 +701,8 @@ function paidSummary(shipmentStatus: string) {
         refundRequestedAt: null,
         fate: {
           shipmentStatus,
-          cancelledByResellerAfterAccept: false,
+          cancelledMaybePosted: false,
+          cancelledAfterDelivery: false,
           refundHeldAt: null,
           releasedAt: null,
           escrowStatus: "active",
