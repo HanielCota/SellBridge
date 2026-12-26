@@ -334,6 +334,33 @@ describe("deleteFinishedLabelFiles", () => {
     expect(await fileIsKept(shipmentId)).toBe(kept);
   });
 
+  it.each([
+    [31, false],
+    [29, true],
+  ])(
+    "counts from the day the parcel left, %i days ago, not from a later note",
+    async (days, kept) => {
+      const { shipmentId } = await parcelWithLabel();
+      await moveParcel(shipmentId, "shipped", daysBefore(days));
+      await moveParcel(shipmentId, "shipped", daysBefore(2));
+
+      await deleteFinishedLabelFiles(database, NOW);
+
+      expect(await fileIsKept(shipmentId)).toBe(kept);
+    },
+  );
+
+  it("counts a parcel cancelled twice from the last cancellation", async () => {
+    const { shipmentId } = await parcelWithLabel();
+    await moveParcel(shipmentId, "cancelled", daysBefore(20));
+    await moveParcel(shipmentId, "forwarded", daysBefore(19));
+    await moveParcel(shipmentId, "cancelled", daysBefore(2));
+
+    await deleteFinishedLabelFiles(database, NOW);
+
+    expect(await fileIsKept(shipmentId)).toBe(true);
+  });
+
   it("goes with the order when the account is deleted", async () => {
     const { orderId, shipmentId } = await parcelWithLabel();
 

@@ -237,11 +237,20 @@ export async function readParcelLabels(
     );
 }
 
-/** The parcel's last step into `status` is older than the days given. */
-function inStatusSince(status: "cancelled" | "shipped", days: number, now: Date): SQL {
+/**
+ * Which event starts the clock. A later occurrence or tracking correction repeats "shipped", and
+ * a parcel sent again can be cancelled again.
+ */
+const RETENTION_START = {
+  cancelled: sql`max(${shipmentEvents.createdAt})`,
+  shipped: sql`min(${shipmentEvents.createdAt})`,
+} as const;
+
+/** The parcel left, or was last cancelled, more than the days given ago. */
+function inStatusSince(status: keyof typeof RETENTION_START, days: number, now: Date): SQL {
   const limit = new Date(now.getTime() - days * DAY_IN_MS).toISOString();
   return sql`coalesce((
-    select max(${shipmentEvents.createdAt}) from ${shipmentEvents}
+    select ${RETENTION_START[status]} from ${shipmentEvents}
     where ${shipmentEvents.shipmentId} = ${orderShipments.id} and ${shipmentEvents.status} = ${status}
   ), ${orderShipments.updatedAt}) < ${limit}::timestamptz`;
 }

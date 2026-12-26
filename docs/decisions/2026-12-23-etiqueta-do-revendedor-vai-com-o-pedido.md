@@ -9,10 +9,10 @@
 **Regras:**
 
 - Pedido com mais de um pacote de fornecedor: um arquivo por pacote, incluído na página do pedido depois do envio. Cada fornecedor vê só o seu.
-- Aceita PDF, foto (vira PDF no navegador) e ZPL, com até 5 MB e 4 páginas. O servidor confere o conteúdo, não o nome.
+- Aceita PDF, foto (vira PDF no navegador) e ZPL, com até 5 MB e 4 páginas. O servidor confere o tamanho, o conteúdo (não o nome) e os comandos do ZPL. O navegador confere o número de páginas e recusa PDF com senha: isso só afeta a impressão, não quem abre o arquivo.
 - Se uma loja conectada assumir a venda, vale a etiqueta da loja: o arquivo some da tela na hora.
 - O arquivo fica criptografado no banco, amarrado ao pacote, sem endereço público e fora dos logs.
-- Apagado em até 1 hora depois de entregue, devolvido ou assumido pela loja; 7 dias depois de cancelado; 30 dias depois do envio sem confirmação de entrega; 60 dias depois de recebido, se o pacote nunca sair.
+- Apagado em até 1 hora depois de entregue, devolvido ou assumido pela loja; 7 dias depois de cancelado; 30 dias depois que o pacote saiu, sem confirmação de entrega (ocorrência ou correção de rastreio não reinicia o prazo); 60 dias depois de recebido, se o pacote nunca sair.
 
 **Descartado:**
 
