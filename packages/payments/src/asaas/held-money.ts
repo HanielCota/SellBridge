@@ -66,6 +66,7 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
             refundRefused: held.returnCredit.refundRefusedAt !== null,
           },
     cancelledMaybePosted: held.cancelledMaybePosted,
+    cancelledAfterDelivery: held.cancelledAfterDelivery,
     hasChargeback: payment.status === "charged_back",
     teamDecision: payment.teamDecision,
     escrow:
@@ -523,6 +524,12 @@ export async function settleHeldPayment(
     reportNeedsDecision(
       input.held,
       "o envio foi cancelado quando o fornecedor já podia ter postado. Confira com ele se postou.",
+    );
+  }
+  if (action.kind === "paused" && action.reason === "cancelled_after_delivery") {
+    reportNeedsDecision(
+      input.held,
+      "a venda foi cancelada depois da entrega. Confira se o produto voltou para o fornecedor.",
     );
   }
   if (action.kind !== "paused" && escrowNeedsAttention(state)) {

@@ -10,7 +10,11 @@ import {
   shipmentPayments,
   suppliers,
 } from "../schema/index.ts";
-import { cancelledMaybePosted, type ShipmentPayment } from "./supplier-payments.ts";
+import {
+  cancelledAfterDelivery,
+  cancelledMaybePosted,
+  type ShipmentPayment,
+} from "./supplier-payments.ts";
 
 /** A return closed with the supplier owing the reseller, not yet paid back from the held money. */
 export interface HeldReturnCredit {
@@ -38,6 +42,8 @@ export interface HeldPayment {
   returnCredit: HeldReturnCredit | null;
   /** Cancelled when the supplier may already have posted it: the team decides. */
   cancelledMaybePosted: boolean;
+  /** The marketplace cancelled the sale after the delivery: the team decides. */
+  cancelledAfterDelivery: boolean;
 }
 
 const firstDeliveredAt = sql<Date | null>`(
@@ -115,6 +121,7 @@ export async function listHeldPayments(
       deliveredAt: firstDeliveredAt,
       hasOpenReturnClaim: openReturnClaim,
       cancelledMaybePosted: cancelledMaybePosted(),
+      cancelledAfterDelivery: cancelledAfterDelivery(),
       claim: {
         claimId: returnClaims.id,
         status: returnClaims.status,

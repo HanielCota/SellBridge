@@ -52,6 +52,8 @@ export interface EscrowHoldState {
    * automatic refund (Guilherme, 16/11/2026 and 23/12/2026).
    */
   readonly cancelledMaybePosted: boolean;
+  /** The marketplace cancelled the sale after the delivery: the product may be on its way back. */
+  readonly cancelledAfterDelivery: boolean;
   readonly hasChargeback: boolean;
   /** What the team chose on the Problemas page for a case no rule covers. */
   readonly teamDecision: "release" | "refund" | null;
@@ -73,7 +75,11 @@ export type EscrowAction =
   | {
       readonly kind: "paused";
       readonly reason:
-        "return_claim" | "return_refund_refused" | "chargeback" | "cancelled_after_accept";
+        | "return_claim"
+        | "return_refund_refused"
+        | "chargeback"
+        | "cancelled_after_accept"
+        | "cancelled_after_delivery";
     }
   | { readonly kind: "finished" };
 
@@ -135,7 +141,8 @@ function returnCreditAction(state: EscrowHoldState, credit: ReturnCreditHold): E
  * Order matters: a guarantee the gateway already ended stays ended; a card dispute stops
  * everything; the team's choice wins over the rules; a parcel cancelled when the supplier may have
  * posted it pauses for the team; a cancelled, undelivered or returned parcel is refunded;
- * a return closed with the supplier owing gives that part back; an open return claim pauses;
+ * a return closed with the supplier owing gives that part back; an open return claim pauses, and
+ * so does a sale the marketplace cancelled after the delivery;
  * otherwise the money is released once the delivery is confirmed and the release delay has passed.
  */
 export function escrowActionFor(state: EscrowHoldState): EscrowAction {
@@ -161,6 +168,9 @@ export function escrowActionFor(state: EscrowHoldState): EscrowAction {
   }
   if (state.hasOpenReturnClaim) {
     return { kind: "paused", reason: "return_claim" };
+  }
+  if (state.cancelledAfterDelivery) {
+    return { kind: "paused", reason: "cancelled_after_delivery" };
   }
   return deliveryAction(state);
 }

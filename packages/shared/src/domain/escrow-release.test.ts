@@ -18,6 +18,7 @@ function heldState(overrides: Partial<EscrowHoldState> = {}): EscrowHoldState {
     hasOpenReturnClaim: false,
     returnCredit: null,
     cancelledMaybePosted: false,
+    cancelledAfterDelivery: false,
     hasChargeback: false,
     teamDecision: null,
     escrow: { status: "active", expiresAt: EXPIRES_AT },
@@ -84,6 +85,20 @@ describe("escrowActionFor", () => {
     );
 
     expect(action).toEqual({ kind: "paused", reason: "cancelled_after_accept" });
+  });
+
+  test("pauses for the team when the sale was cancelled after the delivery", () => {
+    const action = escrowActionFor(heldState({ cancelledAfterDelivery: true }));
+
+    expect(action).toEqual({ kind: "paused", reason: "cancelled_after_delivery" });
+  });
+
+  test("follows the team's choice on a sale cancelled after the delivery", () => {
+    const action = escrowActionFor(
+      heldState({ cancelledAfterDelivery: true, teamDecision: "release" }),
+    );
+
+    expect(action).toEqual({ kind: "release" });
   });
 
   test("pauses while a return claim is open", () => {

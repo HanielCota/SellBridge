@@ -119,6 +119,7 @@ const payable: PayableShipment = {
   catalogKind: "supplier",
   status: "forwarded",
   cancelledMaybePosted: false,
+  cancelledAfterDelivery: false,
   amountCents: 8000,
   payment,
 };

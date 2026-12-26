@@ -19,7 +19,7 @@ import {
   testStoreInput,
 } from "../testing/fixtures.ts";
 import { forwardOrder, updateShipment } from "./fulfillment.ts";
-import { listHeldPayments } from "./held-payments.ts";
+import { listHeldPayments, markEscrowReleased } from "./held-payments.ts";
 import { moveParcelsLeftBehind } from "./marketplace-order-parcel.ts";
 import { upsertMarketplaceOrder } from "./orders.ts";
 import { setReceivingRules } from "./receiving-rules.ts";
@@ -141,13 +141,19 @@ async function marketplaceSteps(shipmentId: string) {
 }
 
 /** Paid into the supplier's own Asaas account, or into the one SellBridge opened and holds. */
-async function pay(shipmentId: string, account: "own" | "held", supplierId = first.supplierId) {
+async function pay(
+  shipmentId: string,
+  account: "own" | "held",
+  supplierId = first.supplierId,
+): Promise<string> {
+  const id = randomUUID();
   const guarantee = {
     escrowId: randomUUID(),
     escrowStatus: "active" as const,
     escrowExpiresAt: new Date(Date.now() + 30 * DAY_IN_MS),
   };
   await database.insert(shipmentPayments).values({
+    id,
     shipmentId,
     supplierId,
     provider: "asaas",
@@ -159,6 +165,7 @@ async function pay(shipmentId: string, account: "own" | "held", supplierId = fir
     directToSupplier: account === "own",
     ...(account === "held" ? guarantee : {}),
   });
+  return id;
 }
 
 /** What the money rule decides for the parcel `daysLater` from now. */
@@ -173,6 +180,7 @@ async function moneyAction(shipmentId: string, daysLater = 0): Promise<EscrowAct
     hasOpenReturnClaim: held.hasOpenReturnClaim,
     returnCredit: null,
     cancelledMaybePosted: held.cancelledMaybePosted,
+    cancelledAfterDelivery: held.cancelledAfterDelivery,
     hasChargeback: false,
     teamDecision: null,
     escrow: { status: "active", expiresAt: payment.escrowExpiresAt ?? new Date() },
@@ -311,6 +319,30 @@ describe.each(["own", "held"] as const)("the money of a paid parcel, %s account"
 
     expect(await parcelStatuses(sale.orderId)).toEqual(["shipped"]);
     expect(await moneyAction(sale.shipmentId)).toBe("wait");
+  });
+
+  it("waits for the team when the sale is cancelled after the delivery", async () => {
+    const sale = await singleParcelSale();
+    await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+
+    await sale.report("cancelled");
+
+    expect(await parcelStatuses(sale.orderId)).toEqual(["delivered"]);
+    expect(await moneyAction(sale.shipmentId)).toBe("paused");
+    expect(await moneyAction(sale.shipmentId, 8)).toBe("paused");
+  });
+
+  it("stays with the supplier when the sale is cancelled after the money was released", async () => {
+    const sale = await singleParcelSale();
+    const paymentId = await pay(sale.shipmentId, account);
+    await sale.report("delivered");
+    await markEscrowReleased(database, { paymentId, now: new Date() });
+
+    await sale.report("cancelled");
+
+    const held = await listHeldPayments(database, { limit: WHOLE_TABLE });
+    expect(held.map((row) => row.payment.id)).not.toContain(paymentId);
   });
 
   it("goes back when the sale is cancelled before anything left", async () => {

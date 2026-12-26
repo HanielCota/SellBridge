@@ -73,6 +73,7 @@ function heldPayment(id: string, status = "approved", checkoutExpiresAt: Date | 
     hasOpenReturnClaim: false,
     returnCredit: null,
     cancelledMaybePosted: false,
+    cancelledAfterDelivery: false,
   };
 }
 

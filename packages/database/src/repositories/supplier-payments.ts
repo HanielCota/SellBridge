@@ -1,4 +1,8 @@
-import { SHIPMENT_ACTORS, type FulfillmentStatus } from "@sellbridge/shared/schemas";
+import {
+  SHIPMENT_ACTORS,
+  type FulfillmentStatus,
+  type Marketplace,
+} from "@sellbridge/shared/schemas";
 import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import type {
   ShipmentPaymentRefundReason,
@@ -30,6 +34,7 @@ import {
   shipmentEvents,
   shipmentPaymentCheckouts,
   shipmentPayments,
+  storeConnections,
   supplierPaymentAccounts,
   suppliers,
 } from "../schema/index.ts";
@@ -262,6 +267,8 @@ export interface PayableShipment {
   status: FulfillmentStatus;
   /** Cancelled when the supplier may already have posted it: the team settles its money. */
   cancelledMaybePosted: boolean;
+  /** The marketplace cancelled the sale after the delivery: the team settles its money. */
+  cancelledAfterDelivery: boolean;
   /** Each item's cost times its quantity, in cents. */
   amountCents: number;
   payment: ShipmentPayment | null;
@@ -280,6 +287,7 @@ export async function findPayableShipment(
       supplierName: suppliers.name,
       catalogKind: suppliers.catalogKind,
       cancelledMaybePosted: cancelledMaybePosted(),
+      cancelledAfterDelivery: cancelledAfterDelivery(),
     })
     .from(orderShipments)
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
@@ -304,6 +312,7 @@ export async function findPayableShipment(
     catalogKind: row.catalogKind,
     status: row.shipment.status,
     cancelledMaybePosted: row.cancelledMaybePosted,
+    cancelledAfterDelivery: row.cancelledAfterDelivery,
     amountCents,
     payment,
   };
@@ -651,6 +660,7 @@ export interface ShipmentPaymentSummary {
   fate: {
     shipmentStatus: FulfillmentStatus;
     cancelledMaybePosted: boolean;
+    cancelledAfterDelivery: boolean;
     refundHeldAt: Date | null;
     releasedAt: Date | null;
     escrowStatus: string | null;
@@ -674,6 +684,7 @@ export async function listShipmentPaymentSummaries(
       refundRequestedAt: shipmentPayments.refundRequestedAt,
       shipmentStatus: orderShipments.status,
       cancelledMaybePosted: cancelledMaybePosted(),
+      cancelledAfterDelivery: cancelledAfterDelivery(),
       refundHeldAt: shipmentPayments.refundHeldAt,
       releasedAt: shipmentPayments.releasedAt,
       escrowStatus: shipmentPayments.escrowStatus,
@@ -693,6 +704,7 @@ export async function listShipmentPaymentSummaries(
         fate: {
           shipmentStatus: row.shipmentStatus,
           cancelledMaybePosted: row.cancelledMaybePosted,
+          cancelledAfterDelivery: row.cancelledAfterDelivery,
           refundHeldAt: row.refundHeldAt,
           releasedAt: row.releasedAt,
           escrowStatus: row.escrowStatus,
@@ -880,6 +892,8 @@ export interface RefundCandidate {
   timing: ShipmentTiming;
   /** Cancelled when the supplier may already have posted it (`cancelledMaybePosted`). */
   cancelledMaybePosted: boolean;
+  /** The marketplace cancelled the sale after the delivery (`cancelledAfterDelivery`). */
+  cancelledAfterDelivery: boolean;
 }
 
 /** Steps that mean the supplier took the parcel on. */
@@ -927,6 +941,27 @@ export function cancelledMaybePosted() {
   ), false)`;
 }
 
+/** Marketplaces that report a buyer's return only by cancelling the sale. */
+const RETURNS_AS_CANCELLATION: Marketplace[] = ["shopee", "tiktok_shop"];
+
+/**
+ * Whether the marketplace cancelled the sale after the parcel was delivered. Shopee and TikTok
+ * Shop never say the sale was returned, so nothing opens a return claim: the team checks where
+ * the product is before the money goes to the supplier or back to the reseller.
+ */
+export function cancelledAfterDelivery() {
+  return sql<boolean>`${orderShipments.status} = 'delivered' and exists (
+    select 1 from ${orders} as cancelled_sale
+    join ${storeConnections} as sale_store on sale_store.id = cancelled_sale.store_connection_id
+    where cancelled_sale.id = ${orderShipments.orderId}
+      and cancelled_sale.status = 'cancelled'
+      and sale_store.marketplace in (${sql.join(
+        RETURNS_AS_CANCELLATION.map((marketplace) => sql`${marketplace}`),
+        sql`, `,
+      )})
+  )`;
+}
+
 /** Parcels still with the supplier, or cancelled or back with it: a refund may be due for these. */
 const REFUNDABLE_SHIPMENT_STATUSES: FulfillmentStatus[] = [
   "forwarded",
@@ -938,7 +973,8 @@ const REFUNDABLE_SHIPMENT_STATUSES: FulfillmentStatus[] = [
 ];
 
 /**
- * Paid parcels the supplier has not shipped, or that were cancelled or came back, whose refund
+ * Paid parcels the supplier has not shipped, that were cancelled or came back, or whose sale was
+ * cancelled after the delivery, whose refund
  * has not failed for good nor been held for the team. Cancelled and returned ones come first,
  * then the oldest payments.
  */
@@ -953,6 +989,7 @@ export async function listShipmentPaymentRefundCandidates(
       orderId: orderShipments.orderId,
       orderNumber: orders.externalOrderId,
       cancelledMaybePosted: cancelledMaybePosted(),
+      cancelledAfterDelivery: cancelledAfterDelivery(),
       status: orderShipments.status,
       // The refund keeps the marketplace date only: the cutoff date does not move money until
       // Guilherme decides it should (contracts, 21/11/2026).
@@ -970,7 +1007,7 @@ export async function listShipmentPaymentRefundCandidates(
         eq(shipmentPayments.status, "approved"),
         isNull(shipmentPayments.refundFailedAt),
         isNull(shipmentPayments.refundHeldAt),
-        inArray(orderShipments.status, REFUNDABLE_SHIPMENT_STATUSES),
+        or(inArray(orderShipments.status, REFUNDABLE_SHIPMENT_STATUSES), cancelledAfterDelivery()),
       ),
     )
     .orderBy(
@@ -985,6 +1022,7 @@ export async function listShipmentPaymentRefundCandidates(
     orderId: row.orderId,
     orderNumber: row.orderNumber,
     cancelledMaybePosted: row.cancelledMaybePosted,
+    cancelledAfterDelivery: row.cancelledAfterDelivery,
     timing: {
       status: row.status,
       dispatchDeadlineAt: row.dispatchDeadlineAt,

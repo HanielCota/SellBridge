@@ -26,6 +26,7 @@ function payment(overrides: Partial<StatementPayment> = {}): StatementPayment {
     teamDecision: null,
     teamDecisionAt: null,
     deliveredAt: null,
+    cancelledAfterDelivery: false,
     ...overrides,
   };
 }
@@ -41,6 +42,14 @@ describe("statementSituationOf", () => {
     const situation = statementSituationOf(payment({ deliveredAt }));
 
     expect(situation).toEqual({ kind: "releases_on", on: new Date("2026-11-22T13:00:00Z") });
+  });
+
+  it("promises no release date for a sale cancelled after the delivery", () => {
+    const deliveredAt = new Date("2026-11-15T13:00:00Z");
+
+    const situation = statementSituationOf(payment({ deliveredAt, cancelledAfterDelivery: true }));
+
+    expect(situation).toEqual({ kind: "team_review" });
   });
 
   it("says when Asaas released the money", () => {

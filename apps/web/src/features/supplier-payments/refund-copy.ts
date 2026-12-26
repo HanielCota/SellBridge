@@ -82,6 +82,11 @@ export function heldForTeamSentence(amount: string): string {
   return `O envio foi cancelado quando o fornecedor já podia ter postado o produto. A equipe do SellBridge confere com ele e, se não foi postado, devolve ${amount} para você.`;
 }
 
+/** The sale was cancelled after the delivery: the team checks where the product is. */
+function heldAfterDeliverySentence(amount: string): string {
+  return `A venda foi cancelada depois da entrega. A equipe do SellBridge confere se o produto voltou para o fornecedor antes de decidir se devolve ${amount} para você.`;
+}
+
 function refusedRefundSentence(gateway: string | null, amount: string): string {
   if (gateway === null) {
     return `Não conseguimos devolver ${amount} automaticamente.`;
@@ -110,6 +115,8 @@ export function resellerRefundText(input: {
   manualRefund?: ManualRefundView | null;
   /** How the reseller paid ("PIX", "CREDIT_CARD"…); null or omitted when unknown. */
   paymentMethod?: string | null;
+  /** The parcel reached the buyer; false when omitted. */
+  delivered?: boolean;
   now?: Date;
 }): string | null {
   const { badge, refund } = input;
@@ -124,7 +131,9 @@ export function resellerRefundText(input: {
     return withReason(refund.reason, `Devolvemos ${amount} para você${through(gateway)}.`);
   }
   if (badge.kind === "held") {
-    return heldForTeamSentence(amount);
+    return input.delivered === true
+      ? heldAfterDeliverySentence(amount)
+      : heldForTeamSentence(amount);
   }
   if (badge.kind !== "refunding" || refund === null) {
     return null;

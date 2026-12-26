@@ -170,4 +170,16 @@ describe("resellerRefundText", () => {
 
     expect(text).toContain("A equipe do SellBridge confere com ele");
   });
+
+  test("says the team checks where the product is when the sale was cancelled after the delivery", () => {
+    const text = resellerRefundText({
+      badge: { kind: "held" },
+      refund: null,
+      amountCents: 5990,
+      provider: "asaas",
+      delivered: true,
+    });
+
+    expect(text).toContain("confere se o produto voltou para o fornecedor");
+  });
 });

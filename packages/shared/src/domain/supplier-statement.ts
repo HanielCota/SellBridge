@@ -45,6 +45,8 @@ export interface StatementPayment {
   teamDecisionAt: Date | null;
   /** The parcel's first confirmed delivery. */
   deliveredAt: Date | null;
+  /** The marketplace cancelled the sale after the delivery: the team decides. */
+  cancelledAfterDelivery: boolean;
 }
 
 /** One line of the statement, every amount in cents. */
@@ -134,7 +136,7 @@ export function statementSituationOf(payment: StatementPayment): StatementSituat
   if (released !== null) {
     return released;
   }
-  if (payment.refundHeldAt !== null) {
+  if (payment.refundHeldAt !== null || payment.cancelledAfterDelivery) {
     return { kind: "team_review" };
   }
   if (payment.deliveredAt === null) {

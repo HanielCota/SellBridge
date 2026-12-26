@@ -8,6 +8,7 @@ import {
   shipmentPayments,
   type ShipmentItem,
 } from "../schema/index.ts";
+import { cancelledAfterDelivery } from "./supplier-payments.ts";
 
 /** A line of the supplier's statement: the paid parcel's payment and the order it belongs to. */
 export interface SupplierStatementRow extends StatementPayment {
@@ -55,6 +56,7 @@ const paymentColumns = {
   teamDecision: shipmentPayments.teamDecision,
   teamDecisionAt: shipmentPayments.teamDecisionAt,
   deliveredAt: firstDeliveredAt,
+  cancelledAfterDelivery: cancelledAfterDelivery(),
 };
 
 function periodFilter(period: StatementPeriod): SQL | undefined {
@@ -110,5 +112,9 @@ export async function listSupplierStatementPayments(
   database: Database,
   input: StatementPeriod,
 ): Promise<StatementPayment[]> {
-  return database.select(paymentColumns).from(shipmentPayments).where(periodFilter(input));
+  return database
+    .select(paymentColumns)
+    .from(shipmentPayments)
+    .innerJoin(orderShipments, eq(orderShipments.id, shipmentPayments.shipmentId))
+    .where(periodFilter(input));
 }
