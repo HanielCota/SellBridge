@@ -15,7 +15,7 @@ import { createListingWithTargets } from "./listings.ts";
 import { upsertStoreConnection } from "./stores.ts";
 
 const START_LISTINGS = billingPlan("start").listings;
-const RULES = { transition: null };
+const RULES = { transition: null, pastDueGraceDays: 5 };
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;

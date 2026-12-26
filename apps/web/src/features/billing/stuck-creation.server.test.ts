@@ -37,7 +37,7 @@ vi.mock("@/lib/server/environment", () => ({
 vi.mock("./billing-config.server", () => ({
   billingClient: () => mocks.client,
   billingEnabled: () => true,
-  billingRules: () => ({ transition: null }),
+  billingRules: () => ({ transition: null, pastDueGraceDays: 5 }),
 }));
 
 import { database } from "@/lib/server/database";
