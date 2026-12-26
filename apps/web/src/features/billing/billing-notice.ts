@@ -79,12 +79,9 @@ export function billingNoticeCopy(notice: BillingNoticeView): BillingNoticeCopy 
       tone: "info",
     };
   }
-  const lastDay = new Date(notice.accessUntil).toLocaleDateString("pt-BR", {
-    timeZone: BRAZIL_TIME_ZONE,
-  });
   return {
     title: "Mensalidade em aberto",
-    description: `Pague a mensalidade até ${lastDay} para manter o seu plano.`,
+    description: `Pague a mensalidade até ${lastDayOf(notice.accessUntil)} para manter o seu plano.`,
     tone: "danger",
   };
 }
