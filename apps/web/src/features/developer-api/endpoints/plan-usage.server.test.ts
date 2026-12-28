@@ -36,7 +36,7 @@ function readPlanUsage() {
 beforeEach(() => {
   vi.clearAllMocks();
   mocks.getOrganizationForDeveloper.mockResolvedValue({ id: "org-1" });
-  mocks.billingRules.mockReturnValue({ transition: null });
+  mocks.billingRules.mockReturnValue({ transition: null, pastDueGraceDays: 5 });
   mocks.findBillingAccess.mockResolvedValue({
     kind: "plan",
     plan: billingPlan("start"),

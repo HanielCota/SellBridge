@@ -48,7 +48,7 @@ function deferred() {
   return { promise, resolve: () => settlers.resolve() };
 }
 const database = createTestDatabase();
-const RULES = { transition: null };
+const RULES = { transition: null, pastDueGraceDays: 5 };
 const START = billingPlan("start");
 const DAY = 86_400_000;
 /**
@@ -272,13 +272,13 @@ describe("tenant billing persistence", () => {
         await expect(
           upsertStoreConnection(database, {
             ...testStoreInput(account.tenantId, firstStoreId),
-            billing: { transition },
+            billing: { transition, pastDueGraceDays: 5 },
           }),
         ).resolves.toMatchObject({ externalShopId: firstStoreId });
         await expect(
           upsertStoreConnection(database, {
             ...testStoreInput(account.tenantId, `second-store-${account.tenantId}`),
-            billing: { transition },
+            billing: { transition, pastDueGraceDays: 5 },
           }),
         ).rejects.toThrow("Limite do plano gratuito atingido");
       } finally {
@@ -360,7 +360,7 @@ describe("tenant billing persistence", () => {
       for (const index of Array.from({ length: START.stores + 1 }, (_, position) => position)) {
         await upsertStoreConnection(database, {
           ...testStoreInput(account.tenantId, `transition-${index}`),
-          billing: { transition },
+          billing: { transition, pastDueGraceDays: 5 },
         });
       }
       expect((await billingUsage(database, account.tenantId)).stores).toBe(START.stores + 1);
@@ -375,7 +375,7 @@ describe("tenant billing persistence", () => {
         await expect(
           upsertStoreConnection(database, {
             ...testStoreInput(account.tenantId, shopId),
-            billing: { transition: ended },
+            billing: { transition: ended, pastDueGraceDays: 5 },
           }),
         ).resolves.toMatchObject({ externalShopId: shopId });
       } finally {

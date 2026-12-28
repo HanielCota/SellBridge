@@ -132,7 +132,7 @@ export async function billingSummary(tenantId: string, userId: string) {
   await refreshOnVisit(tenantId);
   const rules = billingRules();
   const [input, usage, canManage] = await Promise.all([
-    findBillingAccessInput(database, tenantId, rules ?? { transition: null }),
+    findBillingAccessInput(database, tenantId, rules ?? { transition: null, pastDueGraceDays: 0 }),
     billingUsage(database, tenantId),
     isOwner(tenantId, userId),
   ]);
