@@ -218,6 +218,14 @@ export function autoForwardAfterLinkJobId(orderId: string, linkedAt: Date): stri
   return `auto-forward-${orderId}-linked-${linkedAt.getTime()}`;
 }
 
+/**
+ * A new job when the store reconnects: the order's first one may have given up for lack of access,
+ * and it is kept after it ends. Forwarding twice stays impossible, as for a product tied later.
+ */
+export function autoForwardAfterReconnectionJobId(orderId: string, reconnectedAt: Date): string {
+  return `auto-forward-${orderId}-reconnected-${reconnectedAt.getTime()}`;
+}
+
 /** Publishing retries: 5 attempts with exponential backoff starting at 5 s. */
 export const PUBLISH_JOB_ATTEMPTS = 5;
 export const PUBLISH_BACKOFF_MILLISECONDS = 5_000;

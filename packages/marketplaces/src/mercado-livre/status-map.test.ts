@@ -4,7 +4,7 @@ import { ORDER_FIXTURES } from "./fixtures/orders.ts";
 import { SHIPMENT_FIXTURES } from "./fixtures/shipments.ts";
 import { mapMercadoLivreOrder } from "./orders.ts";
 import { orderSchema } from "./schemas.ts";
-import { shipmentTrackingStatus } from "./shipping.ts";
+import { saleParcelStage, shipmentTrackingStatus } from "./shipping.ts";
 
 afterEach(() => {
   vi.restoreAllMocks();
@@ -85,5 +85,27 @@ describe("Mercado Livre shipment status", () => {
   ] as const)("%s → %s", (fixture, expected) => {
     const { status, substatus } = SHIPMENT_FIXTURES[fixture];
     expect(shipmentTrackingStatus(status, substatus)).toBe(expected);
+  });
+});
+
+// Regression (27/12/2026): the order stays "paid" after it ships, so a sale the reseller had
+// already sent could be forwarded to the supplier again.
+describe("Mercado Livre parcel stage before the sale is forwarded", () => {
+  it.each([
+    ["pending", "waiting"],
+    ["handling", "waiting"],
+    ["ready_to_print", "waiting"],
+    ["unknown", "waiting"],
+    ["printed", "handled"],
+    ["dropped_off", "handled"],
+    ["not_delivered_lost", "handled"],
+    ["returned", "handled"],
+    ["cancelled", "handled"],
+    ["shipped", "shipped"],
+    ["delivered", "delivered"],
+  ] as const)("%s → %s", (fixture, expected) => {
+    const { status, substatus } = SHIPMENT_FIXTURES[fixture];
+
+    expect(saleParcelStage(status, substatus)).toBe(expected);
   });
 });

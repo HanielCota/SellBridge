@@ -257,6 +257,6 @@ describe("Shopee sale loss check", () => {
       storeConnectionId: store.id,
     });
 
-    expect(saved.orderStatus).toBe("paid");
+    expect(saved?.orderStatus).toBe("paid");
   });
 });

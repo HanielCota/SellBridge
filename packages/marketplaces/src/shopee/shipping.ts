@@ -7,6 +7,7 @@ import {
   isRetryableError,
   marketplaceError,
 } from "../errors.ts";
+import type { SaleParcelStage } from "../sale-parcel-stage.ts";
 import type { StoreCredentials } from "../types.ts";
 import { requestShop, requestShopPdf, type ShopeeContext, type ShopRequest } from "./client.ts";
 import type { ShopeeEnvelope } from "./schemas.ts";
@@ -723,6 +724,37 @@ async function labelOrder(context: ShopeeContext, store: StoreCredentials, order
       ARRANGEABLE_STATUSES.includes(order.order_status) &&
       !ARRANGED.has(item?.logistics_status ?? ""),
   };
+}
+
+/**
+ * Order statuses past "nobody arranged it yet". One left out counts as still waiting: Shopee
+ * reports a cancellation or a payment hold in its own notification.
+ */
+const PARCEL_STAGES: Readonly<Record<string, SaleParcelStage>> = {
+  PROCESSED: "handled",
+  RETRY_SHIP: "handled",
+  TO_RETURN: "handled",
+  CANCELLED: "handled",
+  SHIPPED: "shipped",
+  TO_CONFIRM_RECEIVE: "delivered",
+  COMPLETED: "delivered",
+};
+
+/** Where the sale's parcel is on Shopee; one package already arranged counts for the order. */
+export async function readParcelStage(
+  context: ShopeeContext,
+  store: StoreCredentials,
+  orderId: string,
+): Promise<SaleParcelStage> {
+  const order = await readOrderPackages(context, store, orderId);
+  const stage = Object.hasOwn(PARCEL_STAGES, order.order_status)
+    ? PARCEL_STAGES[order.order_status]
+    : undefined;
+  if (stage !== undefined) {
+    return stage;
+  }
+  const arranged = order.package_list?.some((item) => ARRANGED.has(item.logistics_status ?? ""));
+  return arranged === true ? "handled" : "waiting";
 }
 
 /**

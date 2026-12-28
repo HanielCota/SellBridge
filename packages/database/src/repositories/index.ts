@@ -54,6 +54,8 @@ export * from "./listing-batch-progress.ts";
 export * from "./publish-activity.ts";
 export * from "./webhooks.ts";
 export * from "./orders.ts";
+export * from "./sale-admission.ts";
+export * from "./sale-handled-outside.ts";
 export * from "./typed-sale-cancellation.ts";
 export * from "./order-check.ts";
 export * from "./support.ts";

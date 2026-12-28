@@ -39,6 +39,7 @@ import { fetchOrder, listOrders, readShippingAddress } from "./orders.ts";
 import {
   getShopeeShippingLabel as readShippingLabel,
   type ShopeeLabelAsk,
+  readParcelStage,
   readShopeePickupOptions as readPickupOptions,
   readShopeeTrackingNumber as readTrackingNumber,
 } from "./shipping.ts";
@@ -147,6 +148,15 @@ export function getShopeeShippingLabels(
   ask: { renewDocument?: boolean | undefined } = {},
 ) {
   return readShippingLabels(createContext(config), store, orderIds, ask);
+}
+
+/** Where the sale's parcel is, so a sale already sent by other means is not sent again. */
+export function readShopeeParcelStage(
+  config: ShopeeConfig,
+  store: StoreCredentials,
+  orderId: string,
+) {
+  return readParcelStage(createContext(config), store, orderId);
 }
 
 /** Where the carrier can pick the order up, or "not needed" for a drop-off or an arranged one. */

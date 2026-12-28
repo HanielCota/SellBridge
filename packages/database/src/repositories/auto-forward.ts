@@ -16,7 +16,11 @@ import { publicSupplier } from "./sql/sellable.ts";
 
 /** Why a paid order stays with the reseller instead of being forwarded on its own. */
 export type AutoForwardBlocker =
-  "not_paid" | "already_forwarded" | "unlinked_items" | "missing_supplier_email";
+  | "not_paid"
+  | "before_connection"
+  | "already_forwarded"
+  | "unlinked_items"
+  | "missing_supplier_email";
 
 export interface AutoForwardCandidate {
   orderId: string;
@@ -76,10 +80,15 @@ async function isForwarded(database: Database, orderId: string): Promise<boolean
 
 async function blockerOf(
   database: Database,
-  order: { id: string; status: string; tenantId: string },
+  order: { id: string; status: string; tenantId: string; orderedAt: Date },
+  storeConnectedAt: Date,
 ): Promise<AutoForwardBlocker | null> {
   if (order.status !== "paid") {
     return "not_paid";
+  }
+  // Stored before such sales were kept out: the reseller was already handling it.
+  if (order.orderedAt.getTime() < storeConnectedAt.getTime()) {
+    return "before_connection";
   }
   if (await isForwarded(database, order.id)) {
     return "already_forwarded";
@@ -110,7 +119,7 @@ export async function autoForwardCandidate(
     externalOrderId: row.order.externalOrderId,
     store: row.store,
     shippingAddressEnc: row.order.shippingAddressEnc,
-    blocker: await blockerOf(database, row.order),
+    blocker: await blockerOf(database, row.order, row.store.connectedAt),
   };
 }
 

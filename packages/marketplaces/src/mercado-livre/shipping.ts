@@ -7,6 +7,7 @@ import {
   type MarketplaceTrackingStatus,
 } from "@sellbridge/shared/schemas";
 import { type ShippingAddressReading, shippingAddressReading } from "../shipping-address.ts";
+import type { SaleParcelStage } from "../sale-parcel-stage.ts";
 import type { StoreCredentials } from "../types.ts";
 import { LABEL_NOT_READY_CAUSE, marketplaceError } from "../errors.ts";
 import { fetchWithRetry } from "../http.ts";
@@ -114,6 +115,31 @@ export function shipmentTrackingStatus(
   if (status !== "not_delivered") return null;
   return substatus !== null && RETURNED_SUBSTATUSES.has(substatus) ? "returned" : "not_delivered";
 }
+
+/**
+ * `ready_to_ship` substatuses that come after the label was issued. One this list does not know
+ * counts as still waiting. Source: `GET /shipment_statuses`, gerenciamento-de-envios.
+ */
+const HANDLED_SUBSTATUSES = new Set([
+  "printed",
+  "in_pickup_list",
+  "ready_for_pickup",
+  "picked_up",
+  "dropped_off",
+  "in_hub",
+  "in_packing_list",
+]);
+
+/** The order stays "paid" on Mercado Livre after it ships: only the shipment tells. */
+export function saleParcelStage(status: string, substatus: string | null): SaleParcelStage {
+  const tracking = shipmentTrackingStatus(status, substatus);
+  if (tracking === "shipped" || tracking === "delivered") return tracking;
+  if (tracking !== null) return "handled";
+  const labelIssued =
+    status === "ready_to_ship" && substatus !== null && HANDLED_SUBSTATUSES.has(substatus);
+  return labelIssued ? "handled" : "waiting";
+}
+
 function shippingContext(config: MercadoLivreConfig): MercadoLivreContext {
   return {
     config,
@@ -169,6 +195,7 @@ async function loadSaleShipment(
     status: raw.status,
     substatus: raw.substatus ?? null,
     trackingStatus: shipmentTrackingStatus(raw.status, raw.substatus ?? null),
+    parcelStage: saleParcelStage(raw.status, raw.substatus ?? null),
     mode: raw.mode,
     logisticType: raw.logistic_type,
     trackingCode: raw.tracking_number ?? null,
