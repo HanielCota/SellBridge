@@ -1,4 +1,7 @@
-import { SUPPLIER_OUT_OF_STOCK_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import {
+  LATE_CANCEL_NOTE,
+  SUPPLIER_OUT_OF_STOCK_NOTE,
+} from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { describe, expect, it } from "vitest";
 import {
   type NextStepInput,
@@ -271,6 +274,19 @@ describe("order next step", () => {
 
     expect(step.action).toEqual({ kind: "reforward", shipmentId: "shipment-1" });
     expect(step.tone).toBe("problem");
+  });
+
+  it("asks to cancel the sale, not to send again, once lateness gave the money back", () => {
+    const cancelled: NextStepShipment = {
+      ...parcel,
+      status: "cancelled",
+      events: [{ note: LATE_CANCEL_NOTE, createdAt: NOW }],
+    };
+
+    const step = orderNextStep(input({ shipments: [cancelled] }));
+
+    expect(step.action).toBeNull();
+    expect(step.detail).toContain("cancele a venda no canal");
   });
 
   it("reads a delivered order as done", () => {

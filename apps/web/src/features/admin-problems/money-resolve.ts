@@ -3,7 +3,25 @@ import { formatCents } from "@sellbridge/shared/money";
 /** Where the money of a refund or protected-payment problem stands. */
 export type MoneyProblemState =
   | { kind: "manual_refund"; amountCents: number; refunded: boolean }
-  | { kind: "held_payment"; amountCents: number; decidable: boolean };
+  | { kind: "held_payment"; amountCents: number; decidable: boolean }
+  /** A paid parcel not shipped in time, before anybody gave the money back. */
+  | { kind: "late_parcel"; amountCents: number; waiting: boolean };
+
+interface TeamRefundRead {
+  state: "late" | "refused" | "asked" | "refunded";
+  amountCents: number;
+}
+
+function teamRefundState(refund: TeamRefundRead | null): MoneyProblemState {
+  if (refund === null) {
+    return { kind: "late_parcel", amountCents: 0, waiting: false };
+  }
+  const { amountCents, state } = refund;
+  if (state === "late") {
+    return { kind: "late_parcel", amountCents, waiting: true };
+  }
+  return { kind: "manual_refund", amountCents, refunded: state === "refunded" };
+}
 
 interface MoneyRead<TData> {
   data: TData | undefined;
@@ -18,8 +36,10 @@ interface MoneyRead<TData> {
 export function moneyStateOf(input: {
   manualRefund: MoneyRead<{ amountCents: number; refunded: boolean }> | null;
   heldPayment: MoneyRead<{ amountCents: number; decidable: boolean }> | null;
+  /** The read is null when nothing is left to give back. */
+  teamRefund?: MoneyRead<TeamRefundRead | null> | null;
 }): MoneyProblemState | "unreadable" | null {
-  const { manualRefund, heldPayment } = input;
+  const { manualRefund, heldPayment, teamRefund = null } = input;
   if (manualRefund !== null && manualRefund.data !== undefined) {
     const { amountCents, refunded } = manualRefund.data;
     return { kind: "manual_refund", amountCents, refunded };
@@ -28,7 +48,10 @@ export function moneyStateOf(input: {
     const { amountCents, decidable } = heldPayment.data;
     return { kind: "held_payment", amountCents, decidable };
   }
-  if (manualRefund?.isError === true || heldPayment?.isError === true) {
+  if (manualRefund === null && teamRefund !== null && teamRefund.data !== undefined) {
+    return teamRefundState(teamRefund.data);
+  }
+  if ([manualRefund, heldPayment, teamRefund].some((read) => read?.isError === true)) {
     return "unreadable";
   }
   return null;
@@ -44,7 +67,7 @@ function moneyStillWaits(state: MoneyProblemState): boolean {
   if (state.kind === "manual_refund") {
     return !state.refunded;
   }
-  return state.decidable;
+  return state.kind === "late_parcel" ? state.waiting : state.decidable;
 }
 
 /**
@@ -63,6 +86,13 @@ export function moneyResolveConfirmation(state: MoneyProblemState): ResolveConfi
       confirmLabel: "Marcar como resolvido",
     };
   }
+  if (state.kind === "late_parcel") {
+    return {
+      title: "Resolver sem devolver o dinheiro?",
+      description: `Os ${amount} ainda não voltaram ao revendedor. Marcando como resolvido, o pagamento sai da lista de problemas em aberto. Marque só se o fornecedor já enviou o produto.`,
+      confirmLabel: "Marcar como resolvido sem devolver",
+    };
+  }
   return {
     title: "Resolver sem decidir o pagamento?",
     description: `Ninguém escolheu ainda se os ${amount} guardados voltam ao revendedor ou vão ao fornecedor. Marcando como resolvido, o pagamento sai da lista de problemas em aberto sem decisão.`,
@@ -77,6 +107,9 @@ export function moneyResolveHint(state: MoneyProblemState): string | null {
   }
   if (state.kind === "manual_refund") {
     return "Marque depois que o Asaas confirmar a devolução: o pagamento aparece como devolvido aqui sozinho.";
+  }
+  if (state.kind === "late_parcel") {
+    return "Devolva pelo botão acima ou, se o fornecedor já enviou, marque como resolvido.";
   }
   return "Escolha acima para onde vai o dinheiro; depois marque como resolvido.";
 }
