@@ -61,7 +61,12 @@ vi.mock("./billing-config.server", () => ({ billingClient: () => mocks.client })
 import { AsaasError, asaasDueDate, subscriptionBillingState } from "@sellbridge/payments/asaas";
 import { database } from "@/lib/server/database";
 import { billingLockDatabase } from "./billing-lock-database.server";
-import { changePlan, openPendingPayment, startSubscription } from "./subscription-actions.server";
+import {
+  changePaymentMethod,
+  changePlan,
+  openPendingPayment,
+  startSubscription,
+} from "./subscription-actions.server";
 
 // Unique per run: accounts are found by these ids, whatever tenant holds them.
 const RUN = randomUUID().slice(0, 8);
@@ -797,6 +802,7 @@ describe("plan change", () => {
       charges: [paidLastMonth],
       graceDays: 7,
       prepaidUntil: null,
+      now: new Date(),
     });
     if (paidPeriod === null) throw new Error("the charge should pay a period");
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -857,6 +863,48 @@ describe("plan change", () => {
       code: "CONFLICT",
     });
     expect(mocks.client.createOneOffCharge).not.toHaveBeenCalled();
+  });
+
+  it("refuses a free move to a bigger plan while the renewal is unpaid and not yet marked late", async () => {
+    await seedAccount({ periodEnd: new Date(Date.now() - 3_600_000) });
+
+    await expect(changePlan({ ...ownerInput(), plan: "elite" })).rejects.toMatchObject({
+      code: "CONFLICT",
+    });
+    expect(mocks.client.changeSubscriptionValue).not.toHaveBeenCalled();
+    expect(await stored()).toMatchObject({ plan: "pro" });
+  });
+
+  it.each(["pix", "credit_card"] as const)(
+    "refuses to switch the payment to %s while the renewal is unpaid and not yet marked late",
+    async (method) => {
+      await seedAccount({
+        periodEnd: new Date(Date.now() - 3_600_000),
+        paymentMethod: method === "pix" ? "credit_card" : "pix",
+      });
+
+      await expect(
+        changePaymentMethod({ tenantId: tenant.tenantId, userId: tenant.ownerId, method }),
+      ).rejects.toMatchObject({ code: "CONFLICT" });
+      expect(mocks.client.createRecurringCheckout).not.toHaveBeenCalled();
+    },
+  );
+
+  it("charges a subscription reopened after the due day from today, carrying no grace day", async () => {
+    await seedAccount({
+      periodEnd: new Date(Date.now() - 3_600_000),
+      cancelAtPeriodEnd: true,
+    });
+    mocks.client.listSubscriptionCharges.mockResolvedValue([
+      { ...OPEN_PIX, dueDate: asaasDueDate(new Date(), 0) },
+    ]);
+
+    await startSubscription({ ...ownerInput(), method: "pix" });
+
+    expect(mocks.client.createPixSubscription).toHaveBeenCalledWith(
+      expect.objectContaining({ firstDueDate: asaasDueDate(new Date(), 0) }),
+    );
+    expect(await stored()).toMatchObject({ status: "incomplete", periodEnd: null });
   });
 });
 

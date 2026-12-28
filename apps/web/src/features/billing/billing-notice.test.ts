@@ -12,6 +12,12 @@ describe("billingNoticeCopy", () => {
     });
   });
 
+  it("names the last whole day of a grace that ends at midnight in Brasília", () => {
+    const copy = billingNoticeCopy({ kind: "past_due", accessUntil: "2026-12-30T03:00:00.000Z" });
+
+    expect(copy.description).toBe("Pague a mensalidade até 29/12/2026 para manter o seu plano.");
+  });
+
   it("explains what continues after the grace period", () => {
     expect(billingNoticeCopy({ kind: "payment_failed" })).toEqual({
       title: "A mensalidade não foi paga",

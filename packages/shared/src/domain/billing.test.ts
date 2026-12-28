@@ -49,6 +49,71 @@ describe("billing plans", () => {
   });
 });
 
+describe("renewal not heard about yet", () => {
+  // Due on 10/12: the paid period ends as the 11th begins and the 5 days of grace on the 15th.
+  const renewing = {
+    plan: "pro",
+    status: "active",
+    subscriptionId: "sub_1",
+    cancelAtPeriodEnd: false,
+    periodEnd: new Date("2026-12-11T00:00:00-03:00"),
+  };
+  const afterDueDay = new Date("2026-12-11T09:00:00-03:00");
+  const graceEnd = new Date("2026-12-15T00:00:00-03:00");
+  const lastMoment = new Date(graceEnd.getTime() - 1);
+  const account = {
+    subscription: renewing,
+    courtesy: null,
+    tenantCreatedAt: newTenant,
+    transition: null,
+    pastDueGraceDays: 5,
+  };
+
+  it("keeps the plan between the due day and the late notice, telling until when", () => {
+    expect(billingAccess(account, afterDueDay)).toMatchObject({
+      kind: "plan",
+      plan: { id: "pro" },
+    });
+    expect(billingNotice(account, afterDueDay)).toEqual({
+      kind: "past_due",
+      accessUntil: graceEnd,
+    });
+  });
+
+  it("drops the plan when the grace ends even if the late notice never arrives", () => {
+    expect(billingAccess(account, lastMoment).kind).toBe("plan");
+    expect(billingAccess(account, graceEnd)).toEqual({ kind: "none" });
+    expect(billingNotice(account, graceEnd)).toEqual({ kind: "payment_failed" });
+  });
+
+  it("never adds the grace twice once the late notice stored it", () => {
+    const pastDue = { ...renewing, status: "past_due", periodEnd: graceEnd };
+
+    expect(billingAccess({ ...account, subscription: pastDue }, graceEnd)).toEqual({
+      kind: "none",
+    });
+  });
+
+  it.each([
+    ["a cancelled subscription", { cancelAtPeriodEnd: true }],
+    ["a refunded one", { status: "canceled" }],
+    ["a first payment still waited on", { status: "incomplete" }],
+    ["an account with no subscription", { subscriptionId: null }],
+  ])("gives no grace to %s", (_label, overrides) => {
+    const subscriptionState = { ...renewing, ...overrides };
+
+    expect(billingAccess({ ...account, subscription: subscriptionState }, afterDueDay)).toEqual({
+      kind: "none",
+    });
+  });
+
+  it("adds no day when the grace is configured to zero", () => {
+    expect(billingAccess({ ...account, pastDueGraceDays: 0 }, afterDueDay)).toEqual({
+      kind: "none",
+    });
+  });
+});
+
 describe("paid plan", () => {
   it.each(["active", "trialing"])("grants the plan for %s within the period", (status) => {
     expect(paidBillingPlan({ ...subscription, status }, now)?.listings).toBe(1_000);

@@ -10,6 +10,8 @@ import {
 import type { AsaasSubscription, AsaasSubscriptionCharge } from "./subscriptions.ts";
 
 const GRACE_DAYS = 7;
+/** Before every charge still waiting in these cases falls due. */
+const NOW = new Date("2026-11-19T12:00:00-03:00");
 
 function subscription(overrides: Partial<AsaasSubscription> = {}): AsaasSubscription {
   return {
@@ -69,6 +71,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-19", "PENDING")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state).toMatchObject({ status: "incomplete", periodEnd: null, paidPeriod: null });
@@ -81,6 +84,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "PENDING"), charge("2026-11-19", "RECEIVED")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("active");
@@ -96,6 +100,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-19", "CONFIRMED")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("active");
@@ -107,6 +112,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "OVERDUE"), charge("2026-11-19", "RECEIVED")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("past_due");
@@ -120,6 +126,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "OVERDUE"), charge("2026-11-19", "RECEIVED")],
       graceDays: 0,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.periodEnd?.toISOString()).toBe("2026-12-20T03:00:00.000Z");
@@ -131,6 +138,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "OVERDUE"), charge("2026-11-19", "RECEIVED")],
       graceDays: 5,
       prepaidUntil: null,
+      now: NOW,
     });
     const subscriptionState = { status: state.status, plan: "pro", periodEnd: state.periodEnd };
 
@@ -148,6 +156,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-25", "OVERDUE"), charge("2026-10-25", "RECEIVED")],
       graceDays: 5,
       prepaidUntil: null,
+      now: NOW,
     });
     const subscriptionState = { status: state.status, plan: "pro", periodEnd: state.periodEnd };
 
@@ -163,6 +172,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-19", "RECEIVED")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state).toMatchObject({ status: "active", cancelAtPeriodEnd: true });
@@ -175,6 +185,7 @@ describe("subscription billing state", () => {
       charges: [],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state).toMatchObject({ status: "canceled", periodEnd: null, cancelAtPeriodEnd: true });
@@ -186,6 +197,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-19", "REFUNDED")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("incomplete");
@@ -203,6 +215,7 @@ describe("subscription billing state", () => {
       ],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state).toMatchObject({ status: "canceled", periodEnd: null });
@@ -214,9 +227,100 @@ describe("subscription billing state", () => {
       charges: [{ ...charge("2026-11-19", "RECEIVED"), refunds: [{ status: "CANCELLED" }] }],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("active");
+  });
+
+  test("treats a renewal past its due day as late before Asaas marks it overdue", () => {
+    const unpaidRenewal = {
+      subscription: subscription(),
+      charges: [charge("2026-12-19", "PENDING"), charge("2026-11-19", "RECEIVED")],
+      graceDays: 5,
+      prepaidUntil: null,
+    };
+
+    const dueDay = subscriptionBillingState({
+      ...unpaidRenewal,
+      now: new Date("2026-12-19T23:59:00-03:00"),
+    });
+    const dayAfter = subscriptionBillingState({
+      ...unpaidRenewal,
+      now: new Date("2026-12-20T00:00:00-03:00"),
+    });
+
+    expect(dueDay.status).toBe("active");
+    expect(dayAfter.status).toBe("past_due");
+    expect(dayAfter.periodEnd?.toISOString()).toBe("2026-12-24T03:00:00.000Z");
+  });
+
+  test("ends the grace on the same day whether or not Asaas ever marks the charge overdue", () => {
+    const ends = ["PENDING", "OVERDUE"].map((status) => {
+      const state = subscriptionBillingState({
+        subscription: subscription(),
+        charges: [charge("2026-12-19", status), charge("2026-11-19", "RECEIVED")],
+        graceDays: 5,
+        prepaidUntil: null,
+        now: new Date("2027-03-01T12:00:00-03:00"),
+      });
+      return state.periodEnd?.toISOString();
+    });
+
+    expect(ends).toEqual(["2026-12-24T03:00:00.000Z", "2026-12-24T03:00:00.000Z"]);
+  });
+
+  test("counts a fee paid late from its due date, so paying late adds no day", () => {
+    const paidLate = { ...charge("2026-12-19", "RECEIVED"), paymentDate: "2026-12-23" };
+
+    const state = subscriptionBillingState({
+      subscription: subscription(),
+      charges: [charge("2027-01-19", "PENDING"), paidLate, charge("2026-11-19", "RECEIVED")],
+      graceDays: 5,
+      prepaidUntil: null,
+      now: new Date("2026-12-23T12:00:00-03:00"),
+    });
+
+    expect(state.periodEnd?.toISOString()).toBe("2027-01-20T03:00:00.000Z");
+  });
+
+  // Due dates as the Asaas sandbox generated them on 26/12/2026 for a subscription due on day 31.
+  test.each([
+    ["2027-02-28", ["2027-01-31"], "2027-03-31"],
+    ["2027-04-30", ["2027-03-31"], "2027-05-31"],
+    ["2027-02-28", ["2027-01-30"], "2027-03-30"],
+    ["2027-02-28", ["2027-01-29"], "2027-03-29"],
+    ["2027-02-28", ["2027-01-28"], "2027-03-28"],
+  ])(
+    "pays the month from %s until the day the subscription returns to (after %j)",
+    (paid, earlier, next) => {
+      const state = subscriptionBillingState({
+        subscription: subscription(),
+        charges: [
+          charge(next, "PENDING"),
+          charge(paid, "RECEIVED"),
+          ...earlier.map((dueDate) => charge(dueDate, "RECEIVED")),
+        ],
+        graceDays: 5,
+        prepaidUntil: null,
+        now: new Date(`${paid}T12:00:00-03:00`),
+      });
+
+      expect(state.paidPeriod?.end).toEqual(startOfDueDate(next));
+      expect(state.periodEnd?.getTime()).toBe(startOfDueDate(next).getTime() + 86_400_000);
+    },
+  );
+
+  test("ignores a charge moved to a later day by hand when the paid one was on its own day", () => {
+    const state = subscriptionBillingState({
+      subscription: subscription(),
+      charges: [charge("2026-12-28", "PENDING"), charge("2026-11-10", "RECEIVED")],
+      graceDays: 5,
+      prepaidUntil: null,
+      now: NOW,
+    });
+
+    expect(state.periodEnd?.toISOString()).toBe("2026-12-11T03:00:00.000Z");
   });
 
   test("ignores a late charge older than the last payment", () => {
@@ -225,6 +329,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-11-19", "RECEIVED"), charge("2026-10-19", "OVERDUE")],
       graceDays: GRACE_DAYS,
       prepaidUntil: null,
+      now: NOW,
     });
 
     expect(state.status).toBe("active");
@@ -237,6 +342,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "PENDING")],
       graceDays: GRACE_DAYS,
       prepaidUntil: new Date("2026-12-20T03:00:00Z"),
+      now: NOW,
     });
 
     expect(state.status).toBe("active");
@@ -251,6 +357,7 @@ describe("subscription billing state", () => {
       charges: [charge("2026-12-19", "OVERDUE")],
       graceDays: GRACE_DAYS,
       prepaidUntil: new Date("2026-12-20T03:00:00Z"),
+      now: NOW,
     });
 
     expect(state.status).toBe("past_due");

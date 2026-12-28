@@ -23,7 +23,10 @@ const DATES = {
 };
 
 /** What the environment schema always fills in. */
-const DEFAULTS = { ASAAS_API_URL: "https://api.asaas.com/v3" };
+const DEFAULTS = {
+  ASAAS_API_URL: "https://api.asaas.com/v3",
+  BILLING_PAST_DUE_GRACE_DAYS: 5,
+};
 
 beforeEach(() => {
   environment.value = { ...DEFAULTS };
@@ -39,6 +42,7 @@ describe("billingEnabled", () => {
         launchedAt: new Date(DATES.BILLING_LAUNCHED_AT),
         endsAt: new Date(DATES.BILLING_TRANSITION_ENDS_AT),
       },
+      pastDueGraceDays: 5,
     });
   });
 

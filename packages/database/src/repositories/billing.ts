@@ -258,6 +258,7 @@ export async function findBillingAccessInput(
     courtesy,
     tenantCreatedAt,
     transition: rules.transition,
+    pastDueGraceDays: rules.pastDueGraceDays,
     freeSalesUsed: freeSales.used,
     freeSalesUsedElsewhere: freeSales.elsewhere,
     lojaProntaExpiresAt,
