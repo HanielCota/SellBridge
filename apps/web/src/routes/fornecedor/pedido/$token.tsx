@@ -16,6 +16,7 @@ import { ErrorState } from "@/components/feedback/error-state";
 import { updateSupplierShipmentFn } from "@/features/fulfillment/fulfillment.functions";
 import { supplierShipmentQueryOptions } from "@/features/fulfillment/fulfillment.queries";
 import {
+  canReportPosted,
   isPreparationStopped,
   type SaleStopNotice,
   saleStopNotice,
@@ -247,7 +248,9 @@ function LinkedOrder({ token, shipment }: { token: string; shipment: LinkedShipm
       <ShippingBlockedAlert
         notice={saleStopNotice(shipment.orderStatus, shipment.status, "link")}
       />
-      {hold !== null && <PreparationHoldAlert hold={hold} showAccountLink={false} />}
+      {hold !== null && (
+        <PreparationHoldAlert hold={hold} parcel={shipment} showAccountLink={false} />
+      )}
       {shipment.address !== null && !blocked && labelStatuses.includes(shipment.status) && (
         <TypedSaleLabelNotice shipment={shipment} />
       )}
@@ -255,7 +258,7 @@ function LinkedOrder({ token, shipment }: { token: string; shipment: LinkedShipm
         shipment={shipment}
         externalOrderId={shipment.externalOrderId}
         actsAs="supplier"
-        blocked={blocked}
+        blocked={blocked && !canReportPosted(shipment)}
         onUpdate={async (update) => {
           await updateSupplierShipmentFn({ data: { token, update } });
           await client.invalidateQueries({

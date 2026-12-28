@@ -1,3 +1,7 @@
+import {
+  SUPPLIER_CANCEL_REQUEST_HEADING,
+  supplierCancelRequestMessage,
+} from "./buyer-cancel-request.ts";
 import { FEE_CHANNEL_OWNERS, type FeeChannel } from "./channel-fees.ts";
 import { formatCents } from "./money.ts";
 import {
@@ -485,6 +489,20 @@ export function saleCancelledContent(notice: SaleCancelledNotice): NotificationC
     ],
     actionLabel: "Ver no painel",
     actionPath: "/fornecedor/painel/pedidos?tab=closed",
+    footnote: FOOTNOTE,
+  };
+}
+
+/** For the supplier: the buyer of a parcel in its queue asked to cancel, so it must not post it. */
+export function supplierCancelRequestContent(externalOrderId: string): NotificationContent {
+  const search = new URLSearchParams({ tab: "problem", query: externalOrderId });
+  return {
+    subject: `${SUPPLIER_CANCEL_REQUEST_HEADING}: pedido ${externalOrderId}`,
+    preview: "Guarde o produto separado até a Shopee decidir.",
+    heading: SUPPLIER_CANCEL_REQUEST_HEADING,
+    paragraphs: [supplierCancelRequestMessage(externalOrderId)],
+    actionLabel: "Ver o pedido",
+    actionPath: `/fornecedor/painel/pedidos?${search.toString()}`,
     footnote: FOOTNOTE,
   };
 }

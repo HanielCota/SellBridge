@@ -49,6 +49,8 @@ export interface ShipmentTiming {
   /** The supplier's own times, in hours from the forward (admin supplier form). */
   acceptWithinHours: number | null;
   dispatchWithinHours: number | null;
+  /** The buyer asked to cancel and the marketplace has not decided: the supplier must not post. */
+  cancelRequested?: boolean;
 }
 
 /** By when the supplier still has to act on a parcel; null once that step is behind it. */
@@ -148,10 +150,13 @@ function shippedDelay(timing: ShipmentTiming, now: Date): ShipmentDelay | null {
   return since !== null && since.getTime() < now.getTime() ? "awaiting_confirmation" : null;
 }
 
-/** Final statuses (delivered, cancelled, returned, not delivered) are never late. */
+/**
+ * Final statuses (delivered, cancelled, returned, not delivered) are never late, nor is a parcel
+ * the supplier holds back because the buyer asked to cancel.
+ */
 export function shipmentDelay(timing: ShipmentTiming, now: Date): ShipmentDelay | null {
   if (AT_SUPPLIER.has(timing.status)) {
-    return supplierDelay(timing, now);
+    return timing.cancelRequested === true ? null : supplierDelay(timing, now);
   }
   if (timing.status === "shipped") {
     return shippedDelay(timing, now);

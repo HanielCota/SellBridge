@@ -342,6 +342,8 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       id: order.id,
       externalOrderId: order.externalOrderId,
       status: order.status,
+      /** Since when the buyer's request to cancel waits for the marketplace; null without one. */
+      cancelRequestedAt: order.cancelRequestedAt,
       buyerName: order.buyerName,
       // The money of the sale, for the loss the forward form warns about.
       totalCents: order.totalCents,
@@ -797,7 +799,10 @@ async function assertPreparationReleased(
   if (nextStatus === shipment.status || !PREPARING_STATUSES.has(nextStatus)) {
     return;
   }
-  const hold = await timing.findPreparationHold(transaction, shipment.id);
+  const hold =
+    nextStatus === "shipped"
+      ? await timing.findShippingHold(transaction, shipment.id)
+      : await timing.findPreparationHold(transaction, shipment.id);
   if (hold !== null) {
     throw conflictError(HOLD_REFUSALS[hold]);
   }

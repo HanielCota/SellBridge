@@ -90,6 +90,9 @@ export const orderBlocked = inArray(orders.status, [...BLOCKED_ORDER_STATUSES]);
 /** The supplier must connect its receiving account before this parcel can move. */
 const waitsForReceivingAccount = sql<boolean>`coalesce(${preparationHold} = 'receiving_account', false)`;
 
+/** The buyer asked to cancel: the parcel must not be posted until the marketplace decides. */
+const waitsForCancelDecision = sql<boolean>`coalesce(${preparationHold} = 'buyer_cancel_request', false)`;
+
 /** The status of the parcel's NF-e in the box; null when the supplier's ERP issues no note for it. */
 export const invoiceStatus = sql<InvoiceStatus | null>`(
   select ${shipmentInvoices.status} from ${shipmentInvoices}
@@ -106,7 +109,8 @@ export const invoiceStopped = sql<boolean>`exists (
 
 /**
  * A queue parcel past its time, not released for shipping, waiting for the supplier's receiving
- * account, whose e-mail never arrived, whose note stopped, or short in stock.
+ * account or for the decision on the buyer's request to cancel, whose e-mail never arrived, whose
+ * note stopped, or short in stock.
  */
 export function problemFilter(now: Date): SQL | undefined {
   return and(
@@ -117,6 +121,7 @@ export function problemFilter(now: Date): SQL | undefined {
       emailFailed,
       invoiceStopped,
       waitsForReceivingAccount,
+      waitsForCancelDecision,
       parcelOutOfStock,
     ),
   );

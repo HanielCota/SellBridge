@@ -5,7 +5,6 @@ import {
   markWebhookFailed,
   markWebhookProcessed,
   recordStoreWebhook,
-  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -18,11 +17,11 @@ import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
   isOrderUnderReview,
-  isReturnUnderReview,
   type MarketplaceId,
 } from "@sellbridge/marketplaces";
 import { UnrecoverableError } from "bullmq";
 import type { JobContext } from "../lib/job-context.ts";
+import { recordOrderUnderReview } from "../lib/order-reviews.ts";
 import { decryptStoreCredentials, storeRateKey } from "../lib/store-access.ts";
 import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
 import {
@@ -311,17 +310,15 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
 /**
  * The marketplace is deciding a cancellation or a return: retrying only asks the same question
  * for a day. The stored sale keeps its last confirmed state and the decision comes in its own event.
- * A return also stops the supplier's release delay; Shopee, the only one that reports it this way,
- * names the order by its number.
+ * A return also stops the supplier's release delay, and a request to cancel holds the parcel back;
+ * Shopee, the only one that reports them this way, names the order by its number.
  */
 async function closeOrderUnderReview(sync: OrderSync, error: unknown): Promise<WebhookOutcome> {
-  if (isReturnUnderReview(error)) {
-    await startReturnReviews(sync.dependencies.database, {
-      storeConnectionId: sync.store.id,
-      externalOrderIds: [sync.resource],
-      now: new Date(),
-    });
-  }
+  await recordOrderUnderReview(sync.dependencies.database, error, {
+    storeConnectionId: sync.store.id,
+    externalOrderIds: [sync.resource],
+    now: new Date(),
+  });
   await markWebhookProcessed(
     sync.dependencies.database,
     sync.webhookEventId,

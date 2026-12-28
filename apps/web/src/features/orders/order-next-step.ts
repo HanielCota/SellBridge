@@ -1,10 +1,18 @@
+import {
+  BUYER_CANCEL_REQUEST_HEADING,
+  cancelRequestStage,
+  RESELLER_CANCEL_REQUEST_MESSAGES,
+} from "@sellbridge/shared/buyer-cancel-request";
 import { formatCents } from "@sellbridge/shared/money";
 import {
   SALE_UNDONE_HEADINGS,
   SALE_UNDONE_NEXT_STEPS,
 } from "@sellbridge/shared/notification-events";
 import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
-import { isParcelComingBack } from "@sellbridge/shared/supplier-panel-orders";
+import {
+  isParcelComingBack,
+  SUPPLIER_QUEUE_STATUSES,
+} from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import type { ShipmentDelay } from "@sellbridge/shared/shipment-delay";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
@@ -63,6 +71,8 @@ export interface NextStepShipment {
 
 export interface NextStepInput {
   orderStatus: OrderStatus;
+  /** Since when the buyer's request to cancel waits for the marketplace; null without one. */
+  cancelRequestedAt: Date | null;
   marketplace: string | null;
   items: readonly NextStepItem[];
   shipments: readonly NextStepShipment[];
@@ -415,6 +425,31 @@ function saleUndoneStep(input: NextStepInput): OrderNextStep | null {
   return null;
 }
 
+/** The buyer asked to cancel and Shopee has not decided: nothing on the order should move. */
+function buyerAskedToCancel(input: NextStepInput): OrderNextStep | null {
+  const undone = input.orderStatus === "cancelled" || input.orderStatus === "returned";
+  if (input.cancelRequestedAt === null || undone) {
+    return null;
+  }
+  const stage = cancelRequestStage({
+    orderStatus: input.orderStatus,
+    ownItemsOnly: input.items.every((item) => item.catalogKind === "seller"),
+    parcels: input.shipments
+      .filter((shipment) => shipment.status !== "cancelled")
+      .map((shipment) => ({
+        catalogKind: shipment.catalogKind,
+        waitingToShip: SUPPLIER_QUEUE_STATUSES.some((status) => status === shipment.status),
+        paymentDue: shipment.paymentDue,
+      })),
+  });
+  return {
+    tone: "problem",
+    title: BUYER_CANCEL_REQUEST_HEADING,
+    detail: RESELLER_CANCEL_REQUEST_MESSAGES[stage],
+    action: null,
+  };
+}
+
 /** An order never sent to a supplier here: still to forward, closed, or shipped elsewhere. */
 function withoutShipments(input: NextStepInput): OrderNextStep {
   if (input.orderStatus === "cancelled") {
@@ -451,6 +486,10 @@ export function orderNextStep(input: NextStepInput): OrderNextStep {
       detail: "Quando o pagamento for confirmado, o botão para enviar ao fornecedor aparece aqui.",
       action: null,
     };
+  }
+  const cancelRequest = buyerAskedToCancel(input);
+  if (cancelRequest !== null) {
+    return cancelRequest;
   }
   if (input.shipments.length === 0) {
     return withoutShipments(input);

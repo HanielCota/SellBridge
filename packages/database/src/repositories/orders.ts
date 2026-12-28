@@ -277,6 +277,8 @@ async function updateExistingOrder(
       freeSaleSlot,
       reversedAt,
       returnReviewEndedAt: returnReviewEndOnUpdate(existing, now),
+      // A status of its own means the buyer's request to cancel was refused, withdrawn or accepted.
+      cancelRequestedAt: null,
       // A later delivery without the address (a status-only update) never erases it.
       shippingAddressEnc: write.order.shippingAddressEnc ?? existing.shippingAddressEnc,
       marketplacePackId: write.order.packId ?? existing.marketplacePackId,

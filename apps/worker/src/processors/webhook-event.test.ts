@@ -402,7 +402,7 @@ describe("webhook-event processor: order under a cancellation or return review",
   it.each([
     { reviewed: "return", causes: [ORDER_UNDER_REVIEW_CAUSE, RETURN_UNDER_REVIEW_CAUSE] },
     { reviewed: "cancellation", causes: [ORDER_UNDER_REVIEW_CAUSE] },
-  ])("records only a return's review on the sale: $reviewed", async ({ reviewed, causes }) => {
+  ])("records on the sale what is under review: $reviewed", async ({ reviewed, causes }) => {
     const externalOrderId = `SIM-RETURN-${randomUUID()}`;
     const stored = await recordEvent({
       shopId,
@@ -418,9 +418,10 @@ describe("webhook-event processor: order under a cancellation or return review",
 
     const order = await database.query.orders.findFirst({
       where: eq(schema.orders.externalOrderId, externalOrderId),
-      columns: { returnReviewStartedAt: true, returnReviewEndedAt: true },
+      columns: { returnReviewStartedAt: true, returnReviewEndedAt: true, cancelRequestedAt: true },
     });
     expect(order?.returnReviewStartedAt !== null).toBe(reviewed === "return");
+    expect(order?.cancelRequestedAt !== null).toBe(reviewed === "cancellation");
     expect(order?.returnReviewEndedAt).toBeNull();
   });
 

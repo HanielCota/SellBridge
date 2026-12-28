@@ -221,7 +221,8 @@ const NOT_OFFERED_MESSAGE = "O pagamento ao fornecedor pelo SellBridge ainda nã
 
 /**
  * Why the reseller cannot pay here now: the reason the server gave, or that paying suppliers
- * through SellBridge is not switched on. A parcel waiting for the account already says so above.
+ * through SellBridge is not switched on. A parcel waiting for the account, or for the decision on
+ * the buyer's request to cancel, already says so above.
  */
 function WhyNotPaid({ view }: { view: PaymentView }) {
   if (view.badge.kind === "not_offered") {
@@ -231,7 +232,9 @@ function WhyNotPaid({ view }: { view: PaymentView }) {
     view.badge.kind === "no_account" ||
     view.badge.kind === "reviewing" ||
     (view.badge.kind === "waiting" && !view.canPay);
-  if (!blocked || view.refusal === null || view.preparationHold === "receiving_account") {
+  const saidAbove =
+    view.preparationHold === "receiving_account" || view.preparationHold === "buyer_cancel_request";
+  if (!blocked || view.refusal === null || saidAbove) {
     return null;
   }
   return <p className="text-sm">{view.refusal}</p>;

@@ -37,6 +37,13 @@ describe("shipmentDelay", () => {
     ).toBeNull();
   });
 
+  it("does not rush a parcel whose buyer asked to cancel", () => {
+    const late = { ...base, status: "ready" as const, dispatchDeadlineAt: hoursAgo(48) };
+
+    expect(shipmentDelay({ ...late, cancelRequested: true }, now)).toBeNull();
+    expect(shipmentDelay({ ...late, cancelRequested: false }, now)).toBe("dispatch_overdue");
+  });
+
   it("flags a shipped parcel past its delivery estimate", () => {
     expect(
       shipmentDelay({ ...base, status: "shipped", estimatedDeliveryAt: hoursAgo(48) }, now),

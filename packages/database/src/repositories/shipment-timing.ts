@@ -74,17 +74,31 @@ export const approvedPaymentAt = sql<Date | null>`${parcelPaidAt}`.mapWith(
 
 const STILL_WITH_SUPPLIER = sql.raw("'forwarded', 'accepted', 'picking', 'ready'");
 
-/**
- * Why the supplier may not prepare the parcel yet (`shared/domain/receiving-rules.ts`): no approved
- * receiving account while the admin requires one, or not paid while the admin requires payment
- * first. Null once the parcel left the supplier. Needs `order_shipments` and `suppliers`.
- */
-export const preparationHold = sql<PreparationHold | null>`(case
+/** The buyer asked to cancel and the marketplace has not decided. Needs `order_shipments`. */
+export const orderCancelRequested = sql<boolean>`exists (
+  select 1 from ${orders}
+  where ${orders.id} = ${orderShipments.orderId} and ${orders.cancelRequestedAt} is not null
+)`;
+
+/** The receiving rules' own holds, whether or not the buyer asked to cancel. */
+const receivingHold = sql<PreparationHold | null>`(case
   when ${orderShipments.status} not in (${STILL_WITH_SUPPLIER}) then null
   when ${ruleCoversParcel(platformSettings.requireReceivingAccountSince)}
     and not ${receivingAccountApproved()} then 'receiving_account'
   when ${ruleCoversParcel(platformSettings.paymentBeforePreparingSince)}
     and ${parcelPaidAt} is null then 'payment'
+end)`.mapWith((value: string | null) => preparationHoldFrom(value));
+
+/**
+ * Why the supplier may not prepare the parcel yet (`shared/domain/receiving-rules.ts`): the buyer
+ * asked to cancel, no approved receiving account while the admin requires one, or not paid while
+ * the admin requires payment first. Null once the parcel left the supplier. Needs
+ * `order_shipments` and `suppliers`.
+ */
+export const preparationHold = sql<PreparationHold | null>`(case
+  when ${orderShipments.status} in (${STILL_WITH_SUPPLIER}) and ${orderCancelRequested}
+    then 'buyer_cancel_request'
+  else ${receivingHold}
 end)`.mapWith((value: string | null) => preparationHoldFrom(value));
 
 /**
@@ -202,6 +216,22 @@ export async function findPreparationHold(
   return row?.hold ?? null;
 }
 
+/**
+ * Why a parcel cannot be marked as shipped. A buyer's request to cancel does not refuse it: a
+ * parcel posted before the request must still be recorded.
+ */
+export async function findShippingHold(
+  executor: DatabaseExecutor,
+  shipmentId: string,
+): Promise<PreparationHold | null> {
+  const [row] = await executor
+    .select({ hold: receivingHold })
+    .from(orderShipments)
+    .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .where(eq(orderShipments.id, shipmentId));
+  return row?.hold ?? null;
+}
+
 /** The supplier's side of the timing: when its times start and its own hours. */
 export const supplierTimingColumns = {
   forwardedAt: supplierClockStartedAt,
@@ -231,6 +261,7 @@ export const shipmentTimingColumns = {
   dispatchDeadlineAt: effectiveDispatchDeadlineAt,
   estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
   shippedAt: firstShippedAt,
+  cancelRequested: orderCancelRequested,
   ...supplierTimingColumns,
 };
 

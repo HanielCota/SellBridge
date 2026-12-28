@@ -119,6 +119,10 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
   invoice_issued: { icon: DocumentTextIcon, className: "bg-brand/15 text-brand-text" },
   order_delivered: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
   sale_undone: { icon: UndoLeftIcon, className: WARNING_TINT },
+  cancel_requested: {
+    icon: DangerCircleIcon,
+    className: "bg-red-500/15 text-red-600 dark:text-red-400",
+  },
   supplier_payment_due: { icon: BillIcon, className: WARNING_TINT },
   // Listed under "Problemas" (Guilherme, 03/12/2026): the same warning tint as its neighbours.
   setup_reminder: { icon: BellBingIcon, className: WARNING_TINT },

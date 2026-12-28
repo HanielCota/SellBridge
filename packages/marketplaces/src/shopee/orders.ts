@@ -125,6 +125,10 @@ const ORDER_FIELDS = "item_list,recipient_address";
 const unresolvedOrderStatus = z.enum(["IN_CANCEL", "TO_RETURN"]);
 const unresolvedOrder = z.object({ order_status: unresolvedOrderStatus });
 const orderUnderReturn = z.object({ order_sn: orderNumber, order_status: z.literal("TO_RETURN") });
+const orderUnderCancelRequest = z.object({
+  order_sn: orderNumber,
+  order_status: z.literal("IN_CANCEL"),
+});
 
 interface OrderWindow {
   field: "create_time" | "update_time";
@@ -388,9 +392,13 @@ async function readIncome(context: ShopeeContext, store: StoreCredentials, seria
 }
 
 /** The requested orders Shopee is reviewing a return of. */
-function serialsUnderReturn(rows: readonly unknown[], requested: readonly string[]): string[] {
+function serialsMatching(
+  schema: typeof orderUnderReturn | typeof orderUnderCancelRequest,
+  rows: readonly unknown[],
+  requested: readonly string[],
+): string[] {
   return rows.flatMap((row) => {
-    const parsed = orderUnderReturn.safeParse(row);
+    const parsed = schema.safeParse(row);
     return parsed.success && requested.includes(parsed.data.order_sn) ? [parsed.data.order_sn] : [];
   });
 }
@@ -525,6 +533,7 @@ export async function listOrders(
 ): Promise<MarketplaceOrderBatch> {
   const orders = new Map<string, MarketplaceOrder>();
   const returnsUnderReview = new Set<string>();
+  const cancelRequests = new Set<string>();
   const until = Math.floor(context.now().getTime() / 1_000);
   let from = Math.floor(since.getTime() / 1_000);
   while (from <= until && orders.size < MAX_BATCH_ORDERS) {
@@ -541,8 +550,11 @@ export async function listOrders(
       const detail = await readDetails(context, store, requested, ORDER_FIELDS);
       // Keep the last confirmed state during a cancellation or a return request.
       const rows = detail.order_list.filter((row) => !unresolvedOrder.safeParse(row).success);
-      for (const serial of serialsUnderReturn(detail.order_list, requested)) {
+      for (const serial of serialsMatching(orderUnderReturn, detail.order_list, requested)) {
         returnsUnderReview.add(serial);
+      }
+      for (const serial of serialsMatching(orderUnderCancelRequest, detail.order_list, requested)) {
+        cancelRequests.add(serial);
       }
       const income = await readIncome(context, store, feeCandidates(rows));
       const windowOrders = readableOrders(rows, {
@@ -571,6 +583,7 @@ export async function listOrders(
       (first, second) => first.orderedAt.getTime() - second.orderedAt.getTime(),
     ),
     returnsUnderReview: [...returnsUnderReview],
+    cancelRequests: [...cancelRequests],
     resumeFrom: from <= until ? new Date(from * 1_000) : null,
   };
 }

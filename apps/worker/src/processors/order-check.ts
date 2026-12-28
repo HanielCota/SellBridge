@@ -1,10 +1,8 @@
 import {
-  endReturnReviews,
   findConnectedStoreById,
   findStoreOrderStatuses,
   listOrderCheckStores,
   type OrderCheckStore,
-  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
@@ -18,6 +16,7 @@ import {
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { type OrderCheckJob, QUEUE_NAMES } from "@sellbridge/shared/queues";
+import { endOrderReviews, recordBatchReviews } from "../lib/order-reviews.ts";
 import {
   decryptStoreCredentials,
   handleStoreAuthError,
@@ -347,26 +346,23 @@ async function checkSales(
 }
 
 /**
- * Starts and ends the return reviews of the orders read, so one whose notice was lost neither pays
- * the supplier during the review nor holds the money after it.
+ * Starts and ends the return reviews and the requests to cancel of the orders read, so one whose
+ * notice was lost neither pays the supplier during the review nor holds the money or the parcel
+ * after it.
  */
-async function followReturnReviews(
+async function followOrderReviews(
   run: StoreRun,
   batch: MarketplaceOrderBatch,
   now: Date,
 ): Promise<void> {
   const { database } = run.dependencies;
   const storeConnectionId = run.store.id;
-  await endReturnReviews(database, {
+  await endOrderReviews(database, {
     storeConnectionId,
     externalOrderIds: batch.orders.map((order) => order.externalOrderId),
     now,
   });
-  await startReturnReviews(database, {
-    storeConnectionId,
-    externalOrderIds: batch.returnsUnderReview ?? [],
-    now,
-  });
+  await recordBatchReviews(database, batch, { storeConnectionId, now });
 }
 
 /** Reads the store's sales from `from`, a thousand at a time, up to the per-run limit. */
@@ -379,7 +375,7 @@ async function checkStoreSales(run: StoreRun, from: Date, now: Date): Promise<Sa
     const batch = await (run.connector.listUpdatedOrders?.(run.credentials, readFrom) ??
       run.connector.listOrders(run.credentials, readFrom));
     outcomes.push(...(await checkSales(run, batch.orders, noticeCutoff)));
-    await followReturnReviews(run, batch, now);
+    await followOrderReviews(run, batch, now);
 
     if (batch.resumeFrom === null) {
       return outcomes;

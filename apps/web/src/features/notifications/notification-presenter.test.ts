@@ -463,3 +463,30 @@ describe("an order message in the bell", () => {
     });
   });
 });
+
+describe("a buyer's request to cancel", () => {
+  const request = {
+    kind: "cancel_requested",
+    entityId: "entity-1",
+    at,
+    externalOrderId: "2612ABC",
+  } as const;
+
+  it("tells the supplier not to post and opens the order among the problems", () => {
+    expect(presentNotification({ ...request, viewer: "supplier" })).toMatchObject({
+      title: "Não poste ainda: o comprador pediu para cancelar",
+      detail: "Pedido #2612ABC. Guarde o produto separado até a Shopee decidir.",
+      href: "/fornecedor/painel/pedidos?tab=problem&query=2612ABC",
+    });
+  });
+
+  it("tells the reseller where the order stands and opens it", () => {
+    const presented = presentNotification({ ...request, viewer: "reseller", stage: "unpaid" });
+
+    expect(presented).toMatchObject({
+      title: "O comprador pediu para cancelar: pedido #2612ABC",
+      href: "/pedidos/entity-1",
+    });
+    expect(presented.detail).toContain("antes de pagar o fornecedor");
+  });
+});
