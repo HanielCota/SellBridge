@@ -40,6 +40,8 @@ export const MONEY_PROBLEM_EVENTS = [
   "asaas.refund_refused",
   "asaas.held_payment_needs_decision",
   "asaas.held_payment_refund_awaiting_authorization",
+  "asaas.late_parcel_needs_team",
+  "asaas.late_parcel_shipped_after_refund",
   "mercado_pago.refund_refused",
 ] as const;
 

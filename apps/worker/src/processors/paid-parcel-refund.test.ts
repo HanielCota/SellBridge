@@ -3,6 +3,7 @@ import { schema } from "@sellbridge/database";
 import {
   findSupplierPaymentAccount,
   listHeldPayments,
+  retryRefusedRefund,
   updateShipment,
 } from "@sellbridge/database/repositories";
 import { settleHeldPayment } from "@sellbridge/payments/asaas";
@@ -34,6 +35,7 @@ const asaas = createFakeAsaas();
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
 let store: Awaited<ReturnType<typeof createTestStore>>;
+const teamUserId = randomUUID();
 
 beforeAll(async () => {
   tenants = await createTestTenants(database, 1);
@@ -48,6 +50,14 @@ beforeAll(async () => {
     .where(eq(schema.suppliers.id, catalog.supplierId));
   store = await createTestStore(environment, tenants.first);
   await connectTestAsaasAccount(database, catalog.supplierId);
+  await database.insert(schema.user).values({
+    id: teamUserId,
+    name: "Equipe",
+    email: `${teamUserId}@example.com`,
+    emailVerified: true,
+    createdAt: NOW,
+    updatedAt: NOW,
+  });
 });
 
 beforeEach(() => {
@@ -66,6 +76,7 @@ afterEach(async () => {
 afterAll(async () => {
   await tenants.cleanup();
   await catalog.cleanup();
+  await database.delete(schema.user).where(eq(schema.user.id, teamUserId));
   await database.$client.end();
 });
 
@@ -116,6 +127,10 @@ async function runRound(hours = 0) {
     settleLateParcel: async () => {},
     now: () => now,
   })();
+}
+
+async function retry(paymentId: string): Promise<boolean> {
+  return retryRefusedRefund(database, { paymentId, userId: teamUserId, now: NOW });
 }
 
 describe.each(ACCOUNT_KINDS)("the refund of a cancelled parcel, %s account", (kind) => {
@@ -185,5 +200,45 @@ describe.each(ACCOUNT_KINDS)("the refund of a cancelled parcel, %s account", (ki
 
     expect(asaas.refundRequests).toEqual([]);
     expect((await paymentOf(parcel.paymentId))?.refundError).toBe("partly_refunded");
+  });
+
+  it("is asked once more when the team presses twice after a refusal", async () => {
+    const parcel = await cancelledPaidParcel(kind);
+    asaas.answerRefundsWith("refused");
+    await runRound();
+    asaas.answerRefundsWith("taken");
+
+    const pressed = await Promise.all([retry(parcel.paymentId), retry(parcel.paymentId)]);
+    await runRound(2);
+    await runRound(4);
+
+    expect(pressed.filter(Boolean)).toHaveLength(1);
+    expect(asaas.refundRequests).toEqual([parcel.chargeId, parcel.chargeId]);
+    expect((await paymentOf(parcel.paymentId))?.refundFailedAt).toBeNull();
+  });
+
+  it("is not asked again after a refusal the team solved by hand in Asaas", async () => {
+    const parcel = await cancelledPaidParcel(kind);
+    asaas.answerRefundsWith("refused");
+    await runRound();
+    asaas.answerRefundsWith("taken");
+    asaas.changeCharge(parcel.chargeId, {
+      status: "REFUNDED",
+      refunds: [{ status: "DONE", value: 10 }],
+    });
+
+    await retry(parcel.paymentId);
+    await runRound(2);
+
+    expect(asaas.refundRequests).toEqual([parcel.chargeId]);
+    expect((await paymentOf(parcel.paymentId))?.status).toBe("refunded");
+  });
+
+  it("cannot be asked again when a part already went back", async () => {
+    const parcel = await cancelledPaidParcel(kind);
+    asaas.changeCharge(parcel.chargeId, { refunds: [{ status: "DONE", value: 6 }] });
+    await runRound();
+
+    expect(await retry(parcel.paymentId)).toBe(false);
   });
 });

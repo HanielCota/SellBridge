@@ -604,6 +604,19 @@ describe("loadResellerSupplierPayment, a paid parcel the reseller cancelled", ()
     expect(view.paymentMethod).toBe("PIX");
   });
 
+  it("says the supplier missed the deadline before the refund is even asked", async () => {
+    mocks.findPayable.mockResolvedValue(
+      cancelledPaidParcel(false, { refundReason: "not_dispatched" }),
+    );
+
+    const view = await loadResellerSupplierPayment({
+      tenantId: "tenant-1",
+      shipmentId: SHIPMENT_ID,
+    });
+
+    expect(view.refund).toEqual({ reason: "not_dispatched", failed: false });
+  });
+
   it("says the team checks first when the supplier had already accepted", async () => {
     mocks.findPayable.mockResolvedValue(cancelledPaidParcel(true));
 

@@ -72,6 +72,8 @@ export async function loadManualRefund(shipmentPaymentId: string) {
     deadline: manualRefundDeadlineLine(lastMoment, now),
     ticketId,
     refunded: payment.status === "refunded",
+    /** The team asked Asaas again: giving it back by hand now would pay the reseller twice. */
+    askedAgain: payment.status === "approved" && payment.refundFailedAt === null,
   };
 }
 

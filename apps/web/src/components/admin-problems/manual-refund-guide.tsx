@@ -142,6 +142,9 @@ export function ManualRefundGuide({ shipmentPaymentId }: { shipmentPaymentId: st
     );
   }
   const refund = query.data;
+  if (refund.askedAgain) {
+    return null;
+  }
   const status = refund.refunded ? (
     <AdminStatus tone="success" label="Devolvido" />
   ) : (

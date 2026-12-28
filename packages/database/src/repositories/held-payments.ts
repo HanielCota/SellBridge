@@ -363,6 +363,21 @@ export async function recordTeamDecision(
   return decided.length > 0;
 }
 
+/** Part of the money already went back: only a person can work out what is still missing. */
+const PARTLY_REFUNDED = "partly_refunded";
+
+/** Whether the team may ask Asaas again for this refused refund (`retryRefusedRefund`). */
+export function isRefundRetryable(payment: ShipmentPayment): boolean {
+  return (
+    payment.provider === "asaas" &&
+    payment.status === "approved" &&
+    payment.refundFailedAt !== null &&
+    payment.releasedAt === null &&
+    (payment.escrowStatus === null || payment.escrowStatus === "active") &&
+    payment.refundError !== PARTLY_REFUNDED
+  );
+}
+
 /** A payment the team gives back by hand, with who is on each side of it. */
 export interface ManualRefundCase {
   payment: ShipmentPayment;
@@ -394,4 +409,37 @@ export async function findManualRefundCase(
     .innerJoin(suppliers, eq(suppliers.id, shipmentPayments.supplierId))
     .where(eq(shipmentPayments.id, paymentId));
   return row ?? null;
+}
+
+/**
+ * Lets the escrow job ask Asaas again for a refund it refused, once the team fixed what stopped it.
+ * The job reads the charge before asking, so a refund already there is never doubled. False when
+ * the refund was not refused, was already asked again, or the money left meanwhile.
+ */
+export async function retryRefusedRefund(
+  database: Database,
+  input: { paymentId: string; userId: string; now: Date },
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    const [payment] = await transaction
+      .select()
+      .from(shipmentPayments)
+      .where(eq(shipmentPayments.id, input.paymentId))
+      .for("update");
+    if (payment === undefined || !isRefundRetryable(payment)) {
+      return false;
+    }
+    await transaction
+      .update(shipmentPayments)
+      .set({
+        refundFailedAt: null,
+        refundError: null,
+        refundAskedAt: null,
+        teamDecision: "refund",
+        teamDecisionAt: input.now,
+        teamDecisionByUserId: input.userId,
+      })
+      .where(eq(shipmentPayments.id, payment.id));
+    return true;
+  });
 }

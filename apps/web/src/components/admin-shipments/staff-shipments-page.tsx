@@ -23,6 +23,7 @@ import { SearchInput } from "@/components/data/search-input";
 import type { StatusTone } from "@/components/data/tone-status";
 import { EmptyState } from "@/components/feedback/empty-state";
 import { ErrorState } from "@/components/feedback/error-state";
+import { ParcelTeamRefund } from "@/components/admin-problems/team-refund";
 import { StaffOnBehalfLabel } from "@/components/admin-shipments/staff-on-behalf-label";
 import { Icon } from "@/components/icons/icon";
 import { TrackingParcel } from "@/components/tracking/tracking-parcel";
@@ -350,6 +351,7 @@ function ParcelDetail({ shipmentId }: { shipmentId: string }) {
   }
   return (
     <>
+      <ParcelTeamRefund shipmentId={shipmentId} />
       <StaffOnBehalfLabel shipmentId={shipmentId} />
       <TrackingParcel parcel={query.data} reader="staff" />
     </>
