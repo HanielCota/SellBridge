@@ -370,6 +370,18 @@ describe("a request to cancel the marketplace refused", () => {
     expect(await pushNotices(sale.shipmentId, "cancel_refused")).toEqual([supplierOwner]);
   });
 
+  it("adds up the time of two requests on the same sale", async () => {
+    const sale = await saleWithParcel("accepted");
+    await recordSteps(sale.shipmentId, hoursAgo(40), hoursAgo(35));
+    await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(30)));
+    await endCancelRequests(database, change(sale.externalOrderId, hoursAgo(24)));
+    await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(10)));
+
+    await endCancelRequests(database, change(sale.externalOrderId, hoursAgo(6)));
+
+    expect((await timesOf(sale.shipmentId)).dispatchGained).toBeCloseTo(6 + 4, 1);
+  });
+
   it("does not tell the supplier to post a sale that was cancelled", async () => {
     const sale = await saleWithParcel("accepted");
     await startCancelRequests(database, change(sale.externalOrderId));
