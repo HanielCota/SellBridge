@@ -188,11 +188,11 @@ export const ORDER_CHECK_JOB_OPTIONS = {
 export const autoForwardJobSchema = z.object({ orderId: z.uuid() });
 
 /**
- * Mercado Livre creates the sale's parcel (and its address) minutes after payment: 5 attempts
+ * Mercado Livre creates the sale's parcel (and its address) minutes after payment: 6 attempts
  * from 1 min apart, doubling, wait about half an hour before the order is left to the reseller.
  */
 export const AUTO_FORWARD_JOB_OPTIONS = {
-  attempts: 5,
+  attempts: 6,
   backoff: { type: "exponential", delay: 60_000 },
   removeOnComplete: 1000,
   removeOnFail: 5000,
