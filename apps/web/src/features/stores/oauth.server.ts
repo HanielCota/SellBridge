@@ -7,7 +7,7 @@ import {
   consumeOAuthState,
   findOAuthStateProfile,
   createOAuthState,
-  findStoreAwaitingReconnection,
+  findStoreToReconnect,
   hasLiveStoreConnection,
   isUserEmailVerified,
   upsertStoreConnection,
@@ -299,11 +299,11 @@ async function connectStore(input: ConnectStoreInput) {
     return null;
   }
   // Read before the save, which turns the store back to connected.
-  const awaiting = await findStoreAwaitingReconnection(
-    database,
-    input.marketplace,
-    shop.externalShopId,
-  );
+  const awaiting = await findStoreToReconnect(database, {
+    tenantId: input.tenantId,
+    marketplace: input.marketplace,
+    externalShopId: shop.externalShopId,
+  });
   const store = await upsertStoreConnection(database, {
     billing: billingRules(),
     tenantId: input.tenantId,
@@ -316,7 +316,7 @@ async function connectStore(input: ConnectStoreInput) {
     supplierId: input.supplierId,
   });
 
-  if (awaiting?.id === store.id) {
+  if (awaiting !== null) {
     await requestOrderCatchUp(store.id, awaiting.connectedAt);
   }
 
@@ -329,9 +329,9 @@ async function connectStore(input: ConnectStoreInput) {
 }
 
 /**
- * How far back a reconnected store's sales are read. Its notifications are closed while it has
- * no access, so this reading is what brings them in; a month covers a store left expired for
- * weeks, where the old wait for the reconnection gave up after a day.
+ * How far back a reconnected store's sales are read. Its notifications are closed while it is
+ * disconnected or has no access, so this reading is what brings them in; a month covers a store
+ * left expired for weeks, where the old wait for the reconnection gave up after a day.
  */
 const ORDER_CATCH_UP_WINDOW_MILLISECONDS = 30 * 24 * 60 * 60 * 1000;
 
