@@ -113,6 +113,7 @@ async function runRound(hours = 0) {
     database,
     cipher: PLAIN_CIPHER,
     settings: TEST_ASAAS_SETTINGS,
+    settleLateParcel: async () => {},
     now: () => now,
   })();
 }

@@ -69,7 +69,8 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
             owedCents: held.returnCredit.owedCents,
             refundRefused: held.returnCredit.refundRefusedAt !== null,
           },
-    cancelledMaybePosted: held.cancelledMaybePosted,
+    // Once the refund was asked, a sale seen leaving afterwards no longer stops it.
+    cancelledMaybePosted: held.cancelledMaybePosted && payment.refundRequestedAt === null,
     cancelledAfterDelivery: held.cancelledAfterDelivery,
     returnReview: held.returnReview,
     hasChargeback: payment.status === "charged_back",
@@ -452,9 +453,13 @@ function guaranteeEndsSoon(payment: ShipmentPayment, now: Date): boolean {
   return now.getTime() >= attentionFrom;
 }
 
-/** What the team reads on Problemas: only someone in the Asaas panel can let the refund go. */
+/** What the team reads on Problemas: only the account's owner can let the refund go in Asaas. */
 function awaitingAuthorizationReason(payment: ShipmentPayment, amountCents: number): string {
-  const lead = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas. Alguém da equipe precisa aprovar lá.`;
+  const waiting = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas.`;
+  if (payment.directToSupplier) {
+    return `${waiting} A conta é do fornecedor: só ele pode aprovar. Peça para ele entrar no Asaas e aprovar.`;
+  }
+  const lead = `${waiting} Alguém da equipe precisa aprovar lá.`;
   const lastMoment = manualRefundLastMoment(payment);
   if (payment.escrowStatus !== "active" || lastMoment === null) {
     return lead;

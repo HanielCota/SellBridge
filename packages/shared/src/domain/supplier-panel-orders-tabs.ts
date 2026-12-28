@@ -161,6 +161,16 @@ export const SUPPLIER_BACK_IN_STOCK_NOTE = "O item chegou: o fornecedor tem o it
 export const OUT_OF_STOCK_CANCEL_NOTE =
   "Cancelado pelo SellBridge: o fornecedor ficou sem o produto até o fim do prazo de envio. Acompanhe pelo pedido a devolução do valor pago ao fornecedor.";
 
+/**
+ * The note of the cancellation SellBridge makes when a paid parcel was not shipped 24 hours after
+ * its deadline (Guilherme, 27/12/2026). It counts as the supplier's cancellation.
+ */
+export const LATE_CANCEL_NOTE =
+  "Cancelado pelo SellBridge: o prazo de envio passou e o fornecedor não enviou. Acompanhe pelo pedido a devolução do valor pago ao fornecedor.";
+
+/** Notes of the cancellations SellBridge makes for something the supplier did not do. */
+export const SUPPLIER_FAULT_CANCEL_NOTES = [OUT_OF_STOCK_CANCEL_NOTE, LATE_CANCEL_NOTE] as const;
+
 export interface ProblemSignals {
   overdue: boolean;
   emailFailed: boolean;

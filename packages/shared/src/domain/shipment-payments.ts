@@ -253,6 +253,18 @@ export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date)
 }
 
 /**
+ * Past this long after the refund was due, the team checks a late parcel before its money goes
+ * back: SellBridge should have acted days ago, so something kept it from doing so.
+ */
+export const AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS = 3;
+
+/** Whether a late parcel is still refunded without the team (`AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS`). */
+export function isLateRefundAutomatic(dueAt: Date, now: Date): boolean {
+  const windowInMs = AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS * 24 * HOUR_IN_MS;
+  return now.getTime() - dueAt.getTime() <= windowInMs;
+}
+
+/**
  * When a paid parcel still out of stock is cancelled: once its posting deadline is missed, with
  * no extra day (past it the marketplace already counts the sale as late), and never earlier than
  * 48 hours after the payment (Guilherme, 20/12/2026). A posting date holds for its whole day, as

@@ -16,10 +16,15 @@ const mocks = vi.hoisted(() => ({
   reportAwaitingAuthorization: vi.fn<(...input: unknown[]) => void>(),
   markDeferred: vi.fn<(...input: unknown[]) => Promise<Date>>(),
   clearDeferral: vi.fn<(...input: unknown[]) => Promise<void>>(),
+  listLate: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+  noticeApproval: vi.fn<(...input: unknown[]) => Promise<void>>(),
+  settleLate: vi.fn<(...input: unknown[]) => Promise<void>>(),
 }));
 vi.mock("@sellbridge/database/repositories", () => ({
   findSupplierPaymentAccount: mocks.findAccount,
   listHeldPayments: mocks.listHeld,
+  listLateParcels: mocks.listLate,
+  noticeRefundApproval: mocks.noticeApproval,
   listShipmentPaymentsToReconcile: mocks.listOpen,
   listOpenCheckoutsOnUnpayableParcels: mocks.listUnpayable,
   closeShipmentCheckout: mocks.closeCheckout,
@@ -93,6 +98,7 @@ function processor(withSettings = true) {
     database,
     cipher,
     settings: withSettings ? settings : null,
+    settleLateParcel: mocks.settleLate,
     now: () => NOW,
   });
 }
@@ -101,6 +107,7 @@ beforeEach(() => {
   for (const mock of Object.values(mocks)) {
     mock.mockReset();
   }
+  mocks.listLate.mockResolvedValue([]);
   mocks.findAccount.mockResolvedValue(account);
   mocks.listOpen.mockResolvedValue([]);
   mocks.listUnpayable.mockResolvedValue([]);

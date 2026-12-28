@@ -4,6 +4,7 @@ import {
   type Marketplace,
 } from "@sellbridge/shared/schemas";
 import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
+import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import {
   PAYABLE_FULFILLMENT_STATUSES,
   type ShipmentPaymentRefundReason,
@@ -915,7 +916,9 @@ const ACCEPTED_SHIPMENT_STATUSES: FulfillmentStatus[] = ["accepted", "picking", 
  * checks before any money goes back. Either the reseller cancelled it while the supplier had it
  * accepted, picking or ready (the step recorded just before says so), or SellBridge did because
  * the sale was cancelled after the marketplace reported the order as sent: on an order split
- * between suppliers nobody knows whose parcel left. A parcel out of stock then is not one: the
+ * between suppliers nobody knows whose parcel left. A parcel SellBridge cancelled for lateness
+ * (Guilherme, 27/12/2026) counts even when the marketplace says it left only afterwards: the
+ * supplier shipped it at the last moment. A parcel out of stock then is not one: the
  * supplier could not have posted it, so its money goes back at once (Guilherme, 17/12/2026).
  */
 export function cancelledMaybePosted() {
@@ -931,7 +934,10 @@ export function cancelledMaybePosted() {
     select 1 from ${orderStatusChanges} as sent_change
     where sent_change.order_id = ${orderShipments.orderId}
       and sent_change.status in ('shipped', 'delivered')
-      and sent_change.changed_at <= cancel_event.created_at
+      and (
+        sent_change.changed_at <= cancel_event.created_at
+        or cancel_event.note = ${LATE_CANCEL_NOTE}
+      )
   )`;
   return sql<boolean>`${orderShipments.status} = 'cancelled' and coalesce((
     select (

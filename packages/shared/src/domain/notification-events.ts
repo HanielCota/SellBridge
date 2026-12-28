@@ -558,6 +558,68 @@ export function outOfStockCancelledContent(notice: OutOfStockCancelledNotice): N
   };
 }
 
+export interface RefundApprovalNotice {
+  externalOrderId: string;
+  amountCents: number;
+}
+
+/**
+ * For a supplier paid straight into its own Asaas account, which asks it to approve every money
+ * movement: until it approves the refund there, the reseller gets nothing back.
+ */
+export function refundApprovalContent(notice: RefundApprovalNotice): NotificationContent {
+  return {
+    subject: `Aprove a devolução do pedido ${notice.externalOrderId} no Asaas`,
+    preview: `${formatCents(notice.amountCents)} esperam a sua aprovação.`,
+    heading: "Aprove a devolução no Asaas",
+    paragraphs: [
+      `O pedido ${notice.externalOrderId} foi cancelado e ${formatCents(notice.amountCents)} precisam voltar para o revendedor.`,
+      "O Asaas só devolve depois que você aprovar. Entre na sua conta do Asaas e aprove a devolução.",
+    ],
+    actionLabel: "Ver no painel",
+    actionPath: "/fornecedor/painel/pedidos?tab=closed",
+    footnote: FOOTNOTE,
+  };
+}
+
+export type LateCancelledNotice = OutOfStockCancelledNotice;
+
+/**
+ * A paid parcel was not shipped 24 hours after its deadline, so SellBridge cancelled it: the
+ * reseller's money goes back and the marketplace sale is still theirs to cancel.
+ */
+export function lateCancelledContent(notice: LateCancelledNotice): NotificationContent {
+  const order = notice.externalOrderId;
+  const title = "Envio cancelado: o prazo passou";
+  if (notice.recipient === "supplier") {
+    return {
+      subject: `${title} (pedido ${order})`,
+      preview: "Não envie o produto. O pedido passou para Encerrados.",
+      heading: title,
+      paragraphs: [
+        `O pedido ${order} passou do prazo de envio sem ser enviado, então cancelamos o envio e o pagamento volta para o revendedor.`,
+        "Não envie o produto. Se você já enviou, abra um chamado agora com o código de rastreio. Este cancelamento conta como seu no Desempenho.",
+      ],
+      actionLabel: "Ver no painel",
+      actionPath: "/fornecedor/painel/pedidos?tab=closed",
+      footnote: FOOTNOTE,
+    };
+  }
+  const where = notice.channelPlace === null ? "" : ` ${notice.channelPlace}`;
+  return {
+    subject: `${title} (pedido ${order})`,
+    preview: `Falta só cancelar a venda${where}.`,
+    heading: title,
+    paragraphs: [
+      `O fornecedor não enviou o pedido ${order} no prazo. Cancelamos o envio e pedimos a devolução do valor que você pagou ao fornecedor. Acompanhe pelo pedido.`,
+      `Agora só falta cancelar a venda${where}: abra a venda lá e escolha cancelar. O comprador recebe o dinheiro de volta por lá.`,
+    ],
+    actionLabel: "Ver pedido",
+    actionPath: `/pedidos/${notice.orderId}`,
+    footnote: FOOTNOTE,
+  };
+}
+
 export interface StoreExpiredNotice {
   storeName: string;
 }

@@ -132,6 +132,7 @@ import { createLabelFileRetentionProcessor } from "./processors/label-file-reten
 import { createServerLogRetentionProcessor } from "./processors/server-log-retention.ts";
 import { createSupplierApprovalProcessor } from "./processors/supplier-approval.ts";
 import { createSupplierAutoAcceptProcessor } from "./processors/supplier-auto-accept.ts";
+import { createLateParcelSettler } from "./processors/late-parcels.ts";
 import { createBuyerAddressCheckProcessor } from "./processors/buyer-address-check.ts";
 import { createTokenRefreshProcessor } from "./processors/token-refresh.ts";
 import {
@@ -887,6 +888,7 @@ function paymentWorkers(context: WorkerContext): Worker[] {
     database,
     cipher,
     settings: asaasSettingsFrom(environment),
+    settleLateParcel: lateParcelSettlerOf(context),
   });
   const processBoth = async () => runPaymentRounds([processPayments, processAsaasPayments]);
   // SellBridge's own money jobs share the queue; any other name is a supplier payment round.
@@ -910,6 +912,21 @@ function paymentWorkers(context: WorkerContext): Worker[] {
       },
     ),
   ];
+}
+
+/** The rule for paid parcels not shipped in time, with what reading their sale again needs. */
+function lateParcelSettlerOf(context: WorkerContext) {
+  return createLateParcelSettler({
+    database: context.database,
+    cipher: context.cipher,
+    connectors: context.connectors,
+    acquireRateLimit: context.acquireRateLimit,
+    requestStockSync: async () => requestStockSync(context),
+    requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    checkSaleLoss: saleLossCheckOf(context),
+    readMercadoLivreShipping: async (store, externalOrderId) =>
+      getMercadoLivreShipping(context.mercadoLivreConfig, store, externalOrderId),
+  });
 }
 
 function accountAddressConfig(context: WorkerContext): MercadoLivreConfig {

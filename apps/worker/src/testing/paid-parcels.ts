@@ -5,6 +5,7 @@ import {
   upsertMarketplaceOrder,
   upsertSupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
+import type { MarketplaceOrder } from "@sellbridge/marketplaces";
 import type { AsaasContext, AsaasPayment, AsaasSettings } from "@sellbridge/payments/asaas";
 import { eq } from "drizzle-orm";
 
@@ -29,6 +30,17 @@ export const TEST_ASAAS_SETTINGS: AsaasSettings = {
 export const PLAIN_CIPHER: AsaasContext["cipher"] = {
   encrypt: (value) => value,
   decrypt: (value) => value,
+};
+
+export const PARCEL_ADDRESS = {
+  recipient: "Maria Silva",
+  street: "Rua das Flores",
+  number: "10",
+  complement: "",
+  neighborhood: "Centro",
+  city: "São Paulo",
+  state: "SP",
+  postalCode: "01001-000",
 };
 
 type RefundAnswer = "taken" | "lost" | "refused";
@@ -165,33 +177,34 @@ export interface PaidParcelInput {
   now: Date;
 }
 
+/** The sale as its marketplace reports it. */
+export function saleOf(
+  externalOrderId: string,
+  orderedAt: Date,
+  status: MarketplaceOrder["status"],
+): MarketplaceOrder {
+  return {
+    externalOrderId,
+    status,
+    totalCents: 5000,
+    buyerName: "Comprador",
+    orderedAt,
+    items: [{ externalListingId: "none", title: "Item", quantity: 1, unitPriceCents: 5000 }],
+  };
+}
+
 /** One sale forwarded to the supplier at `paidAt`, not paid yet. */
 async function createForwardedParcel(database: Database, input: PaidParcelInput) {
   const externalOrderId = randomUUID();
-  const { orderId } = await upsertMarketplaceOrder(database, input.tenantId, input.storeId, {
-    externalOrderId,
-    status: "paid",
-    totalCents: 5000,
-    buyerName: "Comprador",
-    orderedAt: input.paidAt,
-    items: [{ externalListingId: "none", title: "Item", quantity: 1, unitPriceCents: 5000 }],
-  });
+  const sale = saleOf(externalOrderId, input.paidAt, "paid");
+  const { orderId } = await upsertMarketplaceOrder(database, input.tenantId, input.storeId, sale);
   await database
     .update(schema.orderItems)
     .set({ supplierProductId: input.productId, unitCostCents: COST_CENTS })
     .where(eq(schema.orderItems.orderId, orderId));
   const [link] = await forwardOrder(database, input.tenantId, {
     orderId,
-    address: {
-      recipient: "Maria Silva",
-      street: "Rua das Flores",
-      number: "10",
-      complement: "",
-      neighborhood: "Centro",
-      city: "São Paulo",
-      state: "SP",
-      postalCode: "01001-000",
-    },
+    address: PARCEL_ADDRESS,
     notes: "",
   });
   if (link === undefined) {

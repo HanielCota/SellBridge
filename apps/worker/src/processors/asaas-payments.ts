@@ -3,10 +3,13 @@ import {
   closeShipmentCheckout,
   findSupplierPaymentAccount,
   listHeldPayments,
+  listLateParcels,
   listOpenCheckoutsOnUnpayableParcels,
   listShipmentPaymentsToReconcile,
   markShipmentPaymentChecked,
+  noticeRefundApproval,
   type HeldPayment,
+  type LateParcel,
   type ShipmentPayment,
   type SupplierPaymentAccount,
 } from "@sellbridge/database/repositories";
@@ -27,6 +30,7 @@ import {
 import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
+import { reportLateParcel, type SettleLateParcel } from "./late-parcels.ts";
 import { type PaymentDeferrals, trackPaymentDeferrals } from "./payment-deferrals.ts";
 import { RECHECK_UNPAID_FOR_IN_MS, SUPPLIER_PAYMENT_BATCH } from "./supplier-payments.ts";
 
@@ -35,6 +39,8 @@ export interface AsaasPaymentDependencies {
   readonly cipher: TokenCipher;
   /** Null while protected payments are off: the job then does nothing. */
   readonly settings: AsaasSettings | null;
+  /** Cancels a parcel its supplier did not ship in time, or hands it to the team. */
+  readonly settleLateParcel: SettleLateParcel;
   readonly now?: () => Date;
 }
 
@@ -232,42 +238,78 @@ async function closeLeftoverCharges(
   await closeAsaasChargesBesidePaid(context, { account: input.account, payment: input.payment });
 }
 
+interface SettleInput {
+  readonly held: HeldPayment;
+  /** Set when the parcel is past its refund date and still unshipped. */
+  readonly late: LateParcel | undefined;
+  readonly settleLateParcel: SettleLateParcel;
+  readonly loadAccount: LoadAccount;
+  readonly now: Date;
+  readonly deferrals: PaymentDeferrals;
+  readonly paused: PausedSuppliers;
+}
+
+/**
+ * Settles a late parcel first, then reads its money again: cancelled just now, it is refunded in
+ * this same round. Null when the money is no longer held.
+ */
+async function afterLateRule(
+  context: AsaasContext,
+  input: SettleInput,
+  held: HeldPayment,
+): Promise<HeldPayment | null> {
+  if (input.late === undefined) {
+    return held;
+  }
+  await input.settleLateParcel(input.late, input.now);
+  const [current] = await listHeldPayments(context.database, {
+    limit: 1,
+    paymentId: held.payment.id,
+  });
+  return current ?? null;
+}
+
+/** The release or refund the rules ask for now; null when there is nothing to settle. */
+async function settleMoney(
+  context: AsaasContext,
+  input: SettleInput & { account: SupplierPaymentAccount },
+  fresh: FreshHeld,
+): Promise<HeldMoneyOutcome | null> {
+  const { status } = fresh.held.payment;
+  // A second refund request while Asaas is still refunding would be refused and read as failed.
+  if (fresh.refundInProgress || (status !== "approved" && status !== "charged_back")) {
+    return null;
+  }
+  const held = await afterLateRule(context, input, fresh.held);
+  return held === null
+    ? null
+    : settleHeldPayment(context, { account: input.account, held, now: input.now });
+}
+
 async function settleOne(
   context: AsaasContext,
-  input: {
-    held: HeldPayment;
-    loadAccount: LoadAccount;
-    now: Date;
-    deferrals: PaymentDeferrals;
-    paused: PausedSuppliers;
-  },
+  input: SettleInput,
 ): Promise<HeldMoneyOutcome["kind"] | null> {
   const { payment } = input.held;
   await markShipmentPaymentChecked(context.database, { paymentId: payment.id, now: input.now });
   const account = await input.loadAccount(payment.supplierId);
   if (account?.status !== "connected") {
     reportHeldWithoutAccount(input.held, input.now);
+    if (input.late !== undefined) {
+      reportLateParcel(input.late, "account_offline");
+    }
     return null;
   }
   try {
-    const { held, refundInProgress, refundAwaitingAuthorizationCents } = await freshHeld(context, {
-      held: input.held,
-      account,
-    });
+    const fresh = await freshHeld(context, { held: input.held, account });
+    const { held, refundAwaitingAuthorizationCents } = fresh;
     await closeLeftoverCharges(context, { payment: held.payment, account, now: input.now });
     if (refundAwaitingAuthorizationCents !== null) {
-      reportRefundAwaitingAuthorization(held, {
-        amountCents: refundAwaitingAuthorizationCents,
-        now: input.now,
-      });
+      const amountCents = refundAwaitingAuthorizationCents;
+      reportRefundAwaitingAuthorization(held, { amountCents, now: input.now });
+      await noticeRefundApproval(context.database, { paymentId: payment.id, amountCents });
     }
-    // A second refund request while Asaas is still refunding would be refused and read as failed.
-    const settles =
-      (held.payment.status === "approved" || held.payment.status === "charged_back") &&
-      !refundInProgress;
-    const outcome = settles
-      ? await settleHeldPayment(context, { account, held, now: input.now })
-      : null;
+    const outcome = await settleMoney(context, { ...input, account }, fresh);
     // Only once the release or refund went through too: a read that answers while the release
     // keeps failing must not reset how long the payment has been waiting.
     await input.deferrals.reached(payment.id);
@@ -281,6 +323,28 @@ async function settleOne(
     await input.deferrals.deferred("asaas.settle_deferred", payment.id, error);
     return null;
   }
+}
+
+type SettleRound = Omit<SettleInput, "held" | "late"> & { readonly held: readonly HeldPayment[] };
+
+/** Settles the round's held payments one at a time, each with its late parcel when it has one. */
+async function settleHeld(
+  context: AsaasContext,
+  input: SettleRound,
+): Promise<(HeldMoneyOutcome["kind"] | null)[]> {
+  const { held, ...round } = input;
+  const late = await listLateParcels(context.database, { now: round.now });
+  const lateByPayment = new Map(late.map((parcel) => [parcel.paymentId, parcel]));
+  const outcomes: (HeldMoneyOutcome["kind"] | null)[] = [];
+  for (const item of held) {
+    if (round.paused.has(item.payment.supplierId)) {
+      continue;
+    }
+    outcomes.push(
+      await settleOne(context, { ...round, held: item, late: lateByPayment.get(item.payment.id) }),
+    );
+  }
+  return outcomes;
 }
 
 /** Reads back the open charges a notice may have missed; returns how many were listed. */
@@ -317,8 +381,8 @@ async function reconcileOpen(
  * Every few minutes: closes the open Asaas charges of orders that may no longer be paid, reads
  * back the open charges a notice may have missed, then applies the release rule to the money
  * still held (after removing any open charge left beside a recent payment): release seven days
- * after delivery, refund when the parcel was cancelled or came back, and the team warned of what
- * no rule decides.
+ * after delivery, refund when the parcel was cancelled, came back or was not shipped in time, and
+ * the team warned of what no rule decides.
  */
 export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependencies) {
   return async function processAsaasPayments(): Promise<AsaasPaymentRound> {
@@ -349,13 +413,15 @@ export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependenci
       limit: SUPPLIER_PAYMENT_BATCH,
       checkedBefore: new Date(now.getTime() - ASAAS_RECHECK_EVERY_IN_MS),
     });
-    const outcomes: (HeldMoneyOutcome["kind"] | null)[] = [];
-    for (const item of held) {
-      if (paused.has(item.payment.supplierId)) {
-        continue;
-      }
-      outcomes.push(await settleOne(context, { held: item, loadAccount, now, deferrals, paused }));
-    }
+    const { settleLateParcel } = dependencies;
+    const outcomes = await settleHeld(context, {
+      held,
+      settleLateParcel,
+      loadAccount,
+      now,
+      deferrals,
+      paused,
+    });
     deferrals.report();
     const round: AsaasPaymentRound = {
       checked,

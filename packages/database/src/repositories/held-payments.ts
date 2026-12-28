@@ -107,7 +107,7 @@ function returnCreditOf(claim: ClaimMoneyRow | null): HeldReturnCredit | null {
  */
 export async function listHeldPayments(
   database: Database,
-  input: { limit: number; checkedBefore?: Date },
+  input: { limit: number; checkedBefore?: Date; paymentId?: string },
 ): Promise<HeldPayment[]> {
   const due =
     input.checkedBefore === undefined
@@ -154,6 +154,7 @@ export async function listHeldPayments(
         isNull(shipmentPayments.refundFailedAt),
         or(isNull(shipmentPayments.escrowStatus), eq(shipmentPayments.escrowStatus, "active")),
         due,
+        input.paymentId === undefined ? undefined : eq(shipmentPayments.id, input.paymentId),
       ),
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))

@@ -10,7 +10,10 @@ import type {
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
 import { SALE_UNDONE_HEADINGS } from "@sellbridge/shared/notification-events";
-import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import {
+  LATE_CANCEL_NOTE,
+  OUT_OF_STOCK_CANCEL_NOTE,
+} from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
 import { SETUP_REMINDER_PATHS } from "./setup-reminders";
@@ -58,6 +61,15 @@ function orderProblem(
     return {
       id: `shipment-cancelled:${event.shipmentId}`,
       title: `Envio cancelado por falta de estoque no pedido #${event.externalOrderId}`,
+      detail:
+        "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  if (event.reason === LATE_CANCEL_NOTE) {
+    return {
+      id: `shipment-cancelled:${event.shipmentId}`,
+      title: `Envio cancelado: o prazo passou no pedido #${event.externalOrderId}`,
       detail:
         "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
       href: `/pedidos/${event.entityId}`,
