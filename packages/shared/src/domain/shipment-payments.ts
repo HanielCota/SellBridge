@@ -237,19 +237,28 @@ function refundClockStartsAt(timing: ShipmentTiming): Date | null {
   return lateSinceFor(timing, "dispatch_overdue");
 }
 
+/** A parcel's timing with the posting date its supplier reads on the screen. */
+export interface LateRefundTiming extends ShipmentTiming {
+  /** The marketplace's date, or the one from its cutoff time while that rule is on. */
+  shownDeadlineAt: Date | null;
+}
+
 /**
  * When a paid parcel still with the supplier must be refunded: 24 hours after its dispatch
  * deadline (Mercado Livre's posting date, or the supplier's own dispatch time from the forward),
- * and never earlier than 48 hours after the payment. Decided by Guilherme on 2026-11-15.
+ * and never earlier than 48 hours after the payment (Guilherme, 2026-11-15) nor than 24 hours
+ * after the posting date the supplier reads, when that one is later (Guilherme, 2026-12-28).
  */
-export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date): Date {
+export function supplierPaymentRefundDueAt(timing: LateRefundTiming, paidAt: Date): Date {
   const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
-  const lateSince = refundClockStartsAt(timing);
-  if (lateSince === null) {
-    return new Date(minimum);
-  }
-  const afterGrace = lateSince.getTime() + REFUND_GRACE_AFTER_DEADLINE_IN_HOURS * HOUR_IN_MS;
-  return new Date(Math.max(afterGrace, minimum));
+  const shownUntil = timing.shownDeadlineAt === null ? null : overdueSince(timing.shownDeadlineAt);
+  const missedDeadlines = [refundClockStartsAt(timing), shownUntil].filter(
+    (deadline) => deadline !== null,
+  );
+  const afterGrace = missedDeadlines.map(
+    (deadline) => deadline.getTime() + REFUND_GRACE_AFTER_DEADLINE_IN_HOURS * HOUR_IN_MS,
+  );
+  return new Date(Math.max(minimum, ...afterGrace));
 }
 
 /**
@@ -298,7 +307,7 @@ export function outOfStockCancelDue(input: {
  * shipped it, so the team looks at it instead.
  */
 export function supplierPaymentRefundReason(input: {
-  timing: ShipmentTiming;
+  timing: LateRefundTiming;
   paidAt: Date;
   now: Date;
 }): ShipmentPaymentRefundReason | null {

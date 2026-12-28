@@ -1,6 +1,7 @@
 import { describe, expect, test } from "vitest";
 import {
   InvalidPaymentFeeError,
+  type LateRefundTiming,
   outOfStockCancelAt,
   outOfStockCancelDue,
   PAYMENT_FEE_BASIS_POINTS,
@@ -230,9 +231,31 @@ function timing(overrides: Partial<ShipmentTiming> = {}): ShipmentTiming {
   };
 }
 
+/** The timing of a refund whose supplier reads the marketplace's own date, or none. */
+function refundTiming(overrides: Partial<LateRefundTiming> = {}): LateRefundTiming {
+  const parcel = timing(overrides);
+  return { ...parcel, shownDeadlineAt: overrides.shownDeadlineAt ?? parcel.dispatchDeadlineAt };
+}
+
 describe("supplierPaymentRefundDueAt", () => {
+  test("gives a day after the posting date the supplier reads when it is the later one", () => {
+    const parcel = refundTiming({ shownDeadlineAt: new Date("2026-11-16T03:00:00.000Z") });
+
+    const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
+
+    expect(due.toISOString()).toBe("2026-11-18T03:00:00.000Z");
+  });
+
+  test("keeps the supplier's own hours when the date it reads comes earlier", () => {
+    const parcel = refundTiming({ shownDeadlineAt: new Date("2026-11-10T03:00:00.000Z") });
+
+    const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
+
+    expect(due.toISOString()).toBe("2026-11-13T12:00:00.000Z");
+  });
+
   test("still counts a posting time from the end of its day", () => {
-    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
+    const parcel = refundTiming({ dispatchDeadlineAt: new Date("2026-11-13T11:10:00.000-03:00") });
 
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
 
@@ -241,7 +264,7 @@ describe("supplierPaymentRefundDueAt", () => {
 
   test("gives a day after the end of Mercado Livre's posting date", () => {
     // Mercado Livre dates the deadline at midnight in Brazil: the whole 13th is still on time.
-    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
+    const parcel = refundTiming({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
 
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
 
@@ -249,13 +272,13 @@ describe("supplierPaymentRefundDueAt", () => {
   });
 
   test("gives a day after the supplier's own dispatch time when the marketplace set none", () => {
-    const due = supplierPaymentRefundDueAt(timing(), new Date("2026-11-10T12:00:00.000Z"));
+    const due = supplierPaymentRefundDueAt(refundTiming(), new Date("2026-11-10T12:00:00.000Z"));
 
     expect(due.toISOString()).toBe("2026-11-13T12:00:00.000Z");
   });
 
   test("keeps 48 hours after a payment made after the deadline", () => {
-    const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-10T03:00:00.000Z") });
+    const parcel = refundTiming({ dispatchDeadlineAt: new Date("2026-11-10T03:00:00.000Z") });
 
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-12T09:00:00.000Z"));
 
@@ -263,7 +286,7 @@ describe("supplierPaymentRefundDueAt", () => {
   });
 
   test("keeps 48 hours after the payment when the parcel has no deadline at all", () => {
-    const parcel = timing({ forwardedAt: null });
+    const parcel = refundTiming({ forwardedAt: null });
 
     const due = supplierPaymentRefundDueAt(parcel, new Date("2026-11-10T12:00:00.000Z"));
 
@@ -332,7 +355,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("refunds an unshipped parcel once the refund is due", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "ready" }),
+      timing: refundTiming({ status: "ready" }),
       paidAt,
       now: new Date("2026-11-13T12:00:00.000Z"),
     });
@@ -342,7 +365,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("waits while the refund is not due yet", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "ready" }),
+      timing: refundTiming({ status: "ready" }),
       paidAt,
       now: new Date("2026-11-13T11:59:59.000Z"),
     });
@@ -352,7 +375,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("refunds a cancelled parcel at once", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "cancelled" }),
+      timing: refundTiming({ status: "cancelled" }),
       paidAt,
       now: paidAt,
     });
@@ -362,7 +385,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("refunds a parcel that came back to the supplier", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "returned" }),
+      timing: refundTiming({ status: "returned" }),
       paidAt,
       now: paidAt,
     });
@@ -372,7 +395,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("never refunds a parcel the carrier failed to deliver", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "not_delivered" }),
+      timing: refundTiming({ status: "not_delivered" }),
       paidAt,
       now: new Date("2027-01-01T00:00:00.000Z"),
     });
@@ -382,7 +405,7 @@ describe("supplierPaymentRefundReason", () => {
 
   test("never refunds a shipped parcel, however late", () => {
     const reason = supplierPaymentRefundReason({
-      timing: timing({ status: "shipped" }),
+      timing: refundTiming({ status: "shipped" }),
       paidAt,
       now: new Date("2027-01-01T00:00:00.000Z"),
     });

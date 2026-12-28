@@ -19,7 +19,7 @@ import {
 import { syncOrderFromShipments } from "./fulfillment-status.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 import { channelPlaceOf } from "./sale-cancellation.ts";
-import { supplierTimingColumns } from "./shipment-timing.ts";
+import { effectiveDispatchDeadlineAt, supplierTimingColumns } from "./shipment-timing.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 const HOUR_IN_MS = 60 * 60 * 1000;
@@ -69,6 +69,7 @@ const LATE_PARCEL_COLUMNS = {
   timing: {
     status: orderShipments.status,
     dispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
+    shownDeadlineAt: effectiveDispatchDeadlineAt,
     estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
     ...supplierTimingColumns,
   },
@@ -77,8 +78,8 @@ const LATE_PARCEL_COLUMNS = {
 /**
  * The late parcels whose money nobody decided on yet, the most recently paid first. A parcel out
  * of stock is left to its own rule, which cancels it a day earlier (`out-of-stock-cancellation`).
- * The refund keeps the marketplace date only: the cutoff date does not move money (Guilherme,
- * 21/11/2026).
+ * The cutoff date only ever makes the refund later, so no parcel is cancelled before the date its
+ * supplier reads (Guilherme, 28/12/2026, over the rule of 21/11/2026).
  */
 export async function listLateParcels(
   executor: Database | Transaction,

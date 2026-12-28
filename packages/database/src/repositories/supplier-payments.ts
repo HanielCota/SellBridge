@@ -3,9 +3,9 @@ import {
   type FulfillmentStatus,
   type Marketplace,
 } from "@sellbridge/shared/schemas";
-import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
 import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import {
+  type LateRefundTiming,
   PAYABLE_FULFILLMENT_STATUSES,
   type ShipmentPaymentRefundReason,
   type ShipmentPaymentStatus,
@@ -41,7 +41,7 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { outOfStockWhenCancelled } from "./out-of-stock-cancellation.ts";
-import { supplierTimingColumns } from "./shipment-timing.ts";
+import { effectiveDispatchDeadlineAt, supplierTimingColumns } from "./shipment-timing.ts";
 
 type PaymentAccountRow = typeof supplierPaymentAccounts.$inferSelect;
 export type PaymentProvider = PaymentAccountRow["provider"];
@@ -902,7 +902,7 @@ export interface RefundCandidate {
   /** The marketplace's order number, so the team can find the sale. */
   orderNumber: string;
   /** The parcel's timing, as `supplierPaymentRefundReason` reads it. */
-  timing: ShipmentTiming;
+  timing: LateRefundTiming;
   /** Cancelled when the supplier may already have posted it (`cancelledMaybePosted`). */
   cancelledMaybePosted: boolean;
   /** The marketplace cancelled the sale after the delivery (`cancelledAfterDelivery`). */
@@ -1009,9 +1009,8 @@ export async function listShipmentPaymentRefundCandidates(
       cancelledMaybePosted: cancelledMaybePosted(),
       cancelledAfterDelivery: cancelledAfterDelivery(),
       status: orderShipments.status,
-      // The refund keeps the marketplace date only: the cutoff date does not move money until
-      // Guilherme decides it should (contracts, 21/11/2026).
       dispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
+      shownDeadlineAt: effectiveDispatchDeadlineAt,
       estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
       ...supplierTimingColumns,
     })
@@ -1044,6 +1043,7 @@ export async function listShipmentPaymentRefundCandidates(
     timing: {
       status: row.status,
       dispatchDeadlineAt: row.dispatchDeadlineAt,
+      shownDeadlineAt: row.shownDeadlineAt,
       estimatedDeliveryAt: row.estimatedDeliveryAt,
       shippedAt: null,
       forwardedAt: row.forwardedAt,
