@@ -21,7 +21,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   findSupplierPaymentAccount: mocks.findAccount,
   listHeldPayments: mocks.listHeld,
   listShipmentPaymentsToReconcile: mocks.listOpen,
-  listOpenCheckoutsOnUnpayableOrders: mocks.listUnpayable,
+  listOpenCheckoutsOnUnpayableParcels: mocks.listUnpayable,
   closeShipmentCheckout: mocks.closeCheckout,
   markShipmentPaymentChecked: mocks.markChecked,
   markShipmentPaymentDeferred: mocks.markDeferred,

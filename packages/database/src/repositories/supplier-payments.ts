@@ -4,9 +4,10 @@ import {
   type Marketplace,
 } from "@sellbridge/shared/schemas";
 import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
-import type {
-  ShipmentPaymentRefundReason,
-  ShipmentPaymentStatus,
+import {
+  PAYABLE_FULFILLMENT_STATUSES,
+  type ShipmentPaymentRefundReason,
+  type ShipmentPaymentStatus,
 } from "@sellbridge/shared/shipment-payments";
 import {
   and,
@@ -617,6 +618,7 @@ const ONCE_PAID_STATUSES: readonly ShipmentPaymentStatus[] = [
   "charged_back",
 ];
 
+const FAILED_ATTEMPT_STATUSES: readonly ShipmentPaymentStatus[] = ["rejected", "cancelled"];
 /**
  * A buyer may retry on the same checkout after a failed attempt: that newer attempt, while still
  * open or under review, must take the parcel's place so the lock against a second checkout holds.
@@ -799,11 +801,11 @@ const UNPAYABLE_ORDER_STATUSES: (typeof orders.$inferSelect)["status"][] = [
 ];
 
 /**
- * Unpaid parcels with a checkout still handed out while their order may no longer be paid: the
- * order went back to pending (a marketplace review) or was cancelled or returned after the
- * reseller opened the checkout.
+ * Unpaid parcels with a checkout still handed out while they may no longer be paid: the order
+ * went back to pending (a marketplace review) or was cancelled or returned after the reseller
+ * opened the checkout, or the parcel itself was cancelled, came back or was not delivered.
  */
-export async function listOpenCheckoutsOnUnpayableOrders(
+export async function listOpenCheckoutsOnUnpayableParcels(
   database: Database,
   input: { provider: PaymentProvider; limit: number },
 ): Promise<ShipmentPayment[]> {
@@ -817,7 +819,10 @@ export async function listOpenCheckoutsOnUnpayableOrders(
         eq(shipmentPayments.provider, input.provider),
         eq(shipmentPayments.status, "pending"),
         isNotNull(shipmentPayments.checkoutUrl),
-        inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+        or(
+          inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+          notInArray(orderShipments.status, [...PAYABLE_FULFILLMENT_STATUSES]),
+        ),
       ),
     )
     // The least recently checked first: one that keeps failing gives way to the others.

@@ -3,7 +3,7 @@ import {
   closeShipmentCheckout,
   findSupplierPaymentAccount,
   listHeldPayments,
-  listOpenCheckoutsOnUnpayableOrders,
+  listOpenCheckoutsOnUnpayableParcels,
   listShipmentPaymentsToReconcile,
   markShipmentPaymentChecked,
   type HeldPayment,
@@ -330,7 +330,7 @@ export function createAsaasPaymentProcessor(dependencies: AsaasPaymentDependenci
     const now = dependencies.now?.() ?? new Date();
     const loadAccount = accountLoader(dependencies.database);
     const deferrals = trackPaymentDeferrals(context.database, { provider: "asaas", now });
-    const unpayable = await listOpenCheckoutsOnUnpayableOrders(context.database, {
+    const unpayable = await listOpenCheckoutsOnUnpayableParcels(context.database, {
       provider: "asaas",
       limit: SUPPLIER_PAYMENT_BATCH,
     });

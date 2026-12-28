@@ -46,7 +46,7 @@ import {
   applyProviderPayment,
   closeShipmentCheckout,
   findSupplierPaymentAccount,
-  listOpenCheckoutsOnUnpayableOrders,
+  listOpenCheckoutsOnUnpayableParcels,
   listShipmentPaymentRefundCandidates,
   listShipmentPaymentsToReconcile,
   savePaymentPreference,
@@ -745,11 +745,11 @@ async function openCheckout(orderStatus: (typeof orders.$inferSelect)["status"])
     .where(eq(orderShipments.id, shipmentId));
   if (shipment === undefined) throw new Error("No shipment");
   await database.update(orders).set({ status: orderStatus }).where(eq(orders.id, shipment.orderId));
-  return { paymentId: payment.id, chargeId };
+  return { paymentId: payment.id, chargeId, shipmentId };
 }
 
 async function listedIds(): Promise<string[]> {
-  const rows = await listOpenCheckoutsOnUnpayableOrders(database, {
+  const rows = await listOpenCheckoutsOnUnpayableParcels(database, {
     provider: "asaas",
     limit: 1000,
   });
@@ -774,6 +774,19 @@ describe("open checkouts on orders that may no longer be paid", () => {
 
     expect(await listedIds()).not.toContain(paid.paymentId);
   });
+
+  it.each(["cancelled", "returned", "not_delivered"] as const)(
+    "lists the open checkout of a %s parcel whose order goes on",
+    async (status) => {
+      const { paymentId, shipmentId } = await openCheckout("paid");
+      await database
+        .update(orderShipments)
+        .set({ status })
+        .where(eq(orderShipments.id, shipmentId));
+
+      expect(await listedIds()).toContain(paymentId);
+    },
+  );
 
   it("stops listing the checkout once it is taken back, and lets a new one start", async () => {
     const { paymentId, chargeId } = await openCheckout("cancelled");
