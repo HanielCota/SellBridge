@@ -23,7 +23,11 @@ import {
   storeRateKey,
 } from "../lib/store-access.ts";
 import type { UnchangedReads } from "../lib/unchanged-reads.ts";
-import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
+import {
+  type OrderIntakeDependencies,
+  requestAutoForwardSafely,
+  saveMarketplaceOrder,
+} from "./order-intake.ts";
 
 /**
  * The periodic order check (docs/decisions/2026-11-19-conferencia-periodica-de-pedidos.md): every
@@ -240,6 +244,7 @@ async function bringInSale(
 ): Promise<SaleOutcome> {
   try {
     await spendStoreQuota(run);
+    const readAt = new Date();
     const order = await run.connector.fetchOrder(
       run.credentials,
       run.orderResource(sale.externalOrderId),
@@ -252,9 +257,12 @@ async function bringInSale(
       return "unchanged_by_check";
     }
 
-    const saved = await saveMarketplaceOrder(run.dependencies, run.store, order, {
-      storeConnectionId: run.store.id,
-    });
+    const saved = await saveMarketplaceOrder(
+      run.dependencies,
+      run.store,
+      { ...order, readAt },
+      { storeConnectionId: run.store.id },
+    );
     if (saved.status === "created") {
       reportFoundSale(run, { externalOrderId: sale.externalOrderId, kind: "missing" });
       return "found";
@@ -357,11 +365,19 @@ async function followOrderReviews(
 ): Promise<void> {
   const { database } = run.dependencies;
   const storeConnectionId = run.store.id;
-  await endOrderReviews(database, {
+  const kept = await endOrderReviews(database, {
     storeConnectionId,
     externalOrderIds: batch.orders.map((order) => order.externalOrderId),
     now,
   });
+  for (const order of kept) {
+    await requestAutoForwardSafely(run.dependencies, {
+      source: { storeConnectionId },
+      store: run.store,
+      orderId: order.id,
+      decidedAt: now,
+    });
+  }
   await recordBatchReviews(database, batch, { storeConnectionId, now });
 }
 

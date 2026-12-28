@@ -59,6 +59,7 @@ import { createEmailQuota } from "@sellbridge/shared/email-quota";
 import { createRedisEmailQuotaStore } from "@sellbridge/shared/redis-email-quota-store";
 import {
   AUTO_FORWARD_JOB_OPTIONS,
+  autoForwardAfterDecisionJobId,
   autoForwardJobId,
   enqueueStoreOrderCatchUpJob,
   enqueueWebhookEventJob,
@@ -293,13 +294,21 @@ async function requestStockSync(context: WorkerContext): Promise<void> {
   );
 }
 
-async function requestAutoForward(context: WorkerContext, orderId: string): Promise<void> {
+async function requestAutoForward(
+  context: WorkerContext,
+  orderId: string,
+  decidedAt?: Date,
+): Promise<void> {
   if (!environment.AUTO_FORWARD_ENABLED) return;
+  const jobId =
+    decidedAt === undefined
+      ? autoForwardJobId(orderId)
+      : autoForwardAfterDecisionJobId(orderId, decidedAt);
   await withDeadline(
     context.queues.autoForward.add(
       "forward-paid-order",
       { orderId },
-      { ...AUTO_FORWARD_JOB_OPTIONS, jobId: autoForwardJobId(orderId) },
+      { ...AUTO_FORWARD_JOB_OPTIONS, jobId },
     ),
     3000,
     "Encaminhamento automático",
@@ -660,7 +669,7 @@ function orderWorkers(context: WorkerContext): Worker[] {
     cipher,
     acquireRateLimit: context.acquireRateLimit,
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    requestAutoForward: async (...order) => requestAutoForward(context, ...order),
     checkSaleLoss: saleLossCheckOf(context),
     requestCatchUp: async (job) => enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, job),
     notices: mercadoLivreNoticeReaders(mercadoLivreConfig),
@@ -768,7 +777,8 @@ function orderCheckWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit: context.acquireRateLimit,
     unchangedReads: createRedisUnchangedReads(queues.orderCheck, ORDER_CHECK_WINDOW_IN_MS),
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId: string) => requestAutoForward(context, orderId),
+    requestAutoForward: async (orderId: string, decidedAt?: Date) =>
+      requestAutoForward(context, orderId, decidedAt),
     checkSaleLoss: saleLossCheckOf(context),
   };
   return [

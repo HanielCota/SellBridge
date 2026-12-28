@@ -6,6 +6,11 @@
 export const BUYER_CANCEL_REQUEST_HEADING = "O comprador pediu para cancelar";
 export const SUPPLIER_CANCEL_REQUEST_HEADING = "Não poste ainda: o comprador pediu para cancelar";
 
+/** Once the marketplace keeps the sale: what the supplier reads in the notice and in the bell. */
+export const SUPPLIER_CANCEL_REFUSED_HEADING = "Pode postar: o pedido continua valendo";
+export const SUPPLIER_CANCEL_REFUSED_MESSAGE =
+  "A Shopee não cancelou a venda. O seu prazo para postar ganhou o tempo em que o pacote ficou parado.";
+
 /** What the supplier reads under the heading, naming the order when the place does not. */
 export function supplierCancelRequestMessage(externalOrderId: string | null): string {
   const order = externalOrderId === null ? "este pedido" : `o pedido ${externalOrderId}`;

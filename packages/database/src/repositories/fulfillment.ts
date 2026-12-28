@@ -397,6 +397,9 @@ export async function forwardOrder(
         "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
       );
     if (order.status !== "paid") throw conflictError("Só dá para encaminhar pedido pago.");
+    // Read again under the lock: the request may arrive while SellBridge forwards on its own.
+    if (input.actor === "sellbridge" && order.cancelRequestedAt !== null)
+      throw conflictError(HOLD_REFUSALS.buyer_cancel_request);
     const existing = await transaction
       .select({ id: orderShipments.id })
       .from(orderShipments)
@@ -483,6 +486,10 @@ export async function reforwardShipment(database: Database, tenantId: string, sh
         status: "forwarded",
         supplierTokenHash: link.hash,
         supplierTokenExpiresAt: link.expiresAt,
+        // A new round: its times start over.
+        dispatchHeldSeconds: 0,
+        acceptHeldSeconds: 0,
+        postingReleasedAt: null,
         updatedAt: new Date(),
       })
       .where(and(eq(orderShipments.id, shipmentId), eq(orderShipments.status, "cancelled")))

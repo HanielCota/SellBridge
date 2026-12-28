@@ -106,9 +106,14 @@ export function shipmentDeadlines(timing: ShipmentTiming): ShipmentDeadlines {
 
 /**
  * The instant a parcel turns late for one delay: a posting deadline as `dispatchLateSince` reads
- * it, a delivery estimate for its whole day, the supplier's own times to the hour.
+ * it, a delivery estimate for its whole day, the supplier's own times to the hour. Null for the
+ * supplier's steps while the buyer's request to cancel is open: it was told not to post.
  */
 export function lateSinceFor(timing: ShipmentTiming, delay: ShipmentDelay): Date | null {
+  const supplierStep = delay === "accept_overdue" || delay === "dispatch_overdue";
+  if (supplierStep && timing.cancelRequested === true) {
+    return null;
+  }
   if (delay === "accept_overdue") {
     return hoursAfterForward(timing, timing.acceptWithinHours);
   }
@@ -156,7 +161,7 @@ function shippedDelay(timing: ShipmentTiming, now: Date): ShipmentDelay | null {
  */
 export function shipmentDelay(timing: ShipmentTiming, now: Date): ShipmentDelay | null {
   if (AT_SUPPLIER.has(timing.status)) {
-    return timing.cancelRequested === true ? null : supplierDelay(timing, now);
+    return supplierDelay(timing, now);
   }
   if (timing.status === "shipped") {
     return shippedDelay(timing, now);

@@ -1,4 +1,6 @@
 import {
+  SUPPLIER_CANCEL_REFUSED_HEADING,
+  SUPPLIER_CANCEL_REFUSED_MESSAGE,
   SUPPLIER_CANCEL_REQUEST_HEADING,
   supplierCancelRequestMessage,
 } from "./buyer-cancel-request.ts";
@@ -503,6 +505,19 @@ export function supplierCancelRequestContent(externalOrderId: string): Notificat
     paragraphs: [supplierCancelRequestMessage(externalOrderId)],
     actionLabel: "Ver o pedido",
     actionPath: `/fornecedor/painel/pedidos?${search.toString()}`,
+    footnote: FOOTNOTE,
+  };
+}
+
+/** For the supplier: the marketplace kept the sale, so the parcel it held back may be posted. */
+export function supplierCancelRefusedContent(externalOrderId: string): NotificationContent {
+  return {
+    subject: `${SUPPLIER_CANCEL_REFUSED_HEADING}: pedido ${externalOrderId}`,
+    preview: SUPPLIER_CANCEL_REFUSED_MESSAGE,
+    heading: SUPPLIER_CANCEL_REFUSED_HEADING,
+    paragraphs: [`Pedido ${externalOrderId}. ${SUPPLIER_CANCEL_REFUSED_MESSAGE}`],
+    actionLabel: "Ver o pedido",
+    actionPath: `/fornecedor/painel/pedidos?${new URLSearchParams({ query: externalOrderId }).toString()}`,
     footnote: FOOTNOTE,
   };
 }

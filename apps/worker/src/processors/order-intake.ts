@@ -9,8 +9,11 @@ export interface OrderIntakeDependencies {
   cipher: TokenCipher;
   /** Asks the stock and price sync to run now instead of at its next scheduled run. */
   requestStockSync: () => Promise<void>;
-  /** Asks to forward a paid order to its suppliers on its own (item 21.b; a no-op when off). */
-  requestAutoForward: (orderId: string) => Promise<void>;
+  /**
+   * Asks to forward a paid order to its suppliers on its own (item 21.b; a no-op when off).
+   * `decidedAt` asks again for an order that waited for the buyer's request to cancel.
+   */
+  requestAutoForward: (orderId: string, decidedAt?: Date) => Promise<void>;
   /** Pauses the listing the order sold at a loss, by the fee really charged; absent checks nothing. */
   checkSaleLoss?: (sale: { orderId: string; order: MarketplaceOrder }) => Promise<unknown>;
 }
@@ -40,12 +43,19 @@ const AUTO_FORWARD_DEFERRED_REASON =
  * Same as the stock sync: the order is saved, and a failed request is logged, not thrown. No
  * sweep asks again, so the log reaches the team on Problemas.
  */
-async function requestAutoForwardSafely(
-  dependencies: OrderIntakeDependencies,
-  context: { source: OrderSource; store: { id: string; tenantId: string }; orderId: string },
+export async function requestAutoForwardSafely(
+  dependencies: Pick<OrderIntakeDependencies, "requestAutoForward">,
+  context: {
+    source: OrderSource;
+    store: { id: string; tenantId: string };
+    orderId: string;
+    decidedAt?: Date | undefined;
+  },
 ): Promise<void> {
   try {
-    await dependencies.requestAutoForward(context.orderId);
+    await (context.decidedAt === undefined
+      ? dependencies.requestAutoForward(context.orderId)
+      : dependencies.requestAutoForward(context.orderId, context.decidedAt));
   } catch (error) {
     logger.warn("order.auto_forward_deferred", {
       ...context.source,
@@ -76,7 +86,7 @@ async function checkSaleLossSafely(
  * The order as stored: the buyer's address, when the marketplace sent one, goes in encrypted
  * (docs/marketplaces/order-shipping-address.md); its fields are never logged.
  */
-function incomingOrder(cipher: TokenCipher, order: MarketplaceOrder) {
+function incomingOrder(cipher: TokenCipher, order: ReadOrder) {
   const { shippingAddress, ...fields } = order;
   if (shippingAddress === undefined) {
     return fields;
@@ -84,11 +94,14 @@ function incomingOrder(cipher: TokenCipher, order: MarketplaceOrder) {
   return { ...fields, shippingAddressEnc: sealShippingAddress(cipher, shippingAddress) };
 }
 
+/** An order as read, with when the read began: news recorded after it is newer than the read. */
+export type ReadOrder = MarketplaceOrder & { readAt?: Date };
+
 /** Saves an order the marketplace sent for the store, then asks for the stock sync and forward. */
 export async function saveMarketplaceOrder(
   dependencies: OrderIntakeDependencies,
   store: { id: string; tenantId: string },
-  order: MarketplaceOrder,
+  order: ReadOrder,
   source: OrderSource,
 ): Promise<UpsertOrderResult> {
   const result = await upsertMarketplaceOrder(
@@ -101,7 +114,12 @@ export async function saveMarketplaceOrder(
     await requestStockSyncSafely(dependencies, source);
   }
   if (order.status === "paid" && result.orderStatus === "paid") {
-    await requestAutoForwardSafely(dependencies, { source, store, orderId: result.orderId });
+    await requestAutoForwardSafely(dependencies, {
+      source,
+      store,
+      orderId: result.orderId,
+      decidedAt: result.cancelRefusedAt,
+    });
   }
   await checkSaleLossSafely(dependencies, source, { orderId: result.orderId, order });
   return result;

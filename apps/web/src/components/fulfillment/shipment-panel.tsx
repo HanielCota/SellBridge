@@ -1,4 +1,7 @@
-import { printsShipmentDocuments } from "@/features/fulfillment/shipment-prints";
+import {
+  printsIdentificationLabel,
+  printsShipmentDocuments,
+} from "@/features/fulfillment/shipment-prints";
 import {
   PREPARATION_HOLD_LABELS,
   SUPPLIER_HOLD_LABELS,
@@ -178,15 +181,17 @@ function ShipmentToolbar({
       {/* Both documents carry the buyer's address, which a finished supplier link no longer has. */}
       {shipment.address && printsShipmentDocuments(operator, shipment.catalogKind) ? (
         <>
-          <ShipmentActionHint action="printLabel" operator={operator}>
-            <Button
-              variant="outline"
-              onClick={() => printShipment(shipment, externalOrderId, "label")}
-            >
-              <ShipmentActionIcon action="printLabel" />
-              Imprimir etiqueta de identificação
-            </Button>
-          </ShipmentActionHint>
+          {printsIdentificationLabel(shipment.preparationHold) ? (
+            <ShipmentActionHint action="printLabel" operator={operator}>
+              <Button
+                variant="outline"
+                onClick={() => printShipment(shipment, externalOrderId, "label")}
+              >
+                <ShipmentActionIcon action="printLabel" />
+                Imprimir etiqueta de identificação
+              </Button>
+            </ShipmentActionHint>
+          ) : null}
           <ShipmentActionHint action="printOrder" operator={operator}>
             <Button
               variant="outline"

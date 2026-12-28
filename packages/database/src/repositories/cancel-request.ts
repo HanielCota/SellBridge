@@ -4,7 +4,19 @@ import {
 } from "@sellbridge/shared/buyer-cancel-request";
 import { supplierCancelRequestContent } from "@sellbridge/shared/notification-events";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
-import { and, asc, eq, inArray, isNotNull, isNull, ne, notInArray, sql } from "drizzle-orm";
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNotNull,
+  isNull,
+  lte,
+  ne,
+  notInArray,
+  sql,
+} from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import {
   orderItems,
@@ -14,12 +26,16 @@ import {
   supplierProducts,
   suppliers,
 } from "../schema/index.ts";
+import { releaseHeldParcels } from "./cancel-request-release.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 import type { ReturnReviewChange } from "./return-review.ts";
 import { supplierPaymentDue } from "./supplier-payments-due.ts";
 
 /** The sale is over: a request to cancel has nothing left to decide. */
 const UNDONE_STATUSES = ["cancelled", "returned"] as const;
+
+/** For queries that already leave out the orders without a request. */
+const requestedAt = sql<Date>`${orders.cancelRequestedAt}`.mapWith(orders.cancelRequestedAt);
 
 interface RequestedOrder {
   id: string;
@@ -90,28 +106,59 @@ export async function startCancelRequests(
 }
 
 /**
- * The marketplace reports these orders without a request to cancel: any still open here was
- * refused, withdrawn or accepted, even when its notice was lost. Returns how many ended.
+ * The marketplace reports these orders without a request to cancel: any opened here before
+ * `change.now` (when the marketplace was read) was refused, withdrawn or accepted, even when its
+ * notice was lost. A newer one is news the read did not have yet, so it stays. The supplier gets
+ * back the time it was held (`releaseHeldParcels`). Returns the orders still to be posted.
+ *
+ * @param reason - `return` when the buyer is sending the goods back: nobody is told to post.
  */
 export async function endCancelRequests(
   database: Database,
   change: ReturnReviewChange,
-): Promise<number> {
+  reason: "kept" | "return" = "kept",
+): Promise<{ id: string }[]> {
   if (change.externalOrderIds.length === 0) {
-    return 0;
+    return [];
   }
-  const ended = await database
-    .update(orders)
-    .set({ cancelRequestedAt: null })
-    .where(
-      and(
-        eq(orders.storeConnectionId, change.storeConnectionId),
-        inArray(orders.externalOrderId, [...change.externalOrderIds]),
-        isNotNull(orders.cancelRequestedAt),
-      ),
-    )
-    .returning({ id: orders.id });
-  return ended.length;
+  return database.transaction(async (transaction) => {
+    const open = await transaction
+      .select({
+        id: orders.id,
+        externalOrderId: orders.externalOrderId,
+        status: orders.status,
+        requestedAt,
+      })
+      .from(orders)
+      .where(
+        and(
+          eq(orders.storeConnectionId, change.storeConnectionId),
+          inArray(orders.externalOrderId, [...change.externalOrderIds]),
+          lte(orders.cancelRequestedAt, change.now),
+        ),
+      )
+      .orderBy(asc(orders.id))
+      .for("update");
+    const kept: { id: string }[] = [];
+    // Sequential on purpose: one connection holds the transaction.
+    for (const order of open) {
+      const saleGoesOn = reason === "kept" && order.status === "paid";
+      await transaction
+        .update(orders)
+        .set({ cancelRequestedAt: null })
+        .where(eq(orders.id, order.id));
+      await releaseHeldParcels(transaction, {
+        order,
+        requestedAt: order.requestedAt,
+        now: change.now,
+        saleGoesOn,
+      });
+      if (saleGoesOn) {
+        kept.push({ id: order.id });
+      }
+    }
+    return kept;
+  });
 }
 
 /**
@@ -130,8 +177,6 @@ interface CancelRequestQuery {
   tenantId: string;
   limit: number;
 }
-
-const requestedAt = sql<Date>`${orders.cancelRequestedAt}`.mapWith(orders.cancelRequestedAt);
 
 /** Every item is the reseller's own stock, as the orders list reads it. */
 const ownItemsOnly = sql<boolean>`not exists (
@@ -238,6 +283,42 @@ async function supplierCancelRequests(
     kind: "cancel_requested" as const,
     viewer: "supplier" as const,
   }));
+}
+
+/** A parcel the supplier may post again: the marketplace kept the sale. Gone once it leaves. */
+export interface CancelRefusedEvent {
+  kind: "cancel_refused";
+  entityId: string;
+  at: Date;
+  externalOrderId: string;
+}
+
+export async function cancelRefusedEvents(
+  database: Database,
+  query: CancelRequestQuery,
+): Promise<CancelRefusedEvent[]> {
+  const rows = await database
+    .select({
+      entityId: orderShipments.id,
+      externalOrderId: orders.externalOrderId,
+      at: sql<Date>`${orderShipments.postingReleasedAt}`.mapWith(orderShipments.postingReleasedAt),
+    })
+    .from(orderShipments)
+    .innerJoin(orders, eq(orders.id, orderShipments.orderId))
+    .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
+    .where(
+      and(
+        eq(suppliers.organizationId, query.tenantId),
+        eq(suppliers.catalogKind, "supplier"),
+        inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
+        isNotNull(orderShipments.postingReleasedAt),
+        isNull(orders.cancelRequestedAt),
+        eq(orders.status, "paid"),
+      ),
+    )
+    .orderBy(desc(orderShipments.postingReleasedAt))
+    .limit(query.limit);
+  return rows.map((row) => ({ ...row, kind: "cancel_refused" as const }));
 }
 
 /** The tenant's open requests to cancel, as reseller and as supplier, oldest first. */

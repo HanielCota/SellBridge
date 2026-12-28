@@ -10,7 +10,7 @@ import { isReturnUnderReview, type MarketplaceOrderBatch } from "@sellbridge/mar
 
 /** Orders whose return is under review: a request to cancel before it is over. */
 async function recordReturns(database: Database, change: ReturnReviewChange): Promise<void> {
-  await endCancelRequests(database, change);
+  await endCancelRequests(database, change, "return");
   await startReturnReviews(database, change);
 }
 
@@ -37,11 +37,14 @@ export async function recordBatchReviews(
   await startCancelRequests(database, { ...read, externalOrderIds: batch.cancelRequests ?? [] });
 }
 
-/** These orders came with a status of their own: nothing on them is under review any more. */
+/**
+ * These orders came with a status of their own: nothing on them is under review any more. Returns
+ * the ones whose buyer asked to cancel and that are still to be posted.
+ */
 export async function endOrderReviews(
   database: Database,
   change: ReturnReviewChange,
-): Promise<void> {
+): Promise<{ id: string }[]> {
   await endReturnReviews(database, change);
-  await endCancelRequests(database, change);
+  return endCancelRequests(database, change);
 }

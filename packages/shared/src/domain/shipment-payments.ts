@@ -234,7 +234,8 @@ function refundClockStartsAt(timing: ShipmentTiming): Date | null {
   if (timing.dispatchDeadlineAt !== null) {
     return overdueSince(timing.dispatchDeadlineAt);
   }
-  return lateSinceFor(timing, "dispatch_overdue");
+  // An open request to cancel hides the delay from the supplier; it never brings money forward.
+  return lateSinceFor({ ...timing, cancelRequested: false }, "dispatch_overdue");
 }
 
 /**

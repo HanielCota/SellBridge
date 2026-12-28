@@ -10,6 +10,8 @@ import type {
 import {
   BUYER_CANCEL_REQUEST_HEADING,
   RESELLER_CANCEL_REQUEST_MESSAGES,
+  SUPPLIER_CANCEL_REFUSED_HEADING,
+  SUPPLIER_CANCEL_REFUSED_MESSAGE,
   SUPPLIER_CANCEL_REQUEST_HEADING,
 } from "@sellbridge/shared/buyer-cancel-request";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
@@ -304,6 +306,17 @@ function cancelRequested(event: Extract<NotificationEvent, { kind: "cancel_reque
   };
 }
 
+/** The marketplace kept the sale: the supplier may post the parcel it was holding. */
+function cancelRefused(event: Extract<NotificationEvent, { kind: "cancel_refused" }>) {
+  const search = new URLSearchParams({ query: event.externalOrderId });
+  return {
+    id: `cancel-refused:${event.entityId}:${event.at.getTime()}`,
+    title: SUPPLIER_CANCEL_REFUSED_HEADING,
+    detail: `Pedido #${event.externalOrderId}. ${SUPPLIER_CANCEL_REFUSED_MESSAGE}`,
+    href: `/fornecedor/painel/pedidos?${search.toString()}`,
+  };
+}
+
 /**
  * A buyer's claim still open: the reseller is told what to do and until when; the supplier
  * only follows it, from its own orders.
@@ -472,6 +485,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...saleUndone(event) };
     case "cancel_requested":
       return { ...base, ...cancelRequested(event) };
+    case "cancel_refused":
+      return { ...base, ...cancelRefused(event) };
     case "supplier_payment_due":
       return { ...base, ...supplierPaymentDue(event) };
     case "setup_reminder":

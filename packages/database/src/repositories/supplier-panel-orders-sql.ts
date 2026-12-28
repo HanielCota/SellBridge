@@ -33,6 +33,8 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import {
+  acceptHours,
+  dispatchHours,
   effectiveDispatchDeadlineAt,
   dispatchLateAt,
   preparationHold,
@@ -47,8 +49,8 @@ import { parcelOutOfStock } from "./supplier-auto-accept.ts";
  * the database. The repository test checks that this order matches `compareQueueUrgency`.
  */
 
-const acceptAt = sql`(${supplierClockStartedAt} + ${suppliers.acceptWithinHours} * interval '1 hour')`;
-const dispatchAt = sql`coalesce(${dispatchLateAt(effectiveDispatchDeadlineAt)}, ${supplierClockStartedAt} + ${suppliers.dispatchWithinHours} * interval '1 hour')`;
+const acceptAt = sql`(${supplierClockStartedAt} + ${acceptHours} * interval '1 hour')`;
+const dispatchAt = sql`coalesce(${dispatchLateAt(effectiveDispatchDeadlineAt)}, ${supplierClockStartedAt} + ${dispatchHours} * interval '1 hour')`;
 
 const QUEUE_LIST = sql.raw(SUPPLIER_QUEUE_STATUSES.map((status) => `'${status}'`).join(","));
 

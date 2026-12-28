@@ -56,7 +56,12 @@ import {
   type InvoiceIssuedEvent,
   type OrderDeliveredEvent,
 } from "./notification-order-news-events.ts";
-import { cancelRequestedEvents, type CancelRequestedEvent } from "./cancel-request.ts";
+import {
+  cancelRefusedEvents,
+  type CancelRefusedEvent,
+  cancelRequestedEvents,
+  type CancelRequestedEvent,
+} from "./cancel-request.ts";
 import { saleUndoneEvents, type SaleUndoneEvent } from "./notification-undone-sale-events.ts";
 import {
   supplierPaymentDueEvents,
@@ -209,6 +214,7 @@ export type NotificationEvent =
   | OrderDeliveredEvent
   | SaleUndoneEvent
   | CancelRequestedEvent
+  | CancelRefusedEvent
   | SupplierPaymentDueEvent
   | SetupReminderEvent;
 
@@ -659,6 +665,7 @@ async function recentEvents(
     }),
     supplierPaymentDueEvents(database, input.tenantId),
     cancelRequestedEvents(database, { tenantId: input.tenantId, limit: PER_KIND }),
+    cancelRefusedEvents(database, { tenantId: input.tenantId, limit: PER_KIND }),
   ]);
   return lists.flat();
 }

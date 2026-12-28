@@ -290,13 +290,17 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
   await dependencies.acquireRateLimit(
     storeRateKey({ marketplace: sync.marketplace, id: store.id }),
   );
+  const readAt = new Date();
   const order = await dependencies.connectors[sync.marketplace].fetchOrder(
     credentials,
     sync.resource,
   );
-  const { status } = await saveMarketplaceOrder(dependencies, store, order, {
-    webhookEventId: sync.webhookEventId,
-  });
+  const { status } = await saveMarketplaceOrder(
+    dependencies,
+    store,
+    { ...order, readAt },
+    { webhookEventId: sync.webhookEventId },
+  );
   await markWebhookProcessed(dependencies.database, sync.webhookEventId);
   logger.info("webhook.order_synced", {
     webhookEventId: sync.webhookEventId,

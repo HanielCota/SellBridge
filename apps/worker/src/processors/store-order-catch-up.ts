@@ -100,10 +100,12 @@ async function readOrders(
   job: StoreOrderCatchUpJob,
 ): Promise<{ count: number; resumeFrom: Date | null }> {
   const from = new Date(job.resumeFrom ?? job.since);
+  const readAt = new Date();
   const batch = await dependencies.connectors[store.marketplace].listOrders(credentials, from);
   // Sequential on purpose: every order shares one store token and its marketplace rate limit.
   for (const order of batch.orders) {
-    await saveMarketplaceOrder(dependencies, store, order, { storeConnectionId: store.id });
+    const read = { ...order, readAt };
+    await saveMarketplaceOrder(dependencies, store, read, { storeConnectionId: store.id });
   }
   await recordBatchReviews(dependencies.database, batch, {
     storeConnectionId: store.id,
@@ -212,8 +214,10 @@ async function recheckHeldEvent(
   }
 
   try {
+    const readAt = new Date();
     const order = await connector.fetchOrder(check.credentials, reference.resource);
-    await saveMarketplaceOrder(dependencies, check.store, order, { webhookEventId: event.id });
+    const read = { ...order, readAt };
+    await saveMarketplaceOrder(dependencies, check.store, read, { webhookEventId: event.id });
     return { kind: "closed", note: null };
   } catch (error) {
     if (isOrderUnderReview(error)) {

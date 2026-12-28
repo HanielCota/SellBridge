@@ -237,6 +237,8 @@ describe("periodic order check of one store", () => {
     await checkStoreOrders(dependencies, job());
 
     expect(during).toEqual({ status: "paid", cancelRequestedAt: NOW });
+    // The first automatic forward waited: it is asked for again, as a new job.
+    expect(requestAutoForward).toHaveBeenLastCalledWith(expect.any(String), NOW);
     expect(await cancelRequest(requested.externalOrderId)).toEqual({
       status: "paid",
       cancelRequestedAt: null,

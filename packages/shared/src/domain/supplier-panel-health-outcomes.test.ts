@@ -57,12 +57,22 @@ describe("acceptOutcome", () => {
     expect(acceptOutcome(cancelled, after(100))).toBe("late");
   });
 
+  it("waits while the buyer's request to cancel is open", () => {
+    expect(acceptOutcome(record({ cancelRequested: true }), after(100))).toBe("pending");
+    expect(acceptOutcome(record({ cancelRequested: false }), after(100))).toBe("late");
+  });
+
   it("cannot be measured without a forward", () => {
     expect(acceptOutcome(record({ forwardedAt: null }), after(100))).toBe("pending");
   });
 });
 
 describe("dispatchOutcome", () => {
+  it("waits while the buyer's request to cancel is open", () => {
+    expect(dispatchOutcome(record({ cancelRequested: true }), after(100))).toBe("pending");
+    expect(dispatchOutcome(record({ cancelRequested: false }), after(100))).toBe("late");
+  });
+
   it("uses the supplier's own dispatch hours without a marketplace deadline", () => {
     expect(dispatchOutcome(record({ shippedAt: after(47) }), after(60))).toBe("on_time");
     expect(dispatchOutcome(record({ shippedAt: after(49) }), after(60))).toBe("late");

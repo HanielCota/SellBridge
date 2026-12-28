@@ -489,4 +489,11 @@ describe("a buyer's request to cancel", () => {
     });
     expect(presented.detail).toContain("antes de pagar o fornecedor");
   });
+
+  it("tells the supplier it may post once Shopee keeps the sale", () => {
+    expect(presentNotification({ ...request, kind: "cancel_refused" })).toMatchObject({
+      title: "Pode postar: o pedido continua valendo",
+      href: "/fornecedor/painel/pedidos?query=2612ABC",
+    });
+  });
 });

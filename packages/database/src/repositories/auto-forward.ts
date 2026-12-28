@@ -16,7 +16,11 @@ import { publicSupplier } from "./sql/sellable.ts";
 
 /** Why a paid order stays with the reseller instead of being forwarded on its own. */
 export type AutoForwardBlocker =
-  "not_paid" | "already_forwarded" | "unlinked_items" | "missing_supplier_email";
+  | "not_paid"
+  | "cancel_requested"
+  | "already_forwarded"
+  | "unlinked_items"
+  | "missing_supplier_email";
 
 export interface AutoForwardCandidate {
   orderId: string;
@@ -76,10 +80,14 @@ async function isForwarded(database: Database, orderId: string): Promise<boolean
 
 async function blockerOf(
   database: Database,
-  order: { id: string; status: string; tenantId: string },
+  order: Pick<typeof orders.$inferSelect, "id" | "status" | "tenantId" | "cancelRequestedAt">,
 ): Promise<AutoForwardBlocker | null> {
   if (order.status !== "paid") {
     return "not_paid";
+  }
+  // Asked again when the marketplace keeps the sale.
+  if (order.cancelRequestedAt !== null) {
+    return "cancel_requested";
   }
   if (await isForwarded(database, order.id)) {
     return "already_forwarded";

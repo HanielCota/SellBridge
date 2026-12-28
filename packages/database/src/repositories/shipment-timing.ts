@@ -81,7 +81,7 @@ export const orderCancelRequested = sql<boolean>`exists (
 )`;
 
 /** The receiving rules' own holds, whether or not the buyer asked to cancel. */
-const receivingHold = sql<PreparationHold | null>`(case
+export const receivingHold = sql<PreparationHold | null>`(case
   when ${orderShipments.status} not in (${STILL_WITH_SUPPLIER}) then null
   when ${ruleCoversParcel(platformSettings.requireReceivingAccountSince)}
     and not ${receivingAccountApproved()} then 'receiving_account'
@@ -178,14 +178,6 @@ const cutoffPostingDate = sql`(case
   )
 end)`;
 
-/**
- * The date the parcel must be posted by: the marketplace's when it sent one, else the one from
- * the marketplace's cutoff while that rule is on. Needs `order_shipments` and `suppliers`.
- */
-export const effectiveDispatchDeadlineAt = sql<Date | null>`coalesce(
-  ${orderShipments.dispatchDeadlineAt}, ${cutoffPostingDate}
-)`.mapWith((value: string | null) => (value === null ? null : new Date(value)));
-
 /** Brazil keeps a fixed -03:00 offset (no daylight saving since 2019), as `period-range` does. */
 const BRAZIL_OFFSET = sql.raw("interval '3 hours'");
 
@@ -194,14 +186,36 @@ export function endOfBrazilDay(column: SQL): SQL<Date | null> {
   return sql<Date | null>`((date_trunc('day', (${column} at time zone 'UTC') - ${BRAZIL_OFFSET}) + interval '1 day' + ${BRAZIL_OFFSET}) at time zone 'UTC')`;
 }
 
-/** When a posting deadline is missed, as `dispatchLateSince` reads it: the time, or a bare date's day. */
+/**
+ * When a posting deadline is missed, as `dispatchLateSince` reads it: the time, or a bare date's
+ * day. `offset 0` makes the database work the deadline out once: without it, the planner repeats
+ * the whole expression (the cutoff's calendar search) in each place that reads it.
+ */
 export function dispatchLateAt(column: SQL): SQL<Date | null> {
-  return sql<Date | null>`(case
-    when ((${column} at time zone 'UTC') - ${BRAZIL_OFFSET})::time = time '00:00'
-    then ${endOfBrazilDay(column)}
-    else ${column}
-  end)`;
+  const deadline = sql`deadline.due_at`;
+  return sql<Date | null>`(
+    select case
+      when ((${deadline} at time zone 'UTC') - ${BRAZIL_OFFSET})::time = time '00:00'
+      then ${endOfBrazilDay(deadline)}
+      else ${deadline}
+    end
+    from (select ${column} as due_at offset 0) as deadline
+  )`;
 }
+
+/**
+ * The date the parcel must be posted by: the marketplace's when it sent one, else the one from
+ * the marketplace's cutoff while that rule is on. A parcel the supplier was told not to post
+ * gains that time, counted from the instant the date would be missed. Needs `order_shipments` and
+ * `suppliers`.
+ */
+export const effectiveDispatchDeadlineAt = sql<Date | null>`(
+  select case
+    when ${orderShipments.dispatchHeldSeconds} = 0 then posting.due_at
+    else ${dispatchLateAt(sql`posting.due_at`)} + ${orderShipments.dispatchHeldSeconds} * interval '1 second'
+  end
+  from (select coalesce(${orderShipments.dispatchDeadlineAt}, ${cutoffPostingDate}) as due_at offset 0) as posting
+)`.mapWith((value: string | null) => (value === null ? null : new Date(value)));
 
 /** Why one parcel waits before the supplier may prepare it, read inside the caller's transaction. */
 export async function findPreparationHold(
@@ -232,17 +246,21 @@ export async function findShippingHold(
   return row?.hold ?? null;
 }
 
+/** The supplier's own hours, plus the time it was told not to post. */
+export const acceptHours = sql<number>`(${suppliers.acceptWithinHours} + ${orderShipments.acceptHeldSeconds} / 3600.0::float8)`;
+export const dispatchHours = sql<number>`(${suppliers.dispatchWithinHours} + ${orderShipments.dispatchHeldSeconds} / 3600.0::float8)`;
+
 /** The supplier's side of the timing: when its times start and its own hours. */
 export const supplierTimingColumns = {
   forwardedAt: supplierClockStartedAt,
   acceptWithinHours: sql<
     number | null
-  >`case when ${suppliers.catalogKind} = 'supplier' then ${suppliers.acceptWithinHours} else null end`.mapWith(
+  >`case when ${suppliers.catalogKind} = 'supplier' then ${acceptHours} else null end`.mapWith(
     Number,
   ),
   dispatchWithinHours: sql<
     number | null
-  >`case when ${suppliers.catalogKind} = 'supplier' then ${suppliers.dispatchWithinHours} else null end`.mapWith(
+  >`case when ${suppliers.catalogKind} = 'supplier' then ${dispatchHours} else null end`.mapWith(
     Number,
   ),
 };
