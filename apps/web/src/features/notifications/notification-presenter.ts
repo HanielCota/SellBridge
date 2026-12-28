@@ -268,6 +268,17 @@ function supplierPaymentDue(event: Extract<NotificationEvent, { kind: "supplier_
   };
 }
 
+/** The supplier missed the deadline: the parcel is cancelled and must not be posted anymore. */
+function parcelLateCancelled(event: Extract<NotificationEvent, { kind: "parcel_late_cancelled" }>) {
+  const search = new URLSearchParams({ tab: "closed", query: event.externalOrderId });
+  return {
+    id: `late-cancelled:${event.entityId}`,
+    title: `Não envie o pedido #${event.externalOrderId}`,
+    detail: "O prazo passou, então cancelamos o envio e o pagamento volta para o revendedor.",
+    href: `/fornecedor/painel/pedidos?${search.toString()}`,
+  };
+}
+
 /** A sale undone after its parcel left: the reseller has nothing to do, the supplier checks it. */
 function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) {
   if (event.viewer === "supplier") {
@@ -397,21 +408,24 @@ function marketplaceFeeRaised(
   };
 }
 
+function sale(event: Extract<NotificationEvent, { kind: "sale" }>) {
+  return {
+    id: `sale:${event.entityId}`,
+    title: `Nova venda de ${formatCents(event.totalCents)}`,
+    // The product says more than the order code; the code is still one click away.
+    detail: `${event.product?.title ?? event.externalOrderId} · ${event.storeName}`,
+    href: `/financeiro/extrato?query=${encodeURIComponent(event.externalOrderId)}`,
+    product: event.product,
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
   // The switch narrows each kind; what is left after it is a support reply.
   switch (event.kind) {
     case "sale":
-      return {
-        ...base,
-        id: `sale:${event.entityId}`,
-        title: `Nova venda de ${formatCents(event.totalCents)}`,
-        // The product says more than the order code; the code is still one click away.
-        detail: `${event.product?.title ?? event.externalOrderId} · ${event.storeName}`,
-        href: `/financeiro/extrato?query=${encodeURIComponent(event.externalOrderId)}`,
-        product: event.product,
-      };
+      return { ...base, ...sale(event) };
     case "listing_error":
       return { ...base, ...listingError(event) };
     case "store_problem":
@@ -447,6 +461,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...orderDelivered(event) };
     case "sale_undone":
       return { ...base, ...saleUndone(event) };
+    case "parcel_late_cancelled":
+      return { ...base, ...parcelLateCancelled(event) };
     case "supplier_payment_due":
       return { ...base, ...supplierPaymentDue(event) };
     case "setup_reminder":

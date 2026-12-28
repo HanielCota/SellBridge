@@ -42,6 +42,10 @@ import {
 } from "./notification-conversation-events.ts";
 import { invoiceStoppedEvents, type InvoiceStoppedEvent } from "./notification-invoice-events.ts";
 import { marketplaceClaimEvents, type MarketplaceClaimEvent } from "./notification-claim-events.ts";
+import {
+  parcelLateCancelledEvents,
+  type ParcelLateCancelledEvent,
+} from "./notification-late-cancelled-events.ts";
 import { listingErrorEvents, type ListingErrorEvent } from "./notification-listing-errors.ts";
 import { buyerQuestionEvents, type BuyerQuestionEvent } from "./notification-question-events.ts";
 import {
@@ -207,6 +211,7 @@ export type NotificationEvent =
   | InvoiceIssuedEvent
   | OrderDeliveredEvent
   | SaleUndoneEvent
+  | ParcelLateCancelledEvent
   | SupplierPaymentDueEvent
   | SetupReminderEvent;
 
@@ -650,6 +655,11 @@ async function recentEvents(
     invoiceIssuedEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     orderDeliveredEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     saleUndoneEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
+    parcelLateCancelledEvents(database, {
+      tenantId: input.tenantId,
+      since: since(),
+      limit: PER_KIND,
+    }),
     marketplaceFeeRaisedEvents(database, {
       tenantId: input.tenantId,
       userId: input.userId,

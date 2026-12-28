@@ -3,6 +3,7 @@ import { schema } from "@sellbridge/database";
 import {
   cancelLateParcel,
   listLateParcels,
+  listNotificationEvents,
   updateShipment,
 } from "@sellbridge/database/repositories";
 import { marketplaceError, type MarketplaceOrder } from "@sellbridge/marketplaces";
@@ -58,10 +59,13 @@ const settlerDependencies = {
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
 let catalog: Awaited<ReturnType<typeof createTestProduct>>;
 let store: Awaited<ReturnType<typeof createTestStore>>;
+/** The supplier's own panel account. */
+let supplierTenant = "";
 const teamUserId = randomUUID();
 
 beforeAll(async () => {
-  tenants = await createTestTenants(database, 1);
+  tenants = await createTestTenants(database, 2);
+  supplierTenant = tenants.ids[1] ?? "";
   catalog = await createTestProduct(database, {
     sku: `LATE-${randomUUID().slice(0, 8)}`,
     title: "Item",
@@ -69,7 +73,7 @@ beforeAll(async () => {
   });
   await database
     .update(schema.suppliers)
-    .set({ contactEmail: "fornecedor@example.com" })
+    .set({ contactEmail: "fornecedor@example.com", organizationId: supplierTenant })
     .where(eq(schema.suppliers.id, catalog.supplierId));
   store = await createTestStore(environment, tenants.first);
   await connectTestAsaasAccount(database, catalog.supplierId);
@@ -80,6 +84,13 @@ beforeAll(async () => {
     emailVerified: true,
     createdAt: NOW,
     updatedAt: NOW,
+  });
+  await database.insert(schema.member).values({
+    id: randomUUID(),
+    organizationId: supplierTenant,
+    userId: teamUserId,
+    role: "owner",
+    createdAt: NOW,
   });
 });
 
@@ -205,6 +216,34 @@ describe.each(ACCOUNT_KINDS)("a paid parcel not shipped in time, %s account", (k
         ),
       );
     expect(event).toEqual({ actor: "SellBridge", note: LATE_CANCEL_NOTE });
+  });
+
+  it("tells the supplier not to ship it, on the bell and by push", async () => {
+    const parcel = await lateParcel(kind);
+
+    await runRound();
+
+    const { events } = await listNotificationEvents(database, {
+      tenantId: supplierTenant,
+      userId: teamUserId,
+      reviewableSince: NOW,
+    });
+    expect(events).toContainEqual(
+      expect.objectContaining({ kind: "parcel_late_cancelled", entityId: parcel.shipmentId }),
+    );
+    const pushes = await database
+      .select({ content: schema.notificationDeliveries.content })
+      .from(schema.notificationDeliveries)
+      .where(
+        and(
+          eq(schema.notificationDeliveries.tenantId, supplierTenant),
+          eq(
+            schema.notificationDeliveries.dedupeKey,
+            `shipment:${parcel.shipmentId}:late_cancelled`,
+          ),
+        ),
+      );
+    expect(pushes).toHaveLength(1);
   });
 
   it("stays with the supplier until 24 hours after the deadline", async () => {
