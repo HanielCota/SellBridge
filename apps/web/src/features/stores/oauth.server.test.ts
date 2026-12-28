@@ -74,7 +74,8 @@ vi.mock("@/lib/server/queues", () => ({
   enqueueStoreOrderCatchUp: mocks.enqueueStoreOrderCatchUp,
 }));
 
-const { handleOAuthCallback, handleOAuthStart, orderCatchUpSince } = await import("./oauth.server");
+const { handleOAuthCallback, handleOAuthStart } = await import("./oauth.server");
+const { orderCatchUpSince } = await import("./save-connected-store.server");
 
 const SHOP = { externalShopId: "ml-123", shopName: "Loja do Vendedor" };
 

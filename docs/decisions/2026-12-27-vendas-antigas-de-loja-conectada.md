@@ -3,7 +3,7 @@
 **Decisão:** a data da primeira conexão decide se a venda entra; a situação do envio no marketplace decide se ela vai sozinha ao fornecedor.
 
 - **Venda anterior à primeira conexão** (`store_connections.connected_at`, que não muda ao reconectar): não entra, mesmo que mude depois ou ainda não tenha sido enviada. A que já estava gravada continua na lista, mas não é encaminhada sozinha.
-- **Venda do intervalo em que a loja ficou fora:** entra ao reconectar, tenha a loja perdido o acesso ou sido desconectada pelo revendedor. A busca volta até 30 dias, nunca antes da primeira conexão.
+- **Venda do intervalo em que a loja ficou fora:** entra ao reconectar, tenha a loja perdido o acesso ou sido desconectada pelo revendedor. A busca volta até 30 dias, nunca antes da primeira conexão, e vale também para a loja reconectada pela Loja Pronta.
 - **Antes de todo encaminhamento automático** o worker pergunta ao marketplace onde está o pacote:
   - ninguém mexeu: vai ao fornecedor, uma vez só;
   - etiqueta já gerada: fica para o revendedor, que ainda pode encaminhar;
