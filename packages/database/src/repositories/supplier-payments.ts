@@ -620,6 +620,7 @@ const ONCE_PAID_STATUSES: readonly ShipmentPaymentStatus[] = [
 ];
 
 const FAILED_ATTEMPT_STATUSES: readonly ShipmentPaymentStatus[] = ["rejected", "cancelled"];
+
 /**
  * A buyer may retry on the same checkout after a failed attempt: that newer attempt, while still
  * open or under review, must take the parcel's place so the lock against a second checkout holds.
