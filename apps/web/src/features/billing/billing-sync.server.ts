@@ -53,6 +53,7 @@ export async function readSubscriptionState(
     charges,
     graceDays: environment.BILLING_PAST_DUE_GRACE_DAYS,
     prepaidUntil: input.prepaidUntil,
+    now: new Date(),
   });
   return { subscription, charges, state };
 }

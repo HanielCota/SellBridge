@@ -24,7 +24,7 @@ import {
 import { upsertStoreConnection } from "./stores.ts";
 
 const database = createTestDatabase();
-const RULES = { transition: null };
+const RULES = { transition: null, pastDueGraceDays: 5 };
 const cleanups: Array<() => Promise<void>> = [];
 
 afterAll(async () => {

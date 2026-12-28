@@ -11,7 +11,7 @@ import {
 
 const database = createTestDatabase();
 /** Billing on with no launch transition. */
-const RULES = { transition: null };
+const RULES = { transition: null, pastDueGraceDays: 5 };
 const DAY = 86_400_000;
 
 let tenants: Awaited<ReturnType<typeof createTestTenantPair>>;

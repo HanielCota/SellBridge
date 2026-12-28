@@ -22,6 +22,7 @@ import {
   courtesyBillingPlan,
   ENTRY_BILLING_PLAN,
   isBillingPlanId,
+  isLateSubscription,
   type BillingPlan,
   type BillingPlanId,
 } from "@sellbridge/shared/billing";
@@ -85,7 +86,8 @@ async function liveAccount(tenantId: string): Promise<BillingAccount> {
   if (account === null || !isLive(account) || account.subscriptionId === null) {
     throw conflictError("Você ainda não tem uma assinatura ativa.");
   }
-  if (account.status === "past_due") {
+  // Past the due day a change has no paid month left to be priced on: a bigger plan would be free.
+  if (isLateSubscription(account, new Date())) {
     throw conflictError("Pague a mensalidade em aberto antes de mudar a assinatura.");
   }
   return account;
