@@ -691,6 +691,32 @@ describe("an Asaas card dispute", () => {
   });
 });
 
+async function payAgain(paymentId: string) {
+  return applyProviderPayment(database, {
+    paymentId,
+    providerPaymentId: `pay_second_${randomUUID()}`,
+    status: "approved",
+    paymentMethod: "PIX",
+    approvedAt: new Date(),
+  });
+}
+
+describe("a second paid charge", () => {
+  it.each(["refunded", "charged_back"] as const)(
+    "is a duplicate that keeps the first charge on record once that one was %s",
+    async (status) => {
+      const { paymentId, chargeId } = await paidParcel("asaas");
+      const first = { paymentId, providerPaymentId: chargeId, paymentMethod: "CREDIT_CARD" };
+      await applyProviderPayment(database, { ...first, status, approvedAt: null });
+
+      const outcome = await payAgain(paymentId);
+
+      expect(outcome?.kind).toBe("duplicate");
+      expect(outcome?.payment).toMatchObject({ status, providerPaymentId: chargeId });
+    },
+  );
+});
+
 async function openCheckout(orderStatus: (typeof orders.$inferSelect)["status"]) {
   const shipmentId = await forwardedShipmentId();
   const payment = await startShipmentPayment(database, {

@@ -1046,6 +1046,27 @@ describe("applyAsaasCharge", () => {
     );
   });
 
+  test("asks the team to give back the second charge when the first was refunded", async () => {
+    mocks.findPayment.mockResolvedValue(parcel({ status: "refunded" }));
+    mocks.listCheckouts.mockResolvedValue([
+      { preferenceId: "pay_2", amountCents: 10_000, platformFeeCents: 100, payerFeeCents: 0 },
+    ]);
+    mocks.apply.mockResolvedValue({
+      kind: "duplicate",
+      payment: parcel({ status: "refunded" }),
+    });
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+
+    await applyAsaasCharge(context, { account, charge: charge({ id: "pay_2" }) });
+
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.duplicate_payment",
+      expect.objectContaining({
+        reason: expect.stringContaining("Devolva este segundo pagamento") as unknown,
+      }),
+    );
+  });
+
   // Regression: a second charge left the parcel unchanged but still wrote its own guarantee and
   // fee over the ones of the charge the parcel was paid with.
   test("keeps the guarantee and fee of the parcel's own charge when another charge is read", async () => {

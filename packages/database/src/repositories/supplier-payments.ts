@@ -553,7 +553,8 @@ export type ProviderPaymentOutcome =
  * row changes only when the status does, a paid parcel never goes back to pending or rejected,
  * and the first approval's date is kept. Once a payment is attached, another payment takes its
  * place by being approved, or by still being open or under review after a failed attempt; a second
- * approval of a paid parcel is a duplicate charge, reported and never recorded over the first.
+ * approval of a parcel paid before (refunded or disputed since included) is a duplicate charge,
+ * reported and never recorded over the first.
  */
 export async function applyProviderPayment(
   database: Database,
@@ -576,7 +577,7 @@ export async function applyProviderPayment(
   }
   const attached = current.providerPaymentId;
   if (attached !== null && attached !== input.providerPaymentId) {
-    if (input.status === "approved" && current.status === "approved") {
+    if (input.status === "approved" && ONCE_PAID_STATUSES.includes(current.status)) {
       return { kind: "duplicate", payment: current };
     }
     if (input.status !== "approved" && !replacesUnpaidAttempt(current.status, input.status)) {
@@ -609,7 +610,12 @@ export async function applyProviderPayment(
   return { kind: "applied", payment: row };
 }
 
-const FAILED_ATTEMPT_STATUSES: readonly ShipmentPaymentStatus[] = ["rejected", "cancelled"];
+/** The recorded charge took the reseller's money, whatever happened to it since. */
+const ONCE_PAID_STATUSES: readonly ShipmentPaymentStatus[] = [
+  "approved",
+  "refunded",
+  "charged_back",
+];
 
 /**
  * A buyer may retry on the same checkout after a failed attempt: that newer attempt, while still
