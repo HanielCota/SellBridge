@@ -201,6 +201,28 @@ export function refundedCents(charge: AsaasPayment): number {
     .reduce((total, refund) => total + centsFromAsaasValue(refund.value ?? 0), 0);
 }
 
+/**
+ * What Asaas already did about giving the whole charge back: nothing, all of it (done or on its
+ * way), only a part, or a refund somebody denied. Only "none" may be asked without a second look.
+ */
+export type RefundStanding = "none" | "whole" | "part" | "denied";
+
+/** A refund listed without its value counts as the whole charge: never asked again by mistake. */
+export function refundStanding(charge: AsaasPayment): RefundStanding {
+  if (charge.status === "REFUNDED" || REFUNDING_STATUSES.has(charge.status)) {
+    return "whole";
+  }
+  const refunds = charge.refunds ?? [];
+  const standing = refunds.filter((refund) => refund.status !== "CANCELLED");
+  if (standing.length === 0) {
+    return refunds.length === 0 ? "none" : "denied";
+  }
+  const isWhole =
+    standing.some((refund) => refund.value === null || refund.value === undefined) ||
+    refundedCents(charge) >= centsFromAsaasValue(charge.value);
+  return isWhole ? "whole" : "part";
+}
+
 /** SellBridge's share in the charge's split, in cents (zero when it has none). */
 export function platformShareCents(charge: AsaasPayment, walletId: string): number {
   const share = (charge.split ?? []).find((entry) => entry.walletId === walletId);

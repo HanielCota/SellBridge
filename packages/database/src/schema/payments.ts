@@ -160,6 +160,11 @@ export const shipmentPayments = pgTable(
      */
     refundReason: text().$type<ShipmentPaymentRefundReason>(),
     refundRequestedAt: timestamp({ withTimezone: true }),
+    /**
+     * Asaas only: the last time the refund was sent. Claimed in one update right before the call,
+     * so two rounds never send it twice; `refundRequestedAt` keeps the first time.
+     */
+    refundAskedAt: timestamp({ withTimezone: true }),
     /** The provider refused the refund for good: the team takes it from here. */
     refundFailedAt: timestamp({ withTimezone: true }),
     refundError: text(),

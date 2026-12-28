@@ -8,7 +8,7 @@ const mocks = vi.hoisted(() => ({
   saveProviderFee: vi.fn<(...input: unknown[]) => Promise<void>>(),
   markReleased: vi.fn<(...input: unknown[]) => Promise<void>>(),
   claimRelease: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
-  requestRefund: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
+  claimRefund: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
   markRefundFailed: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
   markError: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
   savePreference: vi.fn<(...input: unknown[]) => Promise<void>>(),
@@ -27,8 +27,8 @@ vi.mock("@sellbridge/database/repositories", () => ({
   saveShipmentPaymentProviderFee: mocks.saveProviderFee,
   markEscrowReleased: mocks.markReleased,
   claimEscrowRelease: mocks.claimRelease,
-  requestShipmentPaymentRefund: mocks.requestRefund,
-  markShipmentPaymentRefundFailed: mocks.markRefundFailed,
+  claimPaymentRefund: mocks.claimRefund,
+  markPaymentRefundRefused: mocks.markRefundFailed,
   markSupplierPaymentAccountError: mocks.markError,
   savePaymentPreference: mocks.savePreference,
   releaseShipmentPaymentReservation: mocks.releaseReservation,
@@ -144,6 +144,7 @@ function parcel(overrides: Partial<ShipmentPayment> = {}): ShipmentPayment {
     checkedAt: null,
     refundReason: null,
     refundRequestedAt: null,
+    refundAskedAt: null,
     refundFailedAt: null,
     refundError: null,
     refundHeldAt: null,
@@ -245,10 +246,11 @@ describe("settleHeldPayment", () => {
   });
 
   test("refunds the reseller from the held money when the parcel was cancelled", async () => {
-    mocks.requestRefund.mockResolvedValue(
-      parcel({ refundRequestedAt: NOW, refundReason: "cancelled" }),
-    );
-    replies = [{ status: 200, body: charge({ status: "REFUNDED" }) }];
+    mocks.claimRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: charge() },
+      { status: 200, body: charge({ status: "REFUNDED" }) },
+    ];
 
     const outcome = await settleHeldPayment(context, {
       account,
@@ -258,6 +260,7 @@ describe("settleHeldPayment", () => {
 
     expect(outcome).toEqual({ kind: "refund_requested", reason: "cancelled" });
     expect(requests).toEqual([
+      { method: "GET", path: "/v3/payments/pay_1", body: null },
       {
         method: "POST",
         path: "/v3/payments/pay_1/refund",
@@ -269,7 +272,8 @@ describe("settleHeldPayment", () => {
   test("does not ask for a refund again right after the first request", async () => {
     const askedAt = new Date(NOW.getTime() - 5 * 60 * 1000);
     const alreadyAsked = parcel({ refundRequestedAt: askedAt, refundReason: "cancelled" });
-    mocks.requestRefund.mockResolvedValue(alreadyAsked);
+    mocks.claimRefund.mockResolvedValue(false);
+    replies = [{ status: 200, body: charge() }];
 
     const outcome = await settleHeldPayment(context, {
       account,
@@ -278,12 +282,75 @@ describe("settleHeldPayment", () => {
     });
 
     expect(outcome).toEqual({ kind: "kept", action: "refund" });
-    expect(requests).toHaveLength(0);
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test.each([
+    ["was already made in full in Asaas", [{ status: "DONE", value: 100 }]],
+    ["is already on its way in Asaas", [{ status: "PENDING", value: 100 }]],
+    ["is listed without its value", [{ status: "DONE" }]],
+  ])("never asks for a refund that %s", async (_case, refunds) => {
+    replies = [{ status: 200, body: charge({ refunds }) }];
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: held({ shipmentStatus: "cancelled" }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "kept", action: "refund" });
+    expect(mocks.claimRefund).not.toHaveBeenCalled();
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+  });
+
+  test.each([
+    ["a part was already given back", null, [{ status: "DONE", value: 60 }], "uma parte dos"],
+    [
+      "the refund it asked for was denied",
+      new Date(NOW.getTime() - 2 * 60 * 60 * 1000),
+      [{ status: "CANCELLED", value: 100 }],
+      "foi negada ou cancelada",
+    ],
+  ])("hands the refund to the team when %s", async (_case, refundAskedAt, refunds, words) => {
+    mocks.markRefundFailed.mockResolvedValue(true);
+    const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
+    replies = [{ status: 200, body: charge({ refunds }) }];
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: held({ payment: parcel({ refundAskedAt }), shipmentStatus: "cancelled" }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "refund_refused" });
+    expect(requests.map((request) => request.method)).toEqual(["GET"]);
+    expect(errors).toHaveBeenCalledWith(
+      "asaas.refund_refused",
+      expect.objectContaining({ reason: expect.stringContaining(words) }),
+    );
+  });
+
+  test("asks for the refund when only an older one, from before SellBridge asked, was denied", async () => {
+    mocks.claimRefund.mockResolvedValue(true);
+    const denied = charge({ refunds: [{ status: "CANCELLED", value: 100 }] });
+    replies = [
+      { status: 200, body: denied },
+      { status: 200, body: denied },
+    ];
+
+    const outcome = await settleHeldPayment(context, {
+      account,
+      held: held({ shipmentStatus: "cancelled" }),
+      now: NOW,
+    });
+
+    expect(outcome).toEqual({ kind: "refund_requested", reason: "cancelled" });
   });
 
   test("asks the refund again next round when Asaas only asked to wait", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
+    mocks.claimRefund.mockResolvedValue(true);
     replies = [
+      { status: 200, body: charge() },
       {
         status: 400,
         body: {
@@ -310,11 +377,12 @@ describe("settleHeldPayment", () => {
   });
 
   test("hands a Pix refund Asaas refuses for lack of free balance to the team, with the deadline", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
+    mocks.claimRefund.mockResolvedValue(true);
     mocks.markRefundFailed.mockResolvedValue(true);
     // What Asaas answers for a Pix whose fee and split left the account (sandbox, 20/11/2026).
     const refusal = "Não é possível efetuar o estorno pois não há saldo suficiente.";
     replies = [
+      { status: 200, body: charge() },
       { status: 400, body: { errors: [{ code: "invalid_action", description: refusal }] } },
     ];
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -338,9 +406,10 @@ describe("settleHeldPayment", () => {
   });
 
   test("asks the team to give back the whole charge, the fee the reseller paid on top included", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW, payerFeeCents: 99 }));
+    mocks.claimRefund.mockResolvedValue(true);
     mocks.markRefundFailed.mockResolvedValue(true);
     replies = [
+      { status: 200, body: charge() },
       { status: 400, body: { errors: [{ code: "invalid_action", description: "Sem saldo." }] } },
     ];
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -360,9 +429,10 @@ describe("settleHeldPayment", () => {
   });
 
   test("gives the team the last whole day before Asaas releases the money", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
+    mocks.claimRefund.mockResolvedValue(true);
     mocks.markRefundFailed.mockResolvedValue(true);
     replies = [
+      { status: 200, body: charge() },
       { status: 400, body: { errors: [{ code: "invalid_action", description: "Sem saldo." }] } },
     ];
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -382,9 +452,10 @@ describe("settleHeldPayment", () => {
   });
 
   test("gives the team no date while Asaas reported no guarantee for the payment", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW }));
+    mocks.claimRefund.mockResolvedValue(true);
     mocks.markRefundFailed.mockResolvedValue(true);
     replies = [
+      { status: 200, body: charge() },
       { status: 400, body: { errors: [{ code: "invalid_action", description: "Sem saldo." }] } },
     ];
     const errors = vi.spyOn(logger, "error").mockImplementation(() => {});
@@ -406,8 +477,11 @@ describe("settleHeldPayment", () => {
   });
 
   test("follows the team's refund for a held payment", async () => {
-    mocks.requestRefund.mockResolvedValue(parcel({ refundRequestedAt: NOW, refundReason: "team" }));
-    replies = [{ status: 200, body: charge({ status: "REFUNDED" }) }];
+    mocks.claimRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: charge() },
+      { status: 200, body: charge({ status: "REFUNDED" }) },
+    ];
 
     const outcome = await settleHeldPayment(context, {
       account,
@@ -449,7 +523,7 @@ describe("settleHeldPayment", () => {
       "asaas.held_payment_needs_decision",
       expect.objectContaining({ shipmentPaymentId: PAYMENT_ID }),
     );
-    expect(mocks.requestRefund).not.toHaveBeenCalled();
+    expect(mocks.claimRefund).not.toHaveBeenCalled();
     expect(requests).toHaveLength(0);
   });
 
@@ -1770,10 +1844,11 @@ describe("a supplier's own Asaas account", () => {
   });
 
   test("refunds a cancelled direct payment with the supplier's own key", async () => {
-    mocks.requestRefund.mockResolvedValue(
-      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
-    );
-    replies = [{ status: 200, body: charge({ status: "REFUNDED", escrow: null }) }];
+    mocks.claimRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: charge() },
+      { status: 200, body: charge({ status: "REFUNDED", escrow: null }) },
+    ];
 
     const outcome = await settleHeldPayment(context, {
       account: ownAccount,
@@ -1782,16 +1857,15 @@ describe("a supplier's own Asaas account", () => {
     });
 
     expect(outcome).toEqual({ kind: "refund_requested", reason: "cancelled" });
-    expect(requestKeys).toEqual(["own-key"]);
+    expect(new Set(requestKeys)).toEqual(new Set(["own-key"]));
   });
 
   test("hands the team a refused refund of a direct payment, saying the money was never held", async () => {
     const error = vi.spyOn(logger, "error").mockImplementation(() => undefined);
-    mocks.requestRefund.mockResolvedValue(
-      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
-    );
+    mocks.claimRefund.mockResolvedValue(true);
     mocks.markRefundFailed.mockResolvedValue(true);
     replies = [
+      { status: 200, body: charge() },
       {
         status: 400,
         body: { errors: [{ code: "invalid_action", description: "Saldo insuficiente." }] },
@@ -1813,10 +1887,11 @@ describe("a supplier's own Asaas account", () => {
 
   test("marks the own account in error when Asaas refuses the supplier's key", async () => {
     vi.spyOn(logger, "error").mockImplementation(() => undefined);
-    mocks.requestRefund.mockResolvedValue(
-      parcel({ ...direct, refundRequestedAt: NOW, refundReason: "cancelled" }),
-    );
-    replies = [{ status: 401, body: {} }];
+    mocks.claimRefund.mockResolvedValue(true);
+    replies = [
+      { status: 200, body: charge() },
+      { status: 401, body: {} },
+    ];
 
     await settleHeldPayment(context, {
       account: ownAccount,

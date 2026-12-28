@@ -579,6 +579,7 @@ function cancelledPaidParcel(afterAccept: boolean, payment: Record<string, unkno
       paymentMethod: "PIX",
       refundReason: null,
       refundRequestedAt: null,
+      refundAskedAt: null,
       refundFailedAt: null,
       refundHeldAt: null,
       releasedAt: null,

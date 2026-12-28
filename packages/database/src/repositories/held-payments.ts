@@ -1,5 +1,6 @@
 import type { ReturnReview } from "@sellbridge/shared/escrow-release";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
+import type { ShipmentPaymentRefundReason } from "@sellbridge/shared/shipment-payments";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
@@ -251,6 +252,73 @@ export async function claimEscrowRelease(
     )
     .returning({ id: shipmentPayments.id });
   return claimed.length > 0;
+}
+
+/**
+ * Claims the refund of a parcel's whole payment, so it is asked of Asaas once. A claim older than
+ * `retryAfterInMs` may be made again: the caller reads the charge first, so by then Asaas would
+ * already list the refund. False when the money went back, was released, is being released, or
+ * the refund was already refused or just asked.
+ */
+export async function claimPaymentRefund(
+  database: Database,
+  input: {
+    paymentId: string;
+    reason: ShipmentPaymentRefundReason;
+    now: Date;
+    retryAfterInMs: number;
+  },
+): Promise<boolean> {
+  const staleBefore = new Date(input.now.getTime() - input.retryAfterInMs);
+  const claimed = await database
+    .update(shipmentPayments)
+    .set({
+      refundReason: sql`coalesce(${shipmentPayments.refundReason}, ${input.reason})`,
+      refundRequestedAt: sql`coalesce(${shipmentPayments.refundRequestedAt}, ${input.now.toISOString()}::timestamptz)`,
+      refundAskedAt: input.now,
+    })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "approved"),
+        isNull(shipmentPayments.releasedAt),
+        isNull(shipmentPayments.refundFailedAt),
+        or(
+          isNull(shipmentPayments.releaseRequestedAt),
+          lt(shipmentPayments.releaseRequestedAt, staleBefore),
+        ),
+        or(isNull(shipmentPayments.refundAskedAt), lt(shipmentPayments.refundAskedAt, staleBefore)),
+      ),
+    )
+    .returning({ id: shipmentPayments.id });
+  return claimed.length > 0;
+}
+
+/**
+ * Asaas refused the refund for good, or its state there needs a person. Keeps when and why the
+ * refund was first wanted. True only the first time, so the team is told once.
+ */
+export async function markPaymentRefundRefused(
+  database: Database,
+  input: { paymentId: string; reason: ShipmentPaymentRefundReason; error: string; now: Date },
+): Promise<boolean> {
+  const marked = await database
+    .update(shipmentPayments)
+    .set({
+      refundReason: sql`coalesce(${shipmentPayments.refundReason}, ${input.reason})`,
+      refundRequestedAt: sql`coalesce(${shipmentPayments.refundRequestedAt}, ${input.now.toISOString()}::timestamptz)`,
+      refundFailedAt: input.now,
+      refundError: input.error,
+    })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "approved"),
+        isNull(shipmentPayments.refundFailedAt),
+      ),
+    )
+    .returning({ id: shipmentPayments.id });
+  return marked.length > 0;
 }
 
 /** Asaas confirmed the guarantee ended with the money going to the supplier. */
