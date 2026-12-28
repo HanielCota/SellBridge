@@ -133,10 +133,11 @@ test("a nota parada aparece para o fornecedor em Com problema e para o revendedo
 
   await gotoHydrated(page, "/fornecedor/painel");
   await page.getByRole("button", { name: /^Notificações/ }).click();
-  await expect(
-    page.getByText(`Nota fiscal com problema no pedido #${sale.externalOrderId}`),
-  ).toBeVisible();
-  await page.keyboard.press("Escape");
+  await page.getByText(`Nota fiscal com problema no pedido #${sale.externalOrderId}`).click();
+  // The notice opens its own order: the tab's profile must not be glued to the tab.
+  await expect(page).toHaveURL(/tab=problem(&|$)/);
+  await expect(orderRow(page, sale.externalOrderId)).toBeVisible();
+  await gotoHydrated(page, "/fornecedor/painel");
   await page.getByRole("link", { name: /1 nota fiscal com problema/ }).click();
   await expect(page).toHaveURL(/tab=problem/);
   await expect(page.getByText("Nota fiscal com problema").filter({ visible: true })).toBeVisible();

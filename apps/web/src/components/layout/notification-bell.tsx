@@ -19,6 +19,7 @@ import {
 import { Icon, type IconData } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { splitHref } from "@/lib/split-href";
 import { cn } from "@/lib/utils";
 import { Popover, Tabs } from "radix-ui";
 import { useState } from "react";
@@ -180,7 +181,7 @@ function NotificationRow({
   return (
     <li>
       <Link
-        to={notification.href}
+        {...splitHref(notification.href)}
         onClick={onNavigate}
         className="flex gap-3 rounded-xl p-3 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:row-lift"
       >
