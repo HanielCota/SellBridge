@@ -18,6 +18,7 @@
 **Consequências:**
 
 - O encaminhamento da Shopee, que usava só o endereço guardado, agora faz uma leitura do pedido e precisa da loja com acesso. Sem acesso ele tenta de novo por cerca de meia hora; depois, a reconexão pede outra vez.
+- Envio do Mercado Livre parado depois de pronto (`stale_ready_to_ship`, que vem sem dizer se a etiqueta saiu) fica para o revendedor.
 - Situação de envio que o código não conhece conta como "ninguém mexeu", para não travar vendas normais.
 
 **Descartado:** barrar a venda antiga dentro de `upsertMarketplaceOrder` (a regra é da chegada pelo marketplace, não de toda gravação) e pedir ao revendedor que confirme cada venda antiga (dependeria de um passo manual).

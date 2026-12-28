@@ -108,4 +108,29 @@ describe("Mercado Livre parcel stage before the sale is forwarded", () => {
 
     expect(saleParcelStage(status, substatus)).toBe(expected);
   });
+
+  it.each([
+    "in_plp",
+    "packed",
+    "on_route_to_pickup",
+    "picking_up",
+    "authorized_by_carrier",
+    "in_transit",
+    "rejected_in_hub",
+    "stale",
+    "claimed_me",
+  ])("counts a ready parcel already %s as handled", (substatus) => {
+    expect(saleParcelStage("ready_to_ship", substatus)).toBe("handled");
+  });
+
+  it("counts a parcel stalled after it was ready as handled, though it has no substatus", () => {
+    expect(saleParcelStage("stale_ready_to_ship", null)).toBe("handled");
+  });
+
+  it.each(["invoice_pending", "delayed", "looking_for_driver"])(
+    "keeps a ready parcel still %s waiting for the supplier",
+    (substatus) => {
+      expect(saleParcelStage("ready_to_ship", substatus)).toBe("waiting");
+    },
+  );
 });

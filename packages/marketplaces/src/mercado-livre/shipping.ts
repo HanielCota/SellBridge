@@ -117,8 +117,9 @@ export function shipmentTrackingStatus(
 }
 
 /**
- * `ready_to_ship` substatuses that come after the label was issued. One this list does not know
- * counts as still waiting. Source: `GET /shipment_statuses`, gerenciamento-de-envios.
+ * `ready_to_ship` substatuses that come after the label was issued, or that say the parcel stalled
+ * after it was ready. One this list does not know counts as still waiting. Source:
+ * `GET /shipment_statuses`, gerenciamento-de-envios.
  */
 const HANDLED_SUBSTATUSES = new Set([
   "printed",
@@ -128,13 +129,23 @@ const HANDLED_SUBSTATUSES = new Set([
   "dropped_off",
   "in_hub",
   "in_packing_list",
+  "in_plp",
+  "packed",
+  "on_route_to_pickup",
+  "picking_up",
+  "authorized_by_carrier",
+  "in_transit",
+  "rejected_in_hub",
+  "stale",
+  "claimed_me",
 ]);
 
 /** The order stays "paid" on Mercado Livre after it ships: only the shipment tells. */
 export function saleParcelStage(status: string, substatus: string | null): SaleParcelStage {
   const tracking = shipmentTrackingStatus(status, substatus);
   if (tracking === "shipped" || tracking === "delivered") return tracking;
-  if (tracking !== null) return "handled";
+  // Stalled parcels come without a substatus: with the label unknown, a person decides.
+  if (tracking !== null || status === "stale_ready_to_ship") return "handled";
   const labelIssued =
     status === "ready_to_ship" && substatus !== null && HANDLED_SUBSTATUSES.has(substatus);
   return labelIssued ? "handled" : "waiting";
