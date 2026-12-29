@@ -5,10 +5,12 @@ export type MoneyProblemState =
   | { kind: "manual_refund"; amountCents: number; refunded: boolean }
   | { kind: "held_payment"; amountCents: number; decidable: boolean }
   /** A paid parcel not shipped in time, before anybody gave the money back. */
-  | { kind: "late_parcel"; amountCents: number; waiting: boolean };
+  | { kind: "late_parcel"; amountCents: number; waiting: boolean }
+  /** The same parcel while the marketplace decides on the buyer's request to cancel. */
+  | { kind: "cancel_review"; amountCents: number };
 
 interface TeamRefundRead {
-  state: "late" | "refused" | "asked" | "refunded";
+  state: "late" | "cancel_review" | "refused" | "asked" | "refunded";
   amountCents: number;
 }
 
@@ -19,6 +21,9 @@ function teamRefundState(refund: TeamRefundRead | null): MoneyProblemState {
   const { amountCents, state } = refund;
   if (state === "late") {
     return { kind: "late_parcel", amountCents, waiting: true };
+  }
+  if (state === "cancel_review") {
+    return { kind: "cancel_review", amountCents };
   }
   return { kind: "manual_refund", amountCents, refunded: state === "refunded" };
 }
@@ -67,6 +72,9 @@ function moneyStillWaits(state: MoneyProblemState): boolean {
   if (state.kind === "manual_refund") {
     return !state.refunded;
   }
+  if (state.kind === "cancel_review") {
+    return true;
+  }
   return state.kind === "late_parcel" ? state.waiting : state.decidable;
 }
 
@@ -93,6 +101,13 @@ export function moneyResolveConfirmation(state: MoneyProblemState): ResolveConfi
       confirmLabel: "Marcar como resolvido sem devolver",
     };
   }
+  if (state.kind === "cancel_review") {
+    return {
+      title: "Resolver antes de a Shopee decidir?",
+      description: `A Shopee ainda não decidiu o cancelamento, e os ${amount} não voltaram ao revendedor. Marcando como resolvido, o pagamento sai da lista de problemas em aberto.`,
+      confirmLabel: "Marcar como resolvido sem esperar",
+    };
+  }
   return {
     title: "Resolver sem decidir o pagamento?",
     description: `Ninguém escolheu ainda se os ${amount} guardados voltam ao revendedor ou vão ao fornecedor. Marcando como resolvido, o pagamento sai da lista de problemas em aberto sem decisão.`,
@@ -110,6 +125,9 @@ export function moneyResolveHint(state: MoneyProblemState): string | null {
   }
   if (state.kind === "late_parcel") {
     return "Devolva pelo botão acima ou, se o fornecedor já enviou, marque como resolvido.";
+  }
+  if (state.kind === "cancel_review") {
+    return "Espere a decisão da Shopee: é ela que diz se o dinheiro volta.";
   }
   return "Escolha acima para onde vai o dinheiro; depois marque como resolvido.";
 }

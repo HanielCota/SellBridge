@@ -1,5 +1,6 @@
 import {
   cancelLateParcel,
+  findLateParcelInReview,
   findManualRefundCase,
   findShipmentPayment,
   isRefundRetryable,
@@ -14,9 +15,10 @@ import { database } from "@/lib/server/database";
 
 /**
  * Where the refund of one parcel stands for the team: "late" (paid, not shipped in time, nobody
- * decided), "refused" (Asaas said no), "asked" (on its way) or "refunded" (Asaas confirmed).
+ * decided), "cancel_review" (late, but the marketplace is deciding on the buyer's request to
+ * cancel), "refused" (Asaas said no), "asked" (on its way) or "refunded" (Asaas confirmed).
  */
-export type TeamRefundState = "late" | "refused" | "asked" | "refunded";
+export type TeamRefundState = "late" | "cancel_review" | "refused" | "asked" | "refunded";
 
 export interface TeamRefundView {
   readonly shipmentPaymentId: string;
@@ -25,7 +27,7 @@ export interface TeamRefundView {
   readonly orderNumber: string;
   readonly resellerName: string;
   readonly supplierName: string;
-  /** Since when the refund is due, refused or asked (ISO); null once Asaas confirmed it. */
+  /** Since when the refund is due, held, refused or asked (ISO); null once Asaas confirmed it. */
   readonly since: string | null;
   /** The button is there: a late parcel, or a refusal that may be asked again. */
   readonly actionable: boolean;
@@ -34,6 +36,8 @@ export interface TeamRefundView {
 }
 
 const GONE_MESSAGE = "Pagamento não encontrado. Volte à lista e abra de novo.";
+const CANCEL_REVIEW_MESSAGE =
+  "O comprador pediu para cancelar e a Shopee ainda não decidiu. Espere a decisão dela antes de devolver o dinheiro.";
 const ALREADY_DECIDED_MESSAGE =
   "Este envio já saiu, já foi cancelado ou o dinheiro já está voltando. Atualize a página para ver como ficou.";
 
@@ -55,7 +59,11 @@ async function standingOf(
     return { state: "asked", since: payment.refundRequestedAt ?? payment.teamDecisionAt };
   }
   const [late] = await listLateParcels(database, { now, paymentId: payment.id });
-  return late === undefined ? null : { state: "late", since: late.dueAt };
+  if (late !== undefined) {
+    return { state: "late", since: late.dueAt };
+  }
+  const inReviewSince = await findLateParcelInReview(database, { now, paymentId: payment.id });
+  return inReviewSince === null ? null : { state: "cancel_review", since: inReviewSince };
 }
 
 /** The refund panel of one payment, or null when there is nothing to give back. */
@@ -122,7 +130,8 @@ export async function refundByTeam(input: {
         cancellation: { by: "team", userId: input.userId },
       });
   if (!recorded) {
-    throw conflictError(ALREADY_DECIDED_MESSAGE);
+    const inReviewSince = await findLateParcelInReview(database, { now, paymentId });
+    throw conflictError(inReviewSince === null ? ALREADY_DECIDED_MESSAGE : CANCEL_REVIEW_MESSAGE);
   }
   logger.info("asaas.team_refund_recorded", { shipmentPaymentId: paymentId, retry: wasRefused });
   return loadTeamRefund(paymentId, input.role);

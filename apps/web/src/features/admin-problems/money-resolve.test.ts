@@ -58,7 +58,7 @@ describe("moneyResolveHint", () => {
   });
 });
 
-function lateParcelState(state: "late" | "asked" | "refunded" | null) {
+function lateParcelState(state: "late" | "cancel_review" | "asked" | "refunded" | null) {
   return moneyStateOf({
     manualRefund: null,
     heldPayment: null,
@@ -69,6 +69,7 @@ function lateParcelState(state: "late" | "asked" | "refunded" | null) {
 describe("the resolve button of a paid parcel not shipped in time", () => {
   it.each([
     ["late", "Resolver sem devolver o dinheiro?"],
+    ["cancel_review", "Resolver antes de a Shopee decidir?"],
     ["asked", "O dinheiro já voltou ao revendedor?"],
     ["refunded", undefined],
     [null, undefined],

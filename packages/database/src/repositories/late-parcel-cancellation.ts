@@ -6,7 +6,7 @@ import {
 } from "@sellbridge/shared/shipment-payments";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
 import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
-import { and, desc, eq, inArray, isNull, lt, sql, type SQL } from "drizzle-orm";
+import { and, desc, eq, inArray, isNotNull, isNull, lt, sql, type SQL } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
 import {
   orders,
@@ -19,7 +19,11 @@ import {
 import { syncOrderFromShipments } from "./fulfillment-status.ts";
 import { notifyWorkspace } from "./notification-producers.ts";
 import { channelPlaceOf } from "./sale-cancellation.ts";
-import { effectiveDispatchDeadlineAt, supplierTimingColumns } from "./shipment-timing.ts";
+import {
+  effectiveDispatchDeadlineAt,
+  orderCancelRequested,
+  supplierTimingColumns,
+} from "./shipment-timing.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 const HOUR_IN_MS = 60 * 60 * 1000;
@@ -47,6 +51,11 @@ export interface LateParcel {
   dueAt: Date;
 }
 
+interface LateParcelQuery {
+  now: Date;
+  paymentId?: string;
+}
+
 const orderIsSplit = sql<boolean>`exists (
   select 1 from order_shipments other_parcel
   where other_parcel.order_id = ${orderShipments.orderId} and other_parcel.id <> ${orderShipments.id}
@@ -64,27 +73,24 @@ const LATE_PARCEL_COLUMNS = {
   storeConnectionId: orders.storeConnectionId,
   externalOrderId: orders.externalOrderId,
   orderStatus: orders.status,
+  cancelRequestedAt: orders.cancelRequestedAt,
   isTypedSale: storeConnections.manual,
   isSplitOrder: orderIsSplit,
   timing: {
     status: orderShipments.status,
     dispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
     shownDeadlineAt: effectiveDispatchDeadlineAt,
+    cancelRequested: orderCancelRequested,
     estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
     ...supplierTimingColumns,
   },
 };
 
-/**
- * The late parcels whose money nobody decided on yet, the most recently paid first. A parcel out
- * of stock is left to its own rule, which cancels it a day earlier (`out-of-stock-cancellation`).
- * The cutoff date only ever makes the refund later, so no parcel is cancelled before the date its
- * supplier reads (Guilherme, 28/12/2026, over the rule of 21/11/2026).
- */
-export async function listLateParcels(
+async function readLateParcels(
   executor: Database | Transaction,
-  input: { now: Date; paymentId?: string },
-): Promise<LateParcel[]> {
+  input: LateParcelQuery,
+  cancelRequest: SQL,
+): Promise<(LateParcel & { cancelRequestedAt: Date | null })[]> {
   const paidBefore = new Date(
     input.now.getTime() - REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS,
   );
@@ -107,6 +113,7 @@ export async function listLateParcels(
         isNull(shipmentPayments.releasedAt),
         inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
         sql`not ${parcelOutOfStock}`,
+        cancelRequest,
         only,
       ),
     )
@@ -121,6 +128,31 @@ export async function listLateParcels(
     }
     return [{ ...parcel, paidCents: amountCents + payerFeeCents, dueAt }];
   });
+}
+
+/**
+ * The late parcels whose money nobody decided on yet, the most recently paid first. A parcel out
+ * of stock is left to its own rule, which cancels it a day earlier (`out-of-stock-cancellation`).
+ * The cutoff date only ever makes the refund later, so no parcel is cancelled before the date its
+ * supplier reads (Guilherme, 28/12/2026, over the rule of 21/11/2026). One whose buyer asked to
+ * cancel is left out until the marketplace decides: its supplier was told not to post it, and gets
+ * that time back when the sale goes on.
+ */
+export async function listLateParcels(
+  executor: Database | Transaction,
+  input: LateParcelQuery,
+): Promise<LateParcel[]> {
+  const late = await readLateParcels(executor, input, isNull(orders.cancelRequestedAt));
+  return late.map(({ cancelRequestedAt: _none, ...parcel }) => parcel);
+}
+
+/** Since when a parcel that would be late waits for the marketplace to decide on its cancellation. */
+export async function findLateParcelInReview(
+  database: Database,
+  input: { now: Date; paymentId: string },
+): Promise<Date | null> {
+  const [held] = await readLateParcels(database, input, isNotNull(orders.cancelRequestedAt));
+  return held?.cancelRequestedAt ?? null;
 }
 
 type LockedOrder = typeof orders.$inferSelect;

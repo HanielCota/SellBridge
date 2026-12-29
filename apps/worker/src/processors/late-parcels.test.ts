@@ -6,7 +6,11 @@ import {
   listNotificationEvents,
   updateShipment,
 } from "@sellbridge/database/repositories";
-import { marketplaceError, type MarketplaceOrder } from "@sellbridge/marketplaces";
+import {
+  marketplaceError,
+  type MarketplaceOrder,
+  ORDER_UNDER_REVIEW_CAUSE,
+} from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
 import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { and, eq } from "drizzle-orm";
@@ -189,6 +193,31 @@ async function markShipped(parcel: Parcel) {
   );
 }
 
+async function askToCancel(parcel: Parcel, requestedAt: Date) {
+  await database
+    .update(schema.orders)
+    .set({ cancelRequestedAt: requestedAt })
+    .where(eq(schema.orders.id, parcel.orderId));
+}
+
+async function cancelRequestOf(parcel: Parcel): Promise<Date | null> {
+  const [order] = await database
+    .select({ requestedAt: schema.orders.cancelRequestedAt })
+    .from(schema.orders)
+    .where(eq(schema.orders.id, parcel.orderId));
+  return order?.requestedAt ?? null;
+}
+
+/** Shopee's answer to the request to cancel, as its notification brings it. */
+async function shopeeDecides(parcel: Parcel, status: "paid" | "cancelled") {
+  await saveMarketplaceOrder(
+    settlerDependencies,
+    store,
+    saleOf(parcel.externalOrderId, parcel.paidAt, status),
+    { storeConnectionId: store.id },
+  );
+}
+
 function spyProblems() {
   return vi.spyOn(logger, "error").mockImplementation(() => {});
 }
@@ -296,6 +325,93 @@ describe.each(ACCOUNT_KINDS)("a paid parcel not shipped in time, %s account", (k
     const wasShipped = shipped.status === "fulfilled";
     expect(now?.status).toBe(wasShipped ? "shipped" : "cancelled");
     expect(asaas.refundRequests).toHaveLength(wasShipped ? 0 : 1);
+  });
+});
+
+describe.each(ACCOUNT_KINDS)("a late parcel whose buyer asked to cancel, %s account", (kind) => {
+  const REQUESTED_HOURS_AGO = 10;
+  const requestedAt = new Date(NOW.getTime() - REQUESTED_HOURS_AGO * HOUR_IN_MS);
+
+  it("is refunded neither by SellBridge nor by the button while Shopee decides", async () => {
+    const parcel = await lateParcel(kind);
+    await askToCancel(parcel, requestedAt);
+    const problems = spyProblems();
+
+    const pressed = await pressTeamButton(parcel);
+    await runRound();
+    await runRound(24);
+
+    expect(pressed).toBe(false);
+    expect(asaas.refundRequests).toEqual([]);
+    expect(problems).not.toHaveBeenCalled();
+    expect((await parcelNow(parcel))?.status).toBe("forwarded");
+  });
+
+  it("is refunded once, only after the time it was held, when Shopee keeps the sale", async () => {
+    // Two hours late before the request is answered, plus ten held: due again in eight.
+    const parcel = await lateParcel(kind, 2);
+    await askToCancel(parcel, requestedAt);
+
+    await shopeeDecides(parcel, "paid");
+    const pressedEarly = await pressTeamButton(parcel);
+    await runRound();
+    await runRound(REQUESTED_HOURS_AGO - 3);
+    const beforeNewDeadline = [...asaas.refundRequests];
+    await runRound(REQUESTED_HOURS_AGO - 1);
+    await runRound(REQUESTED_HOURS_AGO + 1);
+
+    expect(pressedEarly).toBe(false);
+    expect(beforeNewDeadline).toEqual([]);
+    expect(asaas.refundRequests).toEqual([parcel.chargeId]);
+  });
+
+  it("is refunded once when Shopee cancels the sale", async () => {
+    const parcel = await lateParcel(kind);
+    await askToCancel(parcel, requestedAt);
+
+    await shopeeDecides(parcel, "cancelled");
+    const pressed = await pressTeamButton(parcel);
+    await runRound();
+    await runRound(2);
+
+    expect(pressed).toBe(false);
+    expect(asaas.refundRequests).toEqual([parcel.chargeId]);
+  });
+});
+
+describe("a request to cancel found while the late sale is read again", () => {
+  it("is recorded and holds the money when its notice was lost", async () => {
+    const parcel = await lateParcel("own");
+    const problems = spyProblems();
+    fetchOrder.mockRejectedValue(
+      marketplaceError("Cancelamento em análise", {
+        retryable: false,
+        causes: [ORDER_UNDER_REVIEW_CAUSE],
+      }),
+    );
+
+    await runRound();
+    await runRound(24);
+
+    expect(await cancelRequestOf(parcel)).toBeInstanceOf(Date);
+    expect(fetchOrder).toHaveBeenCalledOnce();
+    expect(asaas.refundRequests).toEqual([]);
+    expect(problems).not.toHaveBeenCalled();
+  });
+
+  it("stays open when it arrives while an older answer is on its way", async () => {
+    const parcel = await lateParcel("own");
+    const arrivedAt = new Date(Date.now() + HOUR_IN_MS);
+    fetchOrder.mockImplementation(async (_store, id) => {
+      await askToCancel(parcel, arrivedAt);
+      return saleOf(id, parcel.paidAt, "paid");
+    });
+
+    await runRound();
+
+    expect(await cancelRequestOf(parcel)).toEqual(arrivedAt);
+    expect(asaas.refundRequests).toEqual([]);
+    expect((await parcelNow(parcel))?.status).toBe("forwarded");
   });
 });
 

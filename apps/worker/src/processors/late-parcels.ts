@@ -10,6 +10,8 @@ import {
   isFinalMarketplaceAnswer,
   isMarketplaceAuthError,
   isMarketplaceError,
+  isOrderUnderReview,
+  isReturnUnderReview,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { logger } from "@sellbridge/shared/logger";
@@ -18,6 +20,7 @@ import {
   AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS,
   isLateRefundAutomatic,
 } from "@sellbridge/shared/shipment-payments";
+import { recordOrderUnderReview } from "../lib/order-reviews.ts";
 import {
   decryptStoreCredentials,
   handleStoreAuthError,
@@ -152,12 +155,23 @@ async function rereadSale(
   return isStillWithSupplier(shipping) ? "with_supplier" : "sale_left";
 }
 
-/** A failed read waits a few hours before it reaches the team; a final refusal goes at once. */
+/**
+ * A failed read waits a few hours before it reaches the team; a final refusal goes at once. A
+ * request to cancel whose notice was lost is recorded, so the parcel is held until the decision.
+ */
 async function failedReading(
   dependencies: LateParcelDependencies,
-  input: { store: ConnectedStore; late: LateParcel; now: Date; error: unknown },
+  input: { store: ConnectedStore; late: LateParcel; now: Date; readAt: Date; error: unknown },
 ): Promise<SaleReading> {
-  const { error, late, store } = input;
+  const { error, late, readAt, store } = input;
+  if (isOrderUnderReview(error) && !isReturnUnderReview(error)) {
+    await recordOrderUnderReview(dependencies.database, error, {
+      storeConnectionId: store.id,
+      externalOrderIds: [late.externalOrderId],
+      now: readAt,
+    });
+    return "wait";
+  }
   if (!isMarketplaceError(error) && !isMarketplaceAuthError(error)) {
     throw error;
   }
@@ -187,7 +201,7 @@ async function readSale(
   try {
     return await rereadSale(dependencies, { ...store, accessTokenEnc }, { late, readAt });
   } catch (error) {
-    return failedReading(dependencies, { store, late, now, error });
+    return failedReading(dependencies, { store, late, now, readAt, error });
   }
 }
 

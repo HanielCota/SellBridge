@@ -234,7 +234,11 @@ function timing(overrides: Partial<ShipmentTiming> = {}): ShipmentTiming {
 /** The timing of a refund whose supplier reads the marketplace's own date, or none. */
 function refundTiming(overrides: Partial<LateRefundTiming> = {}): LateRefundTiming {
   const parcel = timing(overrides);
-  return { ...parcel, shownDeadlineAt: overrides.shownDeadlineAt ?? parcel.dispatchDeadlineAt };
+  return {
+    ...parcel,
+    shownDeadlineAt: overrides.shownDeadlineAt ?? parcel.dispatchDeadlineAt,
+    cancelRequested: overrides.cancelRequested ?? false,
+  };
 }
 
 describe("supplierPaymentRefundDueAt", () => {
@@ -376,6 +380,16 @@ describe("supplierPaymentRefundReason", () => {
       timing: refundTiming({ status: "ready" }),
       paidAt,
       now: new Date("2026-11-13T11:59:59.000Z"),
+    });
+
+    expect(reason).toBeNull();
+  });
+
+  test("waits for the marketplace while the buyer's request to cancel is open", () => {
+    const reason = supplierPaymentRefundReason({
+      timing: refundTiming({ status: "ready", cancelRequested: true }),
+      paidAt,
+      now: new Date("2026-12-13T12:00:00.000Z"),
     });
 
     expect(reason).toBeNull();

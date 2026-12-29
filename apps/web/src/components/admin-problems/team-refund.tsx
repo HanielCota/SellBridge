@@ -23,6 +23,7 @@ import { formatAbsoluteTime } from "@/lib/relative-time";
 
 const STATUS: Readonly<Record<TeamRefundState, { tone: AdminTone; label: string }>> = {
   late: { tone: "warning", label: "Esperando a equipe" },
+  cancel_review: { tone: "info", label: "Esperando a Shopee" },
   refused: { tone: "danger", label: "Recusada pelo Asaas" },
   asked: { tone: "warning", label: "Devolução pedida" },
   refunded: { tone: "success", label: "Devolvido" },

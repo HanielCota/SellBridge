@@ -242,6 +242,7 @@ function refundClockStartsAt(timing: ShipmentTiming): Date | null {
 export interface LateRefundTiming extends ShipmentTiming {
   /** The marketplace's date, or the one from its cutoff time while that rule is on. */
   shownDeadlineAt: Date | null;
+  cancelRequested: boolean;
 }
 
 /**
@@ -305,7 +306,8 @@ export function outOfStockCancelDue(input: {
  * Why a paid parcel's money goes back to the reseller now, or null while it stays with the
  * supplier: cancelled or back with the supplier at once, still unshipped once the refund is due.
  * A parcel the carrier failed to deliver (`not_delivered`) is never refunded here: the supplier
- * shipped it, so the team looks at it instead.
+ * shipped it, so the team looks at it instead. Nor is one the supplier was told not to post,
+ * while the marketplace decides on the buyer's request to cancel.
  */
 export function supplierPaymentRefundReason(input: {
   timing: LateRefundTiming;
@@ -319,7 +321,7 @@ export function supplierPaymentRefundReason(input: {
   if (status === "returned") {
     return "returned";
   }
-  if (!DISPATCH_PENDING_STATUSES.has(status)) {
+  if (!DISPATCH_PENDING_STATUSES.has(status) || input.timing.cancelRequested) {
     return null;
   }
   if (input.now < supplierPaymentRefundDueAt(input.timing, input.paidAt)) {

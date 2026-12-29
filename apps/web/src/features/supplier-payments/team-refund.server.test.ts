@@ -5,6 +5,7 @@ const mocks = vi.hoisted(() => ({
   findCase: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   findPayment: vi.fn<(...input: unknown[]) => Promise<unknown>>(),
   listLate: vi.fn<(...input: unknown[]) => Promise<unknown[]>>(),
+  inReview: vi.fn<(...input: unknown[]) => Promise<Date | null>>(),
   cancelLate: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
   retry: vi.fn<(...input: unknown[]) => Promise<boolean>>(),
 }));
@@ -13,6 +14,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   findManualRefundCase: mocks.findCase,
   findShipmentPayment: mocks.findPayment,
   listLateParcels: mocks.listLate,
+  findLateParcelInReview: mocks.inReview,
   cancelLateParcel: mocks.cancelLate,
   retryRefusedRefund: mocks.retry,
   isRefundRetryable: () => true,
@@ -49,6 +51,7 @@ beforeEach(() => {
   vi.resetAllMocks();
   mocks.findCase.mockResolvedValue(refundCase());
   mocks.listLate.mockResolvedValue([{ dueAt: DUE_AT }]);
+  mocks.inReview.mockResolvedValue(null);
   mocks.cancelLate.mockResolvedValue(true);
   mocks.retry.mockResolvedValue(true);
 });
@@ -66,6 +69,17 @@ describe("loadTeamRefund", () => {
 
   it("shows the refund without its button to who is not an administrator", async () => {
     expect(await loadTeamRefund(PAYMENT_ID, "agent")).toMatchObject({ canRefund: false });
+  });
+
+  it("shows why the money waits, without the button, while Shopee decides on a cancellation", async () => {
+    mocks.listLate.mockResolvedValue([]);
+    mocks.inReview.mockResolvedValue(DUE_AT);
+
+    expect(await loadTeamRefund(PAYMENT_ID, "admin")).toMatchObject({
+      state: "cancel_review",
+      since: DUE_AT.toISOString(),
+      actionable: false,
+    });
   });
 
   it("offers nothing for a paid parcel still in time", async () => {
@@ -119,6 +133,13 @@ describe("refundByTeam", () => {
 
     expect(mocks.retry).toHaveBeenCalledOnce();
     expect(mocks.cancelLate).not.toHaveBeenCalled();
+  });
+
+  it("says to wait for Shopee when the buyer asked to cancel before the button was pressed", async () => {
+    mocks.cancelLate.mockResolvedValue(false);
+    mocks.inReview.mockResolvedValue(DUE_AT);
+
+    await expect(refundByTeam(request)).rejects.toThrow("Espere a decisão dela");
   });
 
   it("says somebody already settled it when nothing was recorded", async () => {

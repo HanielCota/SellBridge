@@ -775,7 +775,7 @@ describe("refund of a paid parcel", () => {
     expect(candidate?.timing.dispatchWithinHours).toBe(48);
   });
 
-  it("keeps the refund on the marketplace date while the cutoff rule is on", async () => {
+  it("reads the cutoff date apart from the marketplace's own while the rule is on", async () => {
     const userId = users.ids[0] ?? "";
     const mockStoreId = storeId;
     storeId = (
@@ -804,6 +804,7 @@ describe("refund of a paid parcel", () => {
 
       expect(cutoff?.date).toBeInstanceOf(Date);
       expect(candidate?.timing.dispatchDeadlineAt).toBeNull();
+      expect(candidate?.timing.shownDeadlineAt).toEqual(cutoff?.date);
     } finally {
       storeId = mockStoreId;
       await setDispatchCutoffSettings(database, { ...rule, enabled: false, now: new Date() });
@@ -844,6 +845,33 @@ describe("refund of a paid parcel", () => {
 
     expect(again?.refundReason).toBe("cancelled");
     expect(again?.refundRequestedAt?.toISOString()).toBe(firstAt.toISOString());
+  });
+
+  it("does not ask for a late refund once the buyer asked to cancel, until it is decided", async () => {
+    const shipmentId = await forwardedShipmentId();
+    const payment = await startPayment(shipmentId);
+    await approveWith(payment.id);
+    const [parcel] = await database
+      .select({ orderId: orderShipments.orderId })
+      .from(orderShipments)
+      .where(eq(orderShipments.id, shipmentId));
+    if (parcel === undefined) throw new Error("No parcel");
+    const ask = async () =>
+      requestShipmentPaymentRefund(database, {
+        paymentId: payment.id,
+        reason: "not_dispatched",
+        now: new Date(),
+      });
+    const setRequest = async (cancelRequestedAt: Date | null) =>
+      database.update(orders).set({ cancelRequestedAt }).where(eq(orders.id, parcel.orderId));
+
+    await setRequest(new Date());
+    const whileOpen = await ask();
+    await setRequest(null);
+    const onceDecided = await ask();
+
+    expect(whileOpen).toBeNull();
+    expect(onceDecided?.refundRequestedAt).toBeInstanceOf(Date);
   });
 
   it("does not ask to refund a parcel that is not paid", async () => {

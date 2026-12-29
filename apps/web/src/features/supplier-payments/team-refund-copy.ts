@@ -17,6 +17,12 @@ export function teamRefundLines(
       "Confira com o fornecedor antes: devolva só se o produto não saiu.",
     ];
   }
+  if (refund.state === "cancel_review") {
+    return [
+      `O comprador pediu para cancelar o pedido ${refund.orderNumber} em ${day}, e a Shopee ainda não decidiu. O fornecedor ${refund.supplierName} foi avisado para não postar, e os ${amount} esperam a decisão.`,
+      `Se a Shopee cancelar a venda, o dinheiro volta sozinho para ${refund.resellerName}. Se ela mantiver, o fornecedor ganha de volta o tempo parado, e a devolução só aparece aqui se ele passar do novo prazo.`,
+    ];
+  }
   if (refund.state === "refused" && !refund.actionable) {
     return [
       `O Asaas não devolveu ${amount} sozinho, e daqui não dá para pedir de novo. O passo a passo da devolução manual está em Problemas.`,

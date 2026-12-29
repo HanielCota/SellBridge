@@ -17,6 +17,13 @@ describe("teamRefundLines", () => {
     expect(lines[1]).toBe("Confira com o fornecedor antes: devolva só se o produto não saiu.");
   });
 
+  test("says what happens to the money while Shopee decides on a cancellation", () => {
+    const lines = teamRefundLines({ ...REFUND, state: "cancel_review", actionable: false }, WHEN);
+
+    expect(lines[0]).toContain("a Shopee ainda não decidiu");
+    expect(lines[1]).toContain("o dinheiro volta sozinho para Loja Azul");
+  });
+
   test("never says a refund was made while Asaas has not confirmed it", () => {
     const [line] = teamRefundLines({ ...REFUND, state: "asked", actionable: false }, WHEN);
 

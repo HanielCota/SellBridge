@@ -3,6 +3,7 @@ import {
   type FulfillmentStatus,
   type Marketplace,
 } from "@sellbridge/shared/schemas";
+import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
 import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import {
   type LateRefundTiming,
@@ -18,6 +19,7 @@ import {
   gt,
   inArray,
   isNotNull,
+  not,
   isNull,
   lt,
   lte,
@@ -41,7 +43,11 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { outOfStockWhenCancelled } from "./out-of-stock-cancellation.ts";
-import { effectiveDispatchDeadlineAt, supplierTimingColumns } from "./shipment-timing.ts";
+import {
+  effectiveDispatchDeadlineAt,
+  orderCancelRequested,
+  supplierTimingColumns,
+} from "./shipment-timing.ts";
 
 type PaymentAccountRow = typeof supplierPaymentAccounts.$inferSelect;
 export type PaymentProvider = PaymentAccountRow["provider"];
@@ -1011,6 +1017,7 @@ export async function listShipmentPaymentRefundCandidates(
       status: orderShipments.status,
       dispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
       shownDeadlineAt: effectiveDispatchDeadlineAt,
+      cancelRequested: orderCancelRequested,
       estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
       ...supplierTimingColumns,
     })
@@ -1044,6 +1051,7 @@ export async function listShipmentPaymentRefundCandidates(
       status: row.status,
       dispatchDeadlineAt: row.dispatchDeadlineAt,
       shownDeadlineAt: row.shownDeadlineAt,
+      cancelRequested: row.cancelRequested,
       estimatedDeliveryAt: row.estimatedDeliveryAt,
       shippedAt: null,
       forwardedAt: row.forwardedAt,
@@ -1053,10 +1061,19 @@ export async function listShipmentPaymentRefundCandidates(
   }));
 }
 
+/** The parcel is still with a supplier told not to post it: the buyer asked to cancel. */
+const heldByCancelRequest = sql`exists (
+  select 1 from ${orderShipments}
+  where ${orderShipments.id} = ${shipmentPayments.shipmentId}
+    and ${inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES])}
+    and ${orderCancelRequested}
+)`;
+
 /**
  * Records that SellBridge gives the parcel's money back, keeping the first reason and date when
  * asked again (a retry after the provider was unreachable). Null when the parcel is no longer
- * paid, or its refund already failed for good.
+ * paid, its refund already failed for good, or, for a late one, the buyer asked to cancel since
+ * the round began.
  */
 export async function requestShipmentPaymentRefund(
   database: Database,
@@ -1074,6 +1091,9 @@ export async function requestShipmentPaymentRefund(
         eq(shipmentPayments.status, "approved"),
         isNull(shipmentPayments.refundFailedAt),
         isNull(shipmentPayments.refundHeldAt),
+        input.reason === "not_dispatched"
+          ? or(isNotNull(shipmentPayments.refundRequestedAt), not(heldByCancelRequest))
+          : undefined,
       ),
     )
     .returning();

@@ -2,6 +2,7 @@ import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
 import {
   applyProviderPayment,
+  endCancelRequests,
   findShipmentPaymentById,
   forwardOrder,
   savePaymentPreference,
@@ -333,6 +334,38 @@ describe("automatic refund", () => {
     expect(saved?.status).toBe("refunded");
     expect(saved?.refundReason).toBe("not_dispatched");
     expect(fake.refundKeys).toEqual([`refund-${parcel.payment.id}`]);
+  });
+
+  it("waits while the buyer's request to cancel is open and gives the supplier that time back", async () => {
+    const parcel = await paidParcel(72);
+    await database
+      .update(schema.orderShipments)
+      .set({ dispatchDeadlineAt: new Date(Date.now() - 3 * 24 * HOUR_IN_MS) })
+      .where(eq(schema.orderShipments.id, parcel.shipment.id));
+    await database
+      .update(schema.shipmentEvents)
+      .set({ createdAt: new Date(Date.now() - 72 * HOUR_IN_MS) })
+      .where(eq(schema.shipmentEvents.shipmentId, parcel.shipment.id));
+    // Held 60 of the 72 hours it is late: the refund is due again in twelve.
+    const [order] = await database
+      .update(schema.orders)
+      .set({ cancelRequestedAt: new Date(Date.now() - 60 * HOUR_IN_MS) })
+      .where(eq(schema.orders.id, parcel.shipment.orderId))
+      .returning();
+    if (order === undefined) throw new Error("No order");
+
+    await processor()();
+    const whileOpen = [...fake.refundKeys];
+    await endCancelRequests(database, {
+      storeConnectionId: order.storeConnectionId,
+      externalOrderIds: [order.externalOrderId],
+      now: new Date(),
+    });
+    await processor()();
+
+    expect(whileOpen).toEqual([]);
+    expect(fake.refundKeys).toEqual([]);
+    expect((await findShipmentPaymentById(database, parcel.payment.id))?.status).toBe("approved");
   });
 
   it("keeps the money with the supplier until 48 hours after the payment", async () => {
