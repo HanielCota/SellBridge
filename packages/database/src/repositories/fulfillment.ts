@@ -16,6 +16,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   lt,
   notExists,
   or,
@@ -71,7 +72,11 @@ import {
 import { containsPattern } from "./sql/search-pattern.ts";
 import { type ForwardActor, supplierGroups } from "./supplier-groups.ts";
 import { hashSupplierToken, issueSupplierLink } from "./supplier-link.ts";
-import { parcelCostCents, supplierPaymentDue } from "./supplier-payments-due.ts";
+import {
+  parcelCostCents,
+  supplierPaymentDue,
+  supplierPaymentToMake,
+} from "./supplier-payments-due.ts";
 
 /** The operations list's filters; dates are already resolved to Brazil calendar days. */
 export interface OperationalSearch {
@@ -96,6 +101,7 @@ function operationalFilter(database: Database, tenantId: string, search: Operati
       : stage === "unforwarded"
         ? and(
             eq(orders.status, "paid"),
+            isNull(orders.cancelRequestedAt),
             notExists(
               database.select({ id: orderShipments.id }).from(orderShipments).where(shipmentMatch),
             ),
@@ -108,7 +114,9 @@ function operationalFilter(database: Database, tenantId: string, search: Operati
               .where(
                 and(
                   shipmentMatch,
-                  stage === "payment_due" ? supplierPaymentDue() : eq(orderShipments.status, stage),
+                  stage === "payment_due"
+                    ? supplierPaymentToMake()
+                    : eq(orderShipments.status, stage),
                 ),
               ),
           );
@@ -342,6 +350,8 @@ export async function getFulfillmentDetail(database: Database, tenantId: string,
       id: order.id,
       externalOrderId: order.externalOrderId,
       status: order.status,
+      /** Since when the buyer's request to cancel waits for the marketplace; null without one. */
+      cancelRequestedAt: order.cancelRequestedAt,
       buyerName: order.buyerName,
       // The money of the sale, for the loss the forward form warns about.
       totalCents: order.totalCents,
@@ -395,6 +405,9 @@ export async function forwardOrder(
         "Pedido não encontrado. Atualize a página e abra o pedido de novo pela lista.",
       );
     if (order.status !== "paid") throw conflictError("Só dá para encaminhar pedido pago.");
+    // Read again under the lock: the request may arrive while SellBridge forwards on its own.
+    if (input.actor === "sellbridge" && order.cancelRequestedAt !== null)
+      throw conflictError(HOLD_REFUSALS.buyer_cancel_request);
     const existing = await transaction
       .select({ id: orderShipments.id })
       .from(orderShipments)
@@ -481,6 +494,10 @@ export async function reforwardShipment(database: Database, tenantId: string, sh
         status: "forwarded",
         supplierTokenHash: link.hash,
         supplierTokenExpiresAt: link.expiresAt,
+        // A new round: its times start over.
+        dispatchHeldSeconds: 0,
+        acceptHeldSeconds: 0,
+        postingReleasedAt: null,
         updatedAt: new Date(),
       })
       .where(and(eq(orderShipments.id, shipmentId), eq(orderShipments.status, "cancelled")))
@@ -797,7 +814,10 @@ async function assertPreparationReleased(
   if (nextStatus === shipment.status || !PREPARING_STATUSES.has(nextStatus)) {
     return;
   }
-  const hold = await timing.findPreparationHold(transaction, shipment.id);
+  const hold =
+    nextStatus === "shipped"
+      ? await timing.findShippingHold(transaction, shipment.id)
+      : await timing.findPreparationHold(transaction, shipment.id);
   if (hold !== null) {
     throw conflictError(HOLD_REFUSALS[hold]);
   }

@@ -83,6 +83,18 @@ describe("supplierOrderProblems", () => {
     ).toEqual(["receiving_account", "overdue"]);
   });
 
+  it("lists a parcel whose buyer asked to cancel as a problem", () => {
+    expect(
+      supplierOrderProblems({
+        overdue: false,
+        emailFailed: false,
+        orderStatus: "paid",
+        invoiceStopped: false,
+        preparationHold: "buyer_cancel_request",
+      }),
+    ).toEqual(["cancel_requested"]);
+  });
+
   it("does not call a parcel waiting for the reseller's payment a supplier problem", () => {
     expect(
       supplierOrderProblems({

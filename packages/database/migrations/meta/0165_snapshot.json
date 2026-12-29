@@ -1,5 +1,5 @@
 {
-  "id": "6e1a8ecb-5918-4a02-89b1-811151d343a9",
+  "id": "c88620fa-0c2e-4ca8-9446-2408eaf39159",
   "prevId": "63aed9c4-9905-4179-ad31-0273ed2ce206",
   "version": "7",
   "dialect": "postgresql",
@@ -5031,6 +5031,12 @@
           "primaryKey": false,
           "notNull": false
         },
+        "cancel_requested_at": {
+          "name": "cancel_requested_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -9098,6 +9104,26 @@
           "primaryKey": false,
           "notNull": false
         },
+        "dispatch_held_seconds": {
+          "name": "dispatch_held_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "accept_held_seconds": {
+          "name": "accept_held_seconds",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": true,
+          "default": 0
+        },
+        "posting_released_at": {
+          "name": "posting_released_at",
+          "type": "timestamp with time zone",
+          "primaryKey": false,
+          "notNull": false
+        },
         "created_at": {
           "name": "created_at",
           "type": "timestamp with time zone",
@@ -12941,12 +12967,6 @@
         },
         "refund_requested_at": {
           "name": "refund_requested_at",
-          "type": "timestamp with time zone",
-          "primaryKey": false,
-          "notNull": false
-        },
-        "refund_asked_at": {
-          "name": "refund_asked_at",
           "type": "timestamp with time zone",
           "primaryKey": false,
           "notNull": false

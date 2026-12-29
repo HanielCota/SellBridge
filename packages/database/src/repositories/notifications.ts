@@ -60,6 +60,12 @@ import {
   type InvoiceIssuedEvent,
   type OrderDeliveredEvent,
 } from "./notification-order-news-events.ts";
+import {
+  cancelRefusedEvents,
+  type CancelRefusedEvent,
+  cancelRequestedEvents,
+  type CancelRequestedEvent,
+} from "./cancel-request.ts";
 import { saleUndoneEvents, type SaleUndoneEvent } from "./notification-undone-sale-events.ts";
 import {
   supplierPaymentDueEvents,
@@ -91,6 +97,7 @@ export const STANDING_NOTIFICATION_KINDS: ReadonlySet<NotificationEvent["kind"]>
   "invoice_stopped",
   "marketplace_claim",
   "buyer_question",
+  "cancel_requested",
 ]);
 /** Sales are frequent; a handful is enough to show activity without burying problems. */
 const SALES_SHOWN = 5;
@@ -212,6 +219,8 @@ export type NotificationEvent =
   | OrderDeliveredEvent
   | SaleUndoneEvent
   | ParcelLateCancelledEvent
+  | CancelRequestedEvent
+  | CancelRefusedEvent
   | SupplierPaymentDueEvent
   | SetupReminderEvent;
 
@@ -667,6 +676,8 @@ async function recentEvents(
       limit: PER_KIND,
     }),
     supplierPaymentDueEvents(database, input.tenantId),
+    cancelRequestedEvents(database, { tenantId: input.tenantId, limit: PER_KIND }),
+    cancelRefusedEvents(database, { tenantId: input.tenantId, limit: PER_KIND }),
   ]);
   return lists.flat();
 }

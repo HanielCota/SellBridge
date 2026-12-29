@@ -45,6 +45,7 @@ const markedOutOfStock = {
 function input(patch: Partial<NextStepInput>): NextStepInput {
   return {
     orderStatus: "paid",
+    cancelRequestedAt: null,
     marketplace: "mercado_livre",
     items: [supplierItem],
     shipments: [],
@@ -366,5 +367,32 @@ describe("order next step", () => {
     expect(step.title).toBe("Sem estoque no fornecedor");
     expect(step.detail).toContain("antes de pagar");
     expect(step.action).toBeNull();
+  });
+});
+
+describe("a buyer's request to cancel waiting for Shopee", () => {
+  const cancelRequestedAt = new Date("2026-11-23T11:45:00Z");
+  const own: NextStepShipment = { ...parcel, catalogKind: "seller" };
+
+  it.each([
+    { stage: "not sent yet", shipments: [], says: /antes de enviar ao fornecedor/ },
+    { stage: "unpaid", shipments: [{ ...parcel, paymentDue: true }], says: /antes de pagar/ },
+    { stage: "with the supplier", shipments: [parcel], says: /já vê o aviso para não postar/ },
+    { stage: "own stock", shipments: [own], says: /Não poste o produto/ },
+    { stage: "posted", shipments: [{ ...parcel, status: "shipped" as const }], says: /já saiu/ },
+  ])("comes before any other step: $stage", ({ shipments, says }) => {
+    const step = orderNextStep(input({ cancelRequestedAt, shipments }));
+
+    expect(step.title).toBe("O comprador pediu para cancelar");
+    expect(step.detail).toMatch(says);
+    expect(step.action).toBeNull();
+  });
+
+  it("gives way to the cancelled sale", () => {
+    const step = orderNextStep(
+      input({ cancelRequestedAt, orderStatus: "cancelled", shipments: [parcel] }),
+    );
+
+    expect(step.title).toBe("Venda cancelada");
   });
 });

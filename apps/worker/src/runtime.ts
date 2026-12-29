@@ -16,6 +16,7 @@ import {
 import {
   createMercadoLivreRatesReader,
   getMercadoLivreShipping,
+  readShopeeParcelStage,
   parseMercadoLivreNotice,
   readMercadoLivreAccountAddresses,
   readMercadoLivreBuyerBilling,
@@ -59,6 +60,8 @@ import { createEmailQuota } from "@sellbridge/shared/email-quota";
 import { createRedisEmailQuotaStore } from "@sellbridge/shared/redis-email-quota-store";
 import {
   AUTO_FORWARD_JOB_OPTIONS,
+  autoForwardAfterDecisionJobId,
+  autoForwardAfterReconnectionJobId,
   autoForwardJobId,
   enqueueStoreOrderCatchUpJob,
   enqueueWebhookEventJob,
@@ -294,17 +297,33 @@ async function requestStockSync(context: WorkerContext): Promise<void> {
   );
 }
 
-async function requestAutoForward(context: WorkerContext, orderId: string): Promise<void> {
+async function requestAutoForward(
+  context: WorkerContext,
+  orderId: string,
+  jobId = autoForwardJobId(orderId),
+): Promise<void> {
   if (!environment.AUTO_FORWARD_ENABLED) return;
   await withDeadline(
     context.queues.autoForward.add(
       "forward-paid-order",
       { orderId },
-      { ...AUTO_FORWARD_JOB_OPTIONS, jobId: autoForwardJobId(orderId) },
+      { ...AUTO_FORWARD_JOB_OPTIONS, jobId },
     ),
     3000,
     "Encaminhamento automático",
   );
+}
+
+/** `decidedAt`: the marketplace kept a sale whose first job waited, so it needs a new one. */
+async function requestSaleForward(
+  context: WorkerContext,
+  orderId: string,
+  decidedAt?: Date,
+): Promise<void> {
+  if (decidedAt === undefined) {
+    return requestAutoForward(context, orderId);
+  }
+  return requestAutoForward(context, orderId, autoForwardAfterDecisionJobId(orderId, decidedAt));
 }
 
 function marketplaceWorkers(context: WorkerContext): Worker[] {
@@ -653,15 +672,34 @@ function feeCheckWorker(context: WorkerContext): Worker {
   });
 }
 
+function autoForwardOf(context: WorkerContext) {
+  const { database, cipher, mercadoLivreConfig, shopeeConfig, sendEmail } = context;
+  return createAutoForwardProcessor({
+    database,
+    cipher,
+    readMercadoLivreParcel: async (store, externalOrderId) => {
+      const shipping = await getMercadoLivreShipping(mercadoLivreConfig, store, externalOrderId);
+      return { stage: shipping.parcelStage, address: shipping.address };
+    },
+    readShopeeParcelStage: async (store, externalOrderId) =>
+      readShopeeParcelStage(shopeeConfig, store, externalOrderId),
+    sendEmail,
+    appUrl: environment.APP_URL,
+    enabled: environment.AUTO_FORWARD_ENABLED,
+  });
+}
+
 function orderWorkers(context: WorkerContext): Worker[] {
-  const { database, connectors, cipher, connection, mercadoLivreConfig, sendEmail } = context;
+  const { database, connectors, cipher, connection, mercadoLivreConfig } = context;
   const processWebhook = createWebhookEventProcessor({
     database,
     connectors,
     cipher,
     acquireRateLimit: context.acquireRateLimit,
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    requestAutoForward: async (...sale) => requestSaleForward(context, ...sale),
+    requestAutoForwardAgain: async (orderId) =>
+      requestAutoForward(context, orderId, autoForwardAfterReconnectionJobId(orderId, new Date())),
     checkSaleLoss: saleLossCheckOf(context),
     requestCatchUp: async (job) => enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, job),
     notices: mercadoLivreNoticeReaders(mercadoLivreConfig),
@@ -674,15 +712,7 @@ function orderWorkers(context: WorkerContext): Worker[] {
     searchClaims: async (store, filter) =>
       searchMercadoLivreClaims(mercadoLivreConfig, store, filter),
   });
-  const processAutoForward = createAutoForwardProcessor({
-    database,
-    cipher,
-    readAddress: async (store, externalOrderId) =>
-      (await getMercadoLivreShipping(mercadoLivreConfig, store, externalOrderId)).address,
-    sendEmail,
-    appUrl: environment.APP_URL,
-    enabled: environment.AUTO_FORWARD_ENABLED,
-  });
+  const processAutoForward = autoForwardOf(context);
   const processTracking = createShipmentTrackingProcessor({
     database,
     cipher,
@@ -769,7 +799,8 @@ function orderCheckWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit: context.acquireRateLimit,
     unchangedReads: createRedisUnchangedReads(queues.orderCheck, ORDER_CHECK_WINDOW_IN_MS),
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId: string) => requestAutoForward(context, orderId),
+    requestAutoForward: async (orderId: string, decidedAt?: Date) =>
+      requestSaleForward(context, orderId, decidedAt),
     checkSaleLoss: saleLossCheckOf(context),
   };
   return [

@@ -176,12 +176,20 @@ async function returnReview(externalOrderId: string) {
   });
 }
 
+async function cancelRequest(externalOrderId: string) {
+  return database.query.orders.findFirst({
+    where: eq(schema.orders.externalOrderId, externalOrderId),
+    columns: { status: true, cancelRequestedAt: true },
+  });
+}
+
 /** What the notification path saves for the sale (`webhook-event.ts` calls the same function). */
 async function noticeSaves(order: MarketplaceOrder): Promise<"created" | "updated"> {
-  const { status } = await saveMarketplaceOrder(dependencies, store, order, {
+  const saved = await saveMarketplaceOrder(dependencies, store, order, {
     webhookEventId: randomUUID(),
   });
-  return status;
+  if (saved === null) throw new Error("venda recusada");
+  return saved.status;
 }
 
 /** The fields of each log line the spy saw for `event`: what the Problemas page records. */
@@ -212,6 +220,69 @@ describe("periodic order check of one store", () => {
       returnReviewStartedAt: NOW,
       returnReviewEndedAt: NOW,
     });
+  });
+
+  it("starts and ends a buyer's request to cancel whose notices never came", async () => {
+    const requested = sale();
+    await noticeSaves(requested);
+    listOrders.mockResolvedValue({
+      orders: [],
+      cancelRequests: [requested.externalOrderId],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+    await checkStoreOrders(dependencies, job());
+    const during = await cancelRequest(requested.externalOrderId);
+    marketplaceHas(requested);
+    await checkStoreOrders(dependencies, job());
+
+    expect(during).toEqual({ status: "paid", cancelRequestedAt: NOW });
+    // The first automatic forward waited: it is asked for again, as a new job.
+    expect(requestAutoForward).toHaveBeenLastCalledWith(expect.any(String), NOW);
+    expect(await cancelRequest(requested.externalOrderId)).toEqual({
+      status: "paid",
+      cancelRequestedAt: null,
+    });
+  });
+
+  it("keeps the parcel held when the marketplace lists the sale as cancelled", async () => {
+    const requested = sale({ orderedAt: NOW });
+    await noticeSaves(requested);
+    listOrders.mockResolvedValueOnce({
+      orders: [],
+      cancelRequests: [requested.externalOrderId],
+      resumeFrom: null,
+    });
+    await checkStoreOrders(dependencies, job());
+    requestAutoForward.mockClear();
+    // Too new for this check to save: the notice of the cancellation may still be on its way.
+    listOrders.mockResolvedValueOnce({
+      orders: [{ ...requested, status: "cancelled" }],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+
+    expect(await cancelRequest(requested.externalOrderId)).toEqual({
+      status: "paid",
+      cancelRequestedAt: NOW,
+    });
+    expect(requestAutoForward).not.toHaveBeenCalled();
+  });
+
+  it("ends a request to cancel when the order moves on to a return", async () => {
+    const requested = sale();
+    await noticeSaves(requested);
+    const listed = { orders: [], resumeFrom: null };
+    const externalOrderIds = [requested.externalOrderId];
+    listOrders.mockResolvedValueOnce({ ...listed, cancelRequests: externalOrderIds });
+    listOrders.mockResolvedValueOnce({ ...listed, returnsUnderReview: externalOrderIds });
+
+    await checkStoreOrders(dependencies, job());
+    await checkStoreOrders(dependencies, job());
+
+    expect((await cancelRequest(requested.externalOrderId))?.cancelRequestedAt).toBeNull();
   });
 
   it("brings in a sale whose notice never came and reports it on Problemas", async () => {
@@ -291,6 +362,21 @@ describe("periodic order check of one store", () => {
     ]);
   });
 
+  it("reads no sale from before the store's first connection, however often it changes", async () => {
+    const connected = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ connectedAt: new Date(FROM) })
+      .where(eq(schema.storeConnections.id, connected.id));
+    const old = sale({ orderedAt: new Date("2026-11-01T12:00:00.000Z") });
+    marketplaceHas(old);
+
+    await checkStoreOrders(dependencies, job(connected.id));
+
+    expect(fetchOrder).not.toHaveBeenCalled();
+    expect(requestAutoForward).not.toHaveBeenCalled();
+  });
+
   it("reconciles a recently cancelled Shopee order placed before the check window", async () => {
     const connected = await createTestStore(environment, tenants.first);
     await database
@@ -298,9 +384,11 @@ describe("periodic order check of one store", () => {
       .set({ marketplace: "shopee" })
       .where(eq(schema.storeConnections.id, connected.id));
     const paid = sale({ orderedAt: new Date("2026-11-01T12:00:00.000Z") });
-    const { orderId } = await saveMarketplaceOrder(dependencies, connected, paid, {
+    const saved = await saveMarketplaceOrder(dependencies, connected, paid, {
       webhookEventId: randomUUID(),
     });
+    if (saved === null) throw new Error("venda recusada");
+    const { orderId } = saved;
     const cancelled = { ...paid, status: "cancelled" } as const;
     const listUpdatedOrders = vi
       .fn<(credentials: StoreCredentials, since: Date) => Promise<MarketplaceOrderBatch>>()

@@ -1,3 +1,4 @@
+import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import { dispatchLateSince } from "@sellbridge/shared/shipment-delay";
 import { isOrderBlocked, isSupplierQueueStatus } from "@sellbridge/shared/supplier-panel-orders";
@@ -22,6 +23,7 @@ export interface PostingDeadlineParcel {
   marketplace: string;
   status: FulfillmentStatus;
   orderStatus: string;
+  preparationHold: PreparationHold | null;
   /** The marketplace's posting date, or the one from its cutoff time while that rule is on. */
   dispatchDeadlineAt: Date | null;
 }
@@ -33,7 +35,8 @@ function postVerb(marketplace: string): string {
 
 /**
  * The posting date while the parcel is still with the supplier; null once it left, for a sale
- * not released for shipping, and when there is no date. Late as the queue's countdown counts it
+ * not released for shipping, while the marketplace decides on the buyer's request to cancel (the
+ * supplier is told not to post), and when there is no date. Late as the queue's countdown counts it
  * (`dispatchLateSince`), where the countdown already says "Despacho atrasado".
  */
 export function postingDeadline(parcel: PostingDeadlineParcel, now: Date): PostingDeadline | null {
@@ -41,7 +44,8 @@ export function postingDeadline(parcel: PostingDeadlineParcel, now: Date): Posti
   if (
     date === null ||
     !isSupplierQueueStatus(parcel.status) ||
-    isOrderBlocked(parcel.orderStatus)
+    isOrderBlocked(parcel.orderStatus) ||
+    parcel.preparationHold === "buyer_cancel_request"
   ) {
     return null;
   }

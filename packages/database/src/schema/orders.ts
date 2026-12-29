@@ -76,6 +76,11 @@ export const orders = pgTable(
      */
     returnReviewStartedAt: timestamp({ withTimezone: true }),
     returnReviewEndedAt: timestamp({ withTimezone: true }),
+    /**
+     * Since when the buyer's request to cancel waits for the marketplace's decision (Shopee's
+     * `IN_CANCEL`); null while there is none. The sale keeps its status meanwhile.
+     */
+    cancelRequestedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [

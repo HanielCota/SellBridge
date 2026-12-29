@@ -109,6 +109,7 @@ export function isQueueTab(tab: SupplierOrderTab): boolean {
  * - `email_failed`: the order e-mail never reached the supplier (`noteSupplierEmailFailed`);
  * - `order_blocked`: the sale is not released for shipping (pending, cancelled or returned);
  * - `receiving_account`: the supplier must connect its receiving account before accepting;
+ * - `cancel_requested`: the buyer asked to cancel and the marketplace has not decided;
  * - `invoice_stopped`: the NF-e stopped in the ERP and waits for the supplier;
  * - `out_of_stock`: an item is short in stock, or the supplier marked the parcel "Sem estoque".
  */
@@ -118,6 +119,7 @@ export const SUPPLIER_ORDER_PROBLEMS = [
   "order_blocked",
   "coming_back",
   "receiving_account",
+  "cancel_requested",
   "invoice_stopped",
   "out_of_stock",
 ] as const;
@@ -129,6 +131,7 @@ export const SUPPLIER_ORDER_PROBLEM_LABELS: Record<SupplierOrderProblem, string>
   order_blocked: "Venda não liberada",
   coming_back: "Volta para você",
   receiving_account: "Conta de recebimento não ligada",
+  cancel_requested: "O comprador pediu para cancelar",
   invoice_stopped: "Nota fiscal com problema",
   out_of_stock: "Sem estoque",
 };
@@ -140,6 +143,7 @@ export const SUPPLIER_ORDER_PROBLEM_HINTS: Record<SupplierOrderProblem, string> 
   order_blocked: "Não separe nem despache. Fale com o revendedor.",
   coming_back: "A venda foi desfeita depois do envio. Confira o produto quando chegar.",
   receiving_account: "Ligue sua conta em Recebimentos para aceitar o pedido.",
+  cancel_requested: "Guarde o produto separado até a Shopee decidir. O pedido se libera sozinho.",
   invoice_stopped: "Abra o pedido para ver o que corrigir na nota.",
   out_of_stock: "O revendedor vê o aviso no pedido. Quando o item chegar, avise pelo pedido.",
 };
@@ -192,6 +196,7 @@ export function supplierOrderProblems(signals: ProblemSignals): SupplierOrderPro
     order_blocked: comingBack ? false : blocked,
     coming_back: comingBack,
     receiving_account: !blocked && signals.preparationHold === "receiving_account",
+    cancel_requested: !blocked && signals.preparationHold === "buyer_cancel_request",
     overdue: signals.overdue,
     // A sale not released needs no note: "Venda não liberada" already says what to do.
     invoice_stopped: signals.invoiceStopped && !blocked,
@@ -202,6 +207,7 @@ export function supplierOrderProblems(signals: ProblemSignals): SupplierOrderPro
     [
       "order_blocked",
       "coming_back",
+      "cancel_requested",
       "out_of_stock",
       "receiving_account",
       "overdue",

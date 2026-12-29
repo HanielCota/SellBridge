@@ -98,6 +98,8 @@ export async function createTestStore(
       refreshTokenEnc: tokens.refreshToken ? cipher.encrypt(tokens.refreshToken) : null,
       expiresAt: tokens.expiresAt,
       status,
+      // Long connected: a sale from before the first connection stays out of SellBridge.
+      connectedAt: new Date("2026-01-01T00:00:00.000Z"),
     })
     .returning();
   if (!store) {

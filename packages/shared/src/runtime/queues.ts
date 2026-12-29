@@ -188,11 +188,11 @@ export const ORDER_CHECK_JOB_OPTIONS = {
 export const autoForwardJobSchema = z.object({ orderId: z.uuid() });
 
 /**
- * Mercado Livre creates the sale's parcel (and its address) minutes after payment: 5 attempts
+ * Mercado Livre creates the sale's parcel (and its address) minutes after payment: 6 attempts
  * from 1 min apart, doubling, wait about half an hour before the order is left to the reseller.
  */
 export const AUTO_FORWARD_JOB_OPTIONS = {
-  attempts: 5,
+  attempts: 6,
   backoff: { type: "exponential", delay: 60_000 },
   removeOnComplete: 1000,
   removeOnFail: 5000,
@@ -216,6 +216,19 @@ export const AUTO_FORWARD_AFTER_LINK_DELAY_IN_MS = 5 * 60_000;
 
 export function autoForwardAfterLinkJobId(orderId: string, linkedAt: Date): string {
   return `auto-forward-${orderId}-linked-${linkedAt.getTime()}`;
+}
+
+/** A new job when the marketplace keeps a sale the buyer asked to cancel: the first one waited. */
+export function autoForwardAfterDecisionJobId(orderId: string, decidedAt: Date): string {
+  return `auto-forward-${orderId}-decided-${decidedAt.getTime()}`;
+}
+
+/**
+ * A new job when the store reconnects: the order's first one may have given up for lack of access,
+ * and it is kept after it ends. Forwarding twice stays impossible, as for a product tied later.
+ */
+export function autoForwardAfterReconnectionJobId(orderId: string, reconnectedAt: Date): string {
+  return `auto-forward-${orderId}-reconnected-${reconnectedAt.getTime()}`;
 }
 
 /** Publishing retries: 5 attempts with exponential backoff starting at 5 s. */

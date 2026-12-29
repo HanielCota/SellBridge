@@ -2,6 +2,7 @@ import { type StoreCredentials } from "@sellbridge/marketplaces";
 import { conflictError, notFoundError } from "@sellbridge/shared/errors";
 import { isLabelMarketplace, MANUAL_SALE_LABEL } from "@sellbridge/shared/supplier-order-labels";
 import { findOnBehalfLabelParcels, findOrderLabelParcels } from "@sellbridge/database/repositories";
+import { HOLD_REFUSALS } from "@sellbridge/shared/receiving-rules";
 import { onBehalfLabelRefusal } from "@sellbridge/shared/reseller-invoice";
 import { labelSharingRefusal } from "@/features/fulfillment/label-sharing";
 import { isShippingBlocked } from "@/features/fulfillment/shipping-block";
@@ -31,8 +32,15 @@ export function storeCredentials(
   };
 }
 
-/** The store access for one order's label, after the checks every label passes. */
-export async function labelAccess(tenantId: string, orderId: string) {
+/**
+ * The store access for one order's label, after the checks every label passes. Reading the code of
+ * a parcel already posted (`postedParcel`) still works while the buyer's request to cancel is open.
+ */
+export async function labelAccess(
+  tenantId: string,
+  orderId: string,
+  { postedParcel = false }: { postedParcel?: boolean } = {},
+) {
   const refusal = labelSharingRefusal(await findOrderLabelParcels(database, tenantId, orderId));
   if (refusal !== null) throw conflictError(refusal);
   const row = await orderStore(tenantId, orderId);
@@ -42,6 +50,8 @@ export async function labelAccess(tenantId: string, orderId: string) {
     );
   if (row.store.manual) throw conflictError(MANUAL_SALE_LABEL.description);
   if (isShippingBlocked(row.orderStatus)) throw conflictError("Pedido sem liberação para envio");
+  if (row.cancelRequestedAt !== null && !postedParcel)
+    throw conflictError(HOLD_REFUSALS.buyer_cancel_request);
   const notesRefusal = onBehalfLabelRefusal(
     await findOnBehalfLabelParcels(database, { tenantId, orderId }),
     row.store.marketplace,

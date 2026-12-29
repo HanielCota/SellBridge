@@ -1,3 +1,4 @@
+import type { PreparationHold } from "@sellbridge/shared/receiving-rules";
 import { SmartDate } from "@/components/data/smart-date";
 import { useNow } from "@/hooks/use-now";
 import { formatDeadline, formatPostingDeadline } from "@/lib/relative-time";
@@ -9,6 +10,7 @@ export interface ShipmentDatesView {
   dispatchDeadlineAt?: Date | null;
   acceptBy?: Date | null;
   dispatchBy?: Date | null;
+  preparationHold?: PreparationHold | null;
 }
 
 /** A supplier's own time runs to the minute: "amanhã às 09:00". */
@@ -46,7 +48,8 @@ export function ShipmentDates({ shipment }: { shipment: ShipmentDatesView }) {
     );
   }
   const atSupplier = ["forwarded", "accepted", "picking", "ready"].includes(shipment.status);
-  if (!atSupplier) {
+  // While the buyer's request to cancel is open the parcel must not be posted: no date to rush it.
+  if (!atSupplier || shipment.preparationHold === "buyer_cancel_request") {
     return null;
   }
   const hasDispatch = Boolean(shipment.dispatchDeadlineAt ?? shipment.dispatchBy);

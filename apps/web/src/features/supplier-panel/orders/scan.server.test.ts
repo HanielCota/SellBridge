@@ -22,6 +22,7 @@ it("does not dispatch a parcel when preparing the scan response fails", async ()
       id: "shipment",
       status: "ready",
       orderStatus: "paid",
+      preparationHold: null,
       carrier: "Mercado Envios",
       trackingCode: "ML123",
     },

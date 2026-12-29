@@ -5,7 +5,6 @@ import {
   markWebhookFailed,
   markWebhookProcessed,
   recordStoreWebhook,
-  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
@@ -18,11 +17,11 @@ import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
   isOrderUnderReview,
-  isReturnUnderReview,
   type MarketplaceId,
 } from "@sellbridge/marketplaces";
 import { UnrecoverableError } from "bullmq";
 import type { JobContext } from "../lib/job-context.ts";
+import { recordOrderUnderReview } from "../lib/order-reviews.ts";
 import { decryptStoreCredentials, storeRateKey } from "../lib/store-access.ts";
 import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
 import {
@@ -40,6 +39,8 @@ export interface WebhookDependencies extends OrderIntakeDependencies {
   connectors: ConnectorRegistry<"parseStoredOrderEvent" | "fetchOrder" | "listOrders">;
   /** The per-store quota the other store jobs spend too (`storeRateKey`). */
   acquireRateLimit: (key: string) => Promise<void>;
+  /** Asks again for an order whose first automatic forward may have ended without access. */
+  requestAutoForwardAgain?: (orderId: string) => Promise<void>;
   /** Schedules the next round of a reconnection catch-up that stopped at a limit. */
   requestCatchUp: (job: StoreOrderCatchUpJob) => Promise<void>;
   /** Reads shipment and claim notifications; without it those topics are skipped. */
@@ -49,6 +50,7 @@ export interface WebhookDependencies extends OrderIntakeDependencies {
 export type WebhookOutcome =
   | "order_created"
   | "order_updated"
+  | "order_left_out"
   | "already_processed"
   | "ignored_topic"
   | "unknown_store"
@@ -56,6 +58,10 @@ export type WebhookOutcome =
   | "orders_caught_up"
   | "order_under_review"
   | NoticeOutcome;
+
+/** The note of an event whose sale is not this store's to handle (`findSaleRefusal`). */
+export const ORDER_LEFT_OUT_NOTE =
+  "Venda anterior à conexão da loja ou já registrada em outra conta: não entra no SellBridge";
 
 type WebhookEvent = NonNullable<Awaited<ReturnType<typeof getWebhookEvent>>>;
 type ConnectedStore = NonNullable<Awaited<ReturnType<typeof findConnectedStoreByShop>>>;
@@ -291,37 +297,47 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
   await dependencies.acquireRateLimit(
     storeRateKey({ marketplace: sync.marketplace, id: store.id }),
   );
+  const readAt = new Date();
   const order = await dependencies.connectors[sync.marketplace].fetchOrder(
     credentials,
     sync.resource,
   );
-  const { status } = await saveMarketplaceOrder(dependencies, store, order, {
-    webhookEventId: sync.webhookEventId,
-  });
+  const saved = await saveMarketplaceOrder(
+    dependencies,
+    store,
+    { ...order, readAt },
+    { webhookEventId: sync.webhookEventId },
+  );
+  if (saved === null) {
+    await markWebhookProcessed(dependencies.database, sync.webhookEventId, ORDER_LEFT_OUT_NOTE);
+    return "order_left_out";
+  }
   await markWebhookProcessed(dependencies.database, sync.webhookEventId);
   logger.info("webhook.order_synced", {
     webhookEventId: sync.webhookEventId,
     tenantId: store.tenantId,
     externalOrderId: order.externalOrderId,
-    result: status,
+    result: saved.status,
   });
-  return status === "created" ? "order_created" : "order_updated";
+  return saved.status === "created" ? "order_created" : "order_updated";
 }
 
 /**
  * The marketplace is deciding a cancellation or a return: retrying only asks the same question
  * for a day. The stored sale keeps its last confirmed state and the decision comes in its own event.
- * A return also stops the supplier's release delay; Shopee, the only one that reports it this way,
- * names the order by its number.
+ * A return also stops the supplier's release delay, and a request to cancel holds the parcel back;
+ * Shopee, the only one that reports them this way, names the order by its number.
  */
-async function closeOrderUnderReview(sync: OrderSync, error: unknown): Promise<WebhookOutcome> {
-  if (isReturnUnderReview(error)) {
-    await startReturnReviews(sync.dependencies.database, {
-      storeConnectionId: sync.store.id,
-      externalOrderIds: [sync.resource],
-      now: new Date(),
-    });
-  }
+async function closeOrderUnderReview(
+  sync: OrderSync,
+  error: unknown,
+  readAt: Date,
+): Promise<WebhookOutcome> {
+  await recordOrderUnderReview(sync.dependencies.database, error, {
+    storeConnectionId: sync.store.id,
+    externalOrderIds: [sync.resource],
+    now: readAt,
+  });
   await markWebhookProcessed(
     sync.dependencies.database,
     sync.webhookEventId,
@@ -354,7 +370,9 @@ export function createWebhookEventProcessor(dependencies: WebhookDependencies) {
   return async function processWebhookEvent(job: JobContext): Promise<WebhookOutcome> {
     const catchUp = storeOrderCatchUpJobSchema.safeParse(job.data);
     if (catchUp.success) {
-      return catchUpStoreOrders(dependencies, catchUp.data);
+      const requestAutoForward =
+        dependencies.requestAutoForwardAgain ?? dependencies.requestAutoForward;
+      return catchUpStoreOrders({ ...dependencies, requestAutoForward }, catchUp.data);
     }
     const webhookEventId = parseWebhookJob(job);
     const event = await loadWebhookEvent(dependencies, webhookEventId);
@@ -372,11 +390,12 @@ export function createWebhookEventProcessor(dependencies: WebhookDependencies) {
     if (preparation.kind === "skipped") {
       return preparation.outcome;
     }
+    const readAt = new Date();
     try {
       return await syncOrder(preparation.sync);
     } catch (error) {
       if (isOrderUnderReview(error)) {
-        return closeOrderUnderReview(preparation.sync, error);
+        return closeOrderUnderReview(preparation.sync, error, readAt);
       }
       return handleSyncFailure(preparation.sync, job, error);
     }

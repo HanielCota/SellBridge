@@ -6,7 +6,6 @@ import {
   findPartnerShopeeConnectionByState,
   finishPartnerShopeeConnection,
   listConnectedShopeeShops,
-  upsertStoreConnection,
   type PartnerShopeeConnection,
 } from "@sellbridge/database/repositories";
 import type { PartnerConnectionFailure } from "@sellbridge/database/schema";
@@ -28,6 +27,7 @@ import {
   oauthCallbackUrl,
   tokenCipher,
 } from "@/lib/server/marketplaces";
+import { saveConnectedStore } from "@/features/stores/save-connected-store.server";
 import {
   isBannedShopRefusal,
   isSellerRegistrationRefusal,
@@ -188,7 +188,7 @@ async function saveShop(connection: PartnerShopeeConnection, code: string, shopI
     codeVerifier: connection.codeVerifier,
     externalShopId: shopId ?? undefined,
   });
-  const store = await upsertStoreConnection(database, {
+  const store = await saveConnectedStore({
     billing: billingRules(),
     tenantId: connection.organizationId,
     marketplace: "shopee",

@@ -5,7 +5,7 @@ import { isPreparationStopped } from "@/features/fulfillment/shipping-block";
 import type { SupplierHomeOrderRow } from "@/features/supplier-panel/home/home-types";
 import { cn } from "@/lib/utils";
 import { DeadlineIcon, liveUrgency } from "../orders/countdown-badge";
-import { ProblemList, RowAction } from "../orders/order-row-parts";
+import { ProblemList, RowAction, StepStatus } from "../orders/order-row-parts";
 import { ParcelItems, ParcelParties } from "../orders/parcel-identity";
 import { displayBuyerName } from "@/features/orders/buyer-name";
 import { resellerLabel } from "@/features/orders/reseller-name";
@@ -101,6 +101,14 @@ function OrderRowDetail({ row, units }: { row: SupplierHomeOrderRow; units: numb
   );
 }
 
+/** By when to post it, or that it must wait: the buyer asked to cancel. */
+function OrderRowTrailing({ row, now }: { row: SupplierHomeOrderRow; now: Date }) {
+  if (row.preparationHold === "buyer_cancel_request") {
+    return <StepStatus row={row} />;
+  }
+  return <DeadlineText deadline={row.deadline} now={now} />;
+}
+
 interface HomeOrderRowProps {
   row: SupplierHomeOrderRow;
   now: Date;
@@ -133,7 +141,7 @@ export function HomeOrderRow({
       photo={<HomePhoto imageUrl={photo} title={title} quantity={units} roomy />}
       title={title}
       detail={<OrderRowDetail row={row} units={units} />}
-      trailing={<DeadlineText deadline={row.deadline} now={now} />}
+      trailing={<OrderRowTrailing row={row} now={now} />}
     >
       <HomePhoto imageUrl={photo} title={title} large />
       <div className="min-w-0 flex-1 space-y-3">

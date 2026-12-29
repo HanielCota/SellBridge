@@ -51,6 +51,7 @@ describe("carrierEventsOf", () => {
         catalogKind: "supplier",
         supplierName: "Casa Aurora",
         delay: null,
+        cancelRequested: false,
         acceptBy: null,
         dispatchBy: null,
         dispatchDeadlineAt: null,

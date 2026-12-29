@@ -2096,6 +2096,7 @@ describe("Shopee order intake", () => {
 
     expect(page.orders).toEqual([]);
     expect(page.returnsUnderReview).toEqual(status === "TO_RETURN" ? [SERIAL] : []);
+    expect(page.cancelRequests).toEqual(status === "IN_CANCEL" ? [SERIAL] : []);
     await expect(connector.fetchOrder(STORE, SERIAL)).rejects.toMatchObject({
       details: expect.objectContaining({ retryable: true }),
     });

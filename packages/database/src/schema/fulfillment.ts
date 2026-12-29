@@ -70,6 +70,15 @@ export const orderShipments = pgTable(
      * "Mensagem nova" in the supplier's orders and bell. Null until the first opening.
      */
     supplierMessagesReadAt: timestamp({ withTimezone: true }),
+    /**
+     * How long the supplier was told not to post (the buyer asked to cancel) in the current round:
+     * its dispatch and accept times gain it (`shipment-timing.ts`). The accept only gains the time
+     * the parcel was still waiting for it.
+     */
+    dispatchHeldSeconds: integer().notNull().default(0),
+    acceptHeldSeconds: integer().notNull().default(0),
+    /** When the marketplace last kept a sale the buyer asked to cancel: the parcel may be posted. */
+    postingReleasedAt: timestamp({ withTimezone: true }),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },

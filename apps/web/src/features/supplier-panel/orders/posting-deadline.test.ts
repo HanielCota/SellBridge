@@ -9,6 +9,7 @@ function parcel(overrides: Partial<PostingDeadlineParcel> = {}): PostingDeadline
     marketplace: "mercado_livre",
     status: "accepted",
     orderStatus: "paid",
+    preparationHold: null,
     dispatchDeadlineAt: NOVEMBER_14,
     ...overrides,
   };
@@ -22,6 +23,15 @@ describe("postingDeadline", () => {
 
     expect(deadline).toEqual({ state: "on_time", label: "Postar no Mercado Livre até 14 de nov." });
   });
+
+  it.each(["2026-11-12T10:00:00-03:00", "2026-11-14T08:00:00-03:00", "2026-11-16T09:00:00-03:00"])(
+    "gives no posting date while the buyer's request to cancel is open (%s)",
+    (now) => {
+      const held = parcel({ preparationHold: "buyer_cancel_request" });
+
+      expect(postingDeadline(held, new Date(now))).toBeNull();
+    },
+  );
 
   it("says tomorrow by name", () => {
     const now = new Date("2026-11-13T20:00:00-03:00");

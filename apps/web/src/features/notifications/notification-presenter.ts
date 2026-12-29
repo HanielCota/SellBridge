@@ -7,6 +7,13 @@ import type {
   StoreProblemEvent,
   StorePickupAddressEvent,
 } from "@sellbridge/database/repositories";
+import {
+  BUYER_CANCEL_REQUEST_HEADING,
+  RESELLER_CANCEL_REQUEST_MESSAGES,
+  SUPPLIER_CANCEL_REFUSED_HEADING,
+  SUPPLIER_CANCEL_REFUSED_MESSAGE,
+  SUPPLIER_CANCEL_REQUEST_HEADING,
+} from "@sellbridge/shared/buyer-cancel-request";
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
 import { SALE_UNDONE_HEADINGS } from "@sellbridge/shared/notification-events";
@@ -301,6 +308,47 @@ function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) 
   };
 }
 
+/** The buyer asked to cancel: the supplier must not post, the reseller follows it on Shopee. */
+function cancelRequested(event: Extract<NotificationEvent, { kind: "cancel_requested" }>) {
+  // A second request on the same order is news again.
+  const id = `cancel-requested:${event.entityId}:${event.at.getTime()}`;
+  if (event.viewer === "supplier") {
+    const search = new URLSearchParams({ tab: "problem", query: event.externalOrderId });
+    return {
+      id,
+      title: SUPPLIER_CANCEL_REQUEST_HEADING,
+      detail: `Pedido #${event.externalOrderId}. Guarde o produto separado até a Shopee decidir.`,
+      href: `/fornecedor/painel/pedidos?${search.toString()}`,
+    };
+  }
+  return {
+    id,
+    title: `${BUYER_CANCEL_REQUEST_HEADING}: pedido #${event.externalOrderId}`,
+    detail: RESELLER_CANCEL_REQUEST_MESSAGES[event.stage],
+    href: `/pedidos/${event.entityId}`,
+  };
+}
+
+/** The marketplace kept the sale: whoever was holding the parcel may post it. */
+function cancelRefused(event: Extract<NotificationEvent, { kind: "cancel_refused" }>) {
+  const id = `cancel-refused:${event.entityId}:${event.at.getTime()}`;
+  if (event.viewer === "reseller") {
+    return {
+      id,
+      title: SUPPLIER_CANCEL_REFUSED_HEADING,
+      detail: `Pedido #${event.externalOrderId}. A Shopee não cancelou a venda.`,
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  const search = new URLSearchParams({ query: event.externalOrderId });
+  return {
+    id,
+    title: SUPPLIER_CANCEL_REFUSED_HEADING,
+    detail: `Pedido #${event.externalOrderId}. ${SUPPLIER_CANCEL_REFUSED_MESSAGE}`,
+    href: `/fornecedor/painel/pedidos?${search.toString()}`,
+  };
+}
+
 /**
  * A buyer's claim still open: the reseller is told what to do and until when; the supplier
  * only follows it, from its own orders.
@@ -419,6 +467,15 @@ function sale(event: Extract<NotificationEvent, { kind: "sale" }>) {
   };
 }
 
+function supportReply(event: Extract<NotificationEvent, { kind: "support_reply" }>) {
+  return {
+    id: `ticket:${event.entityId}:${event.at.getTime()}`,
+    title: event.fromTeam === true ? "Mensagem da equipe SellBridge" : "O suporte respondeu",
+    detail: event.subject,
+    href: `/suporte/${event.entityId}`,
+  };
+}
+
 /** Wording and destination of each kind of event, in the reseller's language. */
 export function presentNotification(event: NotificationEvent): AppNotification {
   const base = { kind: event.kind, at: event.at };
@@ -463,18 +520,16 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...saleUndone(event) };
     case "parcel_late_cancelled":
       return { ...base, ...parcelLateCancelled(event) };
+    case "cancel_requested":
+      return { ...base, ...cancelRequested(event) };
+    case "cancel_refused":
+      return { ...base, ...cancelRefused(event) };
     case "supplier_payment_due":
       return { ...base, ...supplierPaymentDue(event) };
     case "setup_reminder":
       return { ...base, ...setupReminder(event) };
   }
-  return {
-    ...base,
-    id: `ticket:${event.entityId}:${event.at.getTime()}`,
-    title: event.fromTeam === true ? "Mensagem da equipe SellBridge" : "O suporte respondeu",
-    detail: event.subject,
-    href: `/suporte/${event.entityId}`,
-  };
+  return { ...base, ...supportReply(event) };
 }
 
 export function presentNotificationFeed(feed: NotificationFeed): PresentedNotifications {

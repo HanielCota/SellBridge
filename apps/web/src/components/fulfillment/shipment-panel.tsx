@@ -1,4 +1,7 @@
-import { printsShipmentDocuments } from "@/features/fulfillment/shipment-prints";
+import {
+  printsIdentificationLabel,
+  printsShipmentDocuments,
+} from "@/features/fulfillment/shipment-prints";
 import {
   PREPARATION_HOLD_LABELS,
   SUPPLIER_HOLD_LABELS,
@@ -178,15 +181,17 @@ function ShipmentToolbar({
       {/* Both documents carry the buyer's address, which a finished supplier link no longer has. */}
       {shipment.address && printsShipmentDocuments(operator, shipment.catalogKind) ? (
         <>
-          <ShipmentActionHint action="printLabel" operator={operator}>
-            <Button
-              variant="outline"
-              onClick={() => printShipment(shipment, externalOrderId, "label")}
-            >
-              <ShipmentActionIcon action="printLabel" />
-              Imprimir etiqueta de identificação
-            </Button>
-          </ShipmentActionHint>
+          {printsIdentificationLabel(shipment.preparationHold) ? (
+            <ShipmentActionHint action="printLabel" operator={operator}>
+              <Button
+                variant="outline"
+                onClick={() => printShipment(shipment, externalOrderId, "label")}
+              >
+                <ShipmentActionIcon action="printLabel" />
+                Imprimir etiqueta de identificação
+              </Button>
+            </ShipmentActionHint>
+          ) : null}
           <ShipmentActionHint action="printOrder" operator={operator}>
             <Button
               variant="outline"
@@ -636,18 +641,21 @@ function useShipmentUpdate(
   };
 }
 
-/** Where the parcel stands; a parcel waiting for the account or the payment says so instead. */
+/** Where the parcel stands; a parcel that must wait says what it waits for instead. */
 function StatusPill({ shipment, viewer }: { shipment: ShipmentView; viewer: ShipmentOperator }) {
+  const hold = shipment.preparationHold ?? null;
+  const holdLabels = viewer === "supplier" ? SUPPLIER_HOLD_LABELS : PREPARATION_HOLD_LABELS;
+  if (hold === "buyer_cancel_request") {
+    return <TonePill tone="danger" label={holdLabels[hold]} />;
+  }
   if (shipment.paymentDue === true) {
     return <TonePill tone="warning" label={RESELLER_PAYMENT_DUE_LABEL} />;
   }
   if (shipment.comingBack === true) {
     return <TonePill tone="warning" label={comingBackLabel(shipment.catalogKind)} />;
   }
-  const hold = shipment.preparationHold ?? null;
   if (hold !== null) {
-    const labels = viewer === "supplier" ? SUPPLIER_HOLD_LABELS : PREPARATION_HOLD_LABELS;
-    return <TonePill tone="warning" label={labels[hold]} />;
+    return <TonePill tone="warning" label={holdLabels[hold]} />;
   }
   return (
     <TonePill

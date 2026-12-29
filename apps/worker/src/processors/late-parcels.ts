@@ -116,14 +116,17 @@ export function isStillWithSupplier(shipping: {
   return shipping.substatus === null || STILL_WITH_SUPPLIER_SUBSTATUSES.has(shipping.substatus);
 }
 
+type SaleReading = "with_supplier" | "wait" | LateTeamReason;
+
 type ConnectedStore = NonNullable<Awaited<ReturnType<typeof findConnectedStoreById>>>;
 
-/** Reads the sale again and saves it, as its notification would; false when the parcel left. */
+/** Reads the sale again and saves it, as its notification would. */
 async function rereadSale(
   dependencies: LateParcelDependencies,
   store: ConnectedStore & { accessTokenEnc: string },
-  late: LateParcel,
-): Promise<boolean> {
+  input: { late: LateParcel; readAt: Date },
+): Promise<SaleReading> {
+  const { late, readAt } = input;
   const credentials = decryptStoreCredentials(dependencies.cipher, store);
   const connector = dependencies.connectors[store.marketplace];
   await dependencies.acquireRateLimit(storeRateKey(store));
@@ -131,22 +134,23 @@ async function rereadSale(
     credentials,
     connector.orderResource?.(late.externalOrderId) ?? late.externalOrderId,
   );
-  const saved = await saveMarketplaceOrder(dependencies, store, order, {
-    storeConnectionId: store.id,
-  });
+  const source = { storeConnectionId: store.id };
+  const saved = await saveMarketplaceOrder(dependencies, store, { ...order, readAt }, source);
+  // Nothing was saved, so nothing says where the parcel is: the money waits for the team.
+  if (saved === null) {
+    return "sale_unreadable";
+  }
   if (saved.orderStatus === "shipped" || saved.orderStatus === "delivered") {
-    return false;
+    return "sale_left";
   }
   if (store.marketplace !== "mercado_livre") {
-    return true;
+    return "with_supplier";
   }
   await dependencies.acquireRateLimit(storeRateKey(store));
   const shipping = await dependencies.readMercadoLivreShipping(credentials, late.externalOrderId);
   await applyMarketplaceShipment(dependencies.database, late.tenantId, late.orderId, shipping);
-  return isStillWithSupplier(shipping);
+  return isStillWithSupplier(shipping) ? "with_supplier" : "sale_left";
 }
-
-type SaleReading = "with_supplier" | "wait" | LateTeamReason;
 
 /** A failed read waits a few hours before it reaches the team; a final refusal goes at once. */
 async function failedReading(
@@ -178,10 +182,10 @@ async function readSale(
   if (store === null || store.accessTokenEnc === null) {
     return "store_disconnected";
   }
+  const { accessTokenEnc } = store;
+  const readAt = new Date();
   try {
-    const { accessTokenEnc } = store;
-    const withSupplier = await rereadSale(dependencies, { ...store, accessTokenEnc }, late);
-    return withSupplier ? "with_supplier" : "sale_left";
+    return await rereadSale(dependencies, { ...store, accessTokenEnc }, { late, readAt });
   } catch (error) {
     return failedReading(dependencies, { store, late, now, error });
   }

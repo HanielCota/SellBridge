@@ -28,7 +28,12 @@ const store = {
 };
 
 function orderOf(changes: Partial<Record<keyof typeof store, unknown>>) {
-  return { externalOrderId: "EXT-1", orderStatus: "paid", store: { ...store, ...changes } };
+  return {
+    externalOrderId: "EXT-1",
+    orderStatus: "paid",
+    cancelRequestedAt: null,
+    store: { ...store, ...changes },
+  };
 }
 
 beforeEach(() => {
@@ -43,6 +48,20 @@ describe("labelAccess", () => {
       storeId: "store-1",
       externalOrderId: "EXT-1",
     });
+  });
+
+  it("refuses the label while the buyer's request to cancel is open", async () => {
+    mocks.findOrderStore.mockResolvedValue({ ...orderOf({}), cancelRequestedAt: new Date() });
+
+    await expect(labelAccess("tenant-1", "order-1")).rejects.toThrow(/pediu para cancelar/);
+  });
+
+  it("still reads the code of a parcel posted before the request to cancel", async () => {
+    mocks.findOrderStore.mockResolvedValue({ ...orderOf({}), cancelRequestedAt: new Date() });
+
+    await expect(labelAccess("tenant-1", "order-1", { postedParcel: true })).resolves.toMatchObject(
+      { storeId: "store-1" },
+    );
   });
 
   it("sends the supplier to the reseller for a sale typed in, never to reconnect a store", async () => {

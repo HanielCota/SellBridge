@@ -21,7 +21,7 @@ async function codeFromMarketplace(parcel: DispatchParcel): Promise<string | nul
     const shipping = await loadMarketplaceShipping(parcel.tenantId, parcel.orderId);
     return shipping.trackingCode;
   }
-  const access = await labelAccess(parcel.tenantId, parcel.orderId);
+  const access = await labelAccess(parcel.tenantId, parcel.orderId, { postedParcel: true });
   return await readShopeeTrackingNumber(shopeeApiConfig, access.store, access.externalOrderId);
 }
 

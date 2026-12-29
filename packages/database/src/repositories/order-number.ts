@@ -1,5 +1,5 @@
 import { and, asc, eq, ne, or, sql } from "drizzle-orm";
-import type { Transaction } from "../client.ts";
+import type { DatabaseExecutor, Transaction } from "../client.ts";
 import { orders, storeConnections } from "../schema/index.ts";
 
 type Marketplace = (typeof storeConnections.$inferSelect)["marketplace"];
@@ -60,10 +60,10 @@ export async function freeCancelledSaleNumber(
  * longer holds its number: it was a mistake, and the right one can still come.
  */
 export async function findOrderBySaleNumber(
-  transaction: Transaction,
+  database: DatabaseExecutor,
   sale: SaleNumber,
 ): Promise<{ id: string; typedByHand: boolean } | undefined> {
-  const [order] = await transaction
+  const [order] = await database
     .select({ id: orders.id, typedByHand: storeConnections.manual })
     .from(orders)
     .innerJoin(storeConnections, eq(storeConnections.id, orders.storeConnectionId))

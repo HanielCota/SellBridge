@@ -1,3 +1,5 @@
+import { supplierCancelRequestMessage } from "./buyer-cancel-request.ts";
+
 /**
  * The admin's two switches for paying suppliers only through SellBridge (Guilherme, 18/11/2026):
  * a supplier needs an approved Asaas account to sell, and, on top of that, prepares a parcel
@@ -64,9 +66,10 @@ export function nextReceivingRules(
 
 /**
  * Why a parcel waits before the supplier may prepare it: the supplier has no approved receiving
- * account, or the reseller has not paid it through Asaas yet.
+ * account, the reseller has not paid it through Asaas yet, or the buyer asked to cancel and Shopee
+ * (the only marketplace that reports the request) has not decided.
  */
-export const PREPARATION_HOLDS = ["receiving_account", "payment"] as const;
+export const PREPARATION_HOLDS = ["receiving_account", "payment", "buyer_cancel_request"] as const;
 export type PreparationHold = (typeof PREPARATION_HOLDS)[number];
 
 export function preparationHoldFrom(value: string | null): PreparationHold | null {
@@ -77,6 +80,7 @@ export function preparationHoldFrom(value: string | null): PreparationHold | nul
 export const PREPARATION_HOLD_LABELS: Record<PreparationHold, string> = {
   receiving_account: "Aguardando o fornecedor ligar a conta de recebimento",
   payment: "Aguardando pagamento do revendedor",
+  buyer_cancel_request: "O comprador pediu para cancelar",
 };
 
 /** What the supplier reads on the parcel, with what to do. */
@@ -85,6 +89,7 @@ export const SUPPLIER_HOLD_MESSAGES: Record<PreparationHold, string> = {
     "Ligue sua conta de recebimento no Asaas para aceitar este pedido. O revendedor paga você por ela.",
   payment:
     "O revendedor ainda não pagou este pedido. Assim que o pagamento cair no Asaas, você aceita e prepara, e seus prazos começam a contar.",
+  buyer_cancel_request: supplierCancelRequestMessage(null),
 };
 
 /** What the reseller reads on the parcel, with what to do. */
@@ -93,6 +98,8 @@ export const RESELLER_HOLD_MESSAGES: Record<PreparationHold, string> = {
     "Você ainda não precisa pagar. O fornecedor ainda não cadastrou onde recebe: ele e a nossa equipe já foram avisados, e o pedido segue assim que a conta dele for aprovada.",
   payment:
     "Pague o fornecedor para ele começar a preparar o pedido. O prazo de postagem do marketplace continua correndo.",
+  buyer_cancel_request:
+    "O comprador pediu para cancelar e a Shopee ainda não decidiu. Se você ainda não pagou o fornecedor, espere a decisão.",
 };
 
 /** Why a supplier step was refused while the parcel waits. */
@@ -101,6 +108,8 @@ export const HOLD_REFUSALS: Record<PreparationHold, string> = {
     "Este pedido espera o fornecedor ligar a conta de recebimento no Asaas. Depois disso, ele pode seguir.",
   payment:
     "Este pedido espera o pagamento do revendedor pelo Asaas. Depois do pagamento, ele pode seguir.",
+  buyer_cancel_request:
+    "Não poste ainda: o comprador pediu para cancelar. Espere a decisão da Shopee; se o pedido continuar valendo, ele é liberado sozinho.",
 };
 
 /** Why a product of a supplier without an approved receiving account cannot be published. */
@@ -111,4 +120,5 @@ export const SUPPLIER_WITHOUT_RECEIVING_MESSAGE =
 export const SUPPLIER_HOLD_LABELS: Record<PreparationHold, string> = {
   receiving_account: "Aguardando sua conta de recebimento",
   payment: "Aguardando pagamento do revendedor",
+  buyer_cancel_request: "Não poste ainda",
 };

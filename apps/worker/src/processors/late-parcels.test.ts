@@ -364,6 +364,14 @@ describe("a late parcel the team checks first", () => {
 
     expect(await roundOutcome(parcel)).toEqual(leftToTeam("sale_unreadable"));
   });
+
+  it("is one whose answer SellBridge does not save, a sale older than the store here", async () => {
+    const parcel = await lateParcel("own");
+    const beforeTheStore = new Date("2025-12-31T00:00:00.000Z");
+    fetchOrder.mockImplementation(async () => saleOf(randomUUID(), beforeTheStore, "paid"));
+
+    expect(await roundOutcome(parcel)).toEqual(leftToTeam("sale_unreadable"));
+  });
 });
 
 describe("a marketplace that does not answer about a late sale", () => {

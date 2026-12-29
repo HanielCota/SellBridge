@@ -71,6 +71,7 @@ export function OrderNextStep({ orderId }: { orderId: string }) {
   const { order, items, shipments } = query.data;
   const step = orderNextStep({
     orderStatus: order.status,
+    cancelRequestedAt: order.cancelRequestedAt,
     marketplace: order.marketplace,
     items,
     shipments,

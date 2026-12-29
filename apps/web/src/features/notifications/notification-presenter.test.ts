@@ -475,3 +475,49 @@ describe("an order message in the bell", () => {
     });
   });
 });
+
+describe("a buyer's request to cancel", () => {
+  const request = {
+    kind: "cancel_requested",
+    entityId: "entity-1",
+    at,
+    externalOrderId: "2612ABC",
+  } as const;
+
+  it("tells the supplier not to post and opens the order among the problems", () => {
+    expect(presentNotification({ ...request, viewer: "supplier" })).toMatchObject({
+      title: "Não poste ainda: o comprador pediu para cancelar",
+      detail: "Pedido #2612ABC. Guarde o produto separado até a Shopee decidir.",
+      href: "/fornecedor/painel/pedidos?tab=problem&query=2612ABC",
+    });
+  });
+
+  it("tells the reseller where the order stands and opens it", () => {
+    const presented = presentNotification({ ...request, viewer: "reseller", stage: "unpaid" });
+
+    expect(presented).toMatchObject({
+      title: "O comprador pediu para cancelar: pedido #2612ABC",
+      href: "/pedidos/entity-1",
+    });
+    expect(presented.detail).toContain("antes de pagar o fornecedor");
+  });
+
+  it("tells the supplier it may post once Shopee keeps the sale", () => {
+    const refused = { ...request, kind: "cancel_refused", viewer: "supplier" } as const;
+
+    expect(presentNotification(refused)).toMatchObject({
+      title: "Pode postar: o pedido continua valendo",
+      href: "/fornecedor/painel/pedidos?query=2612ABC",
+    });
+  });
+
+  it("opens the reseller's own order when it posts from its own stock", () => {
+    const refused = { ...request, kind: "cancel_refused", viewer: "reseller" } as const;
+
+    expect(presentNotification(refused)).toMatchObject({
+      title: "Pode postar: o pedido continua valendo",
+      detail: "Pedido #2612ABC. A Shopee não cancelou a venda.",
+      href: `/pedidos/${request.entityId}`,
+    });
+  });
+});

@@ -98,7 +98,8 @@ export function OrderSummary({
 
 export function StepStatus({ row }: { row: SupplierOrderRow }) {
   if (row.preparationHold !== null) {
-    return <TonePill tone="warning" label={SUPPLIER_HOLD_LABELS[row.preparationHold]} />;
+    const tone = row.preparationHold === "buyer_cancel_request" ? "danger" : "warning";
+    return <TonePill tone={tone} label={SUPPLIER_HOLD_LABELS[row.preparationHold]} />;
   }
   return (
     <TonePill
