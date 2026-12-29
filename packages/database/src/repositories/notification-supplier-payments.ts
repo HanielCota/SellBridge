@@ -1,6 +1,5 @@
 import { supplierPaymentsDueContent } from "@sellbridge/shared/notification-events";
-import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
-import { and, asc, eq, inArray, isNotNull, max, not, notInArray, or, sql } from "drizzle-orm";
+import { and, asc, eq, inArray, isNotNull, max, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   notificationDeliveries,
@@ -10,8 +9,7 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { clipText, notifyWorkspace } from "./notification-producers.ts";
-import { orderCancelRequested } from "./shipment-timing.ts";
-import { supplierPaymentDue } from "./supplier-payments-due.ts";
+import { supplierPaymentToMake } from "./supplier-payments-due.ts";
 
 const HOUR_IN_MS = 60 * 60 * 1000;
 /** A reseller hears about unpaid parcels at most once in this time, however many there are. */
@@ -103,12 +101,7 @@ async function listUnpaidParcels(
     .where(
       and(
         input.tenantId === undefined ? undefined : eq(orderShipments.tenantId, input.tenantId),
-        supplierPaymentDue(),
-        // While the marketplace decides on a cancellation, the reseller is told to wait to pay.
-        or(
-          notInArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
-          not(orderCancelRequested),
-        ),
+        supplierPaymentToMake(),
         isNotNull(remindAt),
       ),
     )

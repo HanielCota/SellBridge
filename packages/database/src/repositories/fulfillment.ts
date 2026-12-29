@@ -16,6 +16,7 @@ import {
   ilike,
   inArray,
   isNotNull,
+  isNull,
   lt,
   notExists,
   or,
@@ -71,7 +72,11 @@ import {
 import { containsPattern } from "./sql/search-pattern.ts";
 import { type ForwardActor, supplierGroups } from "./supplier-groups.ts";
 import { hashSupplierToken, issueSupplierLink } from "./supplier-link.ts";
-import { parcelCostCents, supplierPaymentDue } from "./supplier-payments-due.ts";
+import {
+  parcelCostCents,
+  supplierPaymentDue,
+  supplierPaymentToMake,
+} from "./supplier-payments-due.ts";
 
 /** The operations list's filters; dates are already resolved to Brazil calendar days. */
 export interface OperationalSearch {
@@ -96,6 +101,7 @@ function operationalFilter(database: Database, tenantId: string, search: Operati
       : stage === "unforwarded"
         ? and(
             eq(orders.status, "paid"),
+            isNull(orders.cancelRequestedAt),
             notExists(
               database.select({ id: orderShipments.id }).from(orderShipments).where(shipmentMatch),
             ),
@@ -108,7 +114,9 @@ function operationalFilter(database: Database, tenantId: string, search: Operati
               .where(
                 and(
                   shipmentMatch,
-                  stage === "payment_due" ? supplierPaymentDue() : eq(orderShipments.status, stage),
+                  stage === "payment_due"
+                    ? supplierPaymentToMake()
+                    : eq(orderShipments.status, stage),
                 ),
               ),
           );

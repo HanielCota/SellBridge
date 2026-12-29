@@ -211,6 +211,15 @@ async function releasesInBell() {
   return events.filter((event) => event.kind === "cancel_refused").map((event) => event.entityId);
 }
 
+async function resellerReleases() {
+  const { events } = await listNotificationEvents(database, {
+    tenantId: tenants.tenantA,
+    userId: resellerOwner,
+    reviewableSince: new Date(0),
+  });
+  return events.filter((event) => event.kind === "cancel_refused");
+}
+
 function parcelOf(shipmentId: string) {
   return getSupplierPanelShipment(database, { supplierId: supplier.supplierId, shipmentId });
 }
@@ -380,6 +389,44 @@ describe("a request to cancel the marketplace refused", () => {
     await endCancelRequests(database, change(sale.externalOrderId, hoursAgo(6)));
 
     expect((await timesOf(sale.shipmentId)).dispatchGained).toBeCloseTo(6 + 4, 1);
+  });
+
+  it("does not hold the parcel again from a read older than the decision", async () => {
+    const sale = await saleWithParcel("accepted");
+    await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(2)));
+    await endCancelRequests(database, change(sale.externalOrderId, hoursAgo(1)));
+
+    const stale = await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(1.5)));
+    const fresh = await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(0.5)));
+
+    expect([stale, fresh]).toEqual([0, 1]);
+    await endCancelRequests(database, change(sale.externalOrderId));
+  });
+
+  it("tells the reseller in the bell when the parcel is its own stock", async () => {
+    const sale = await saleWithParcel("accepted");
+    const own = { catalogKind: "seller" as const, ownerTenantId: tenants.tenantA };
+    const [seller] = await database
+      .insert(suppliers)
+      .values({ name: "Estoque próprio", niche: "Moda", state: "MG", city: "Divinópolis", ...own })
+      .returning({ id: suppliers.id });
+    if (seller === undefined) {
+      throw new Error("Own stock not created");
+    }
+    await database
+      .update(orderShipments)
+      .set({ supplierId: seller.id })
+      .where(eq(orderShipments.id, sale.shipmentId));
+    await startCancelRequests(database, change(sale.externalOrderId, hoursAgo(1)));
+    const during = await resellerReleases();
+
+    await endCancelRequests(database, change(sale.externalOrderId));
+
+    expect(during).toEqual([]);
+    expect(await resellerReleases()).toEqual([
+      expect.objectContaining({ viewer: "reseller", entityId: sale.orderId }),
+    ]);
+    expect(await pushNotices(sale.shipmentId, "cancel_refused")).toEqual([]);
   });
 
   it("does not tell the supplier to post a sale that was cancelled", async () => {

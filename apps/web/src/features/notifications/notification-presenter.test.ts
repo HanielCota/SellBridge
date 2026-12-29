@@ -491,9 +491,21 @@ describe("a buyer's request to cancel", () => {
   });
 
   it("tells the supplier it may post once Shopee keeps the sale", () => {
-    expect(presentNotification({ ...request, kind: "cancel_refused" })).toMatchObject({
+    const refused = { ...request, kind: "cancel_refused", viewer: "supplier" } as const;
+
+    expect(presentNotification(refused)).toMatchObject({
       title: "Pode postar: o pedido continua valendo",
       href: "/fornecedor/painel/pedidos?query=2612ABC",
+    });
+  });
+
+  it("opens the reseller's own order when it posts from its own stock", () => {
+    const refused = { ...request, kind: "cancel_refused", viewer: "reseller" } as const;
+
+    expect(presentNotification(refused)).toMatchObject({
+      title: "Pode postar: o pedido continua valendo",
+      detail: "Pedido #2612ABC. A Shopee não cancelou a venda.",
+      href: `/pedidos/${request.entityId}`,
     });
   });
 });

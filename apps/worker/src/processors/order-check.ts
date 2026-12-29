@@ -365,11 +365,7 @@ async function followOrderReviews(
 ): Promise<void> {
   const { database } = run.dependencies;
   const storeConnectionId = run.store.id;
-  const kept = await endOrderReviews(database, {
-    storeConnectionId,
-    externalOrderIds: batch.orders.map((order) => order.externalOrderId),
-    now,
-  });
+  const kept = await endOrderReviews(database, batch.orders, { storeConnectionId, now });
   for (const order of kept) {
     await requestAutoForwardSafely(run.dependencies, {
       source: { storeConnectionId },

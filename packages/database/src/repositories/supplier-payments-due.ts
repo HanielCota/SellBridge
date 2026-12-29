@@ -8,7 +8,7 @@ import {
   STARTED_PAYMENT_STATUSES,
 } from "@sellbridge/shared/shipment-payments";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
-import { and, count, eq, gt, inArray, not, or, type SQL, sql } from "drizzle-orm";
+import { and, count, eq, gt, inArray, not, notInArray, or, type SQL, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
   orderItems,
@@ -18,6 +18,7 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { receivingAccountApproved } from "./sql/sellable.ts";
+import { orderCancelRequested } from "./shipment-timing.ts";
 import { parcelOutOfStock } from "./supplier-auto-accept.ts";
 
 /** What the parcel's items cost the reseller, in cents, by the costs kept on the order. */
@@ -67,6 +68,21 @@ export function supplierPaymentDue(): SQL {
     throw new Error("The condition of a due supplier payment came out empty");
   }
   return due;
+}
+
+/**
+ * A due payment the reseller is asked to make now: while the marketplace decides on a
+ * cancellation and the parcel is still with the supplier, it is told to wait instead.
+ */
+export function supplierPaymentToMake(): SQL {
+  const toMake = and(
+    supplierPaymentDue(),
+    or(notInArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]), not(orderCancelRequested)),
+  );
+  if (toMake === undefined) {
+    throw new Error("The condition of a supplier payment to make came out empty");
+  }
+  return toMake;
 }
 
 /** What resellers still owe one supplier. */

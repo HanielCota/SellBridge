@@ -109,7 +109,7 @@ async function readOrders(
   }
   await recordBatchReviews(dependencies.database, batch, {
     storeConnectionId: store.id,
-    now: new Date(),
+    now: readAt,
   });
   if (batch.resumeFrom === null) {
     return { count: batch.orders.length, resumeFrom: null };
@@ -213,8 +213,8 @@ async function recheckHeldEvent(
     return { kind: "closed", note: "Evento sem loja ou recurso" };
   }
 
+  const readAt = new Date();
   try {
-    const readAt = new Date();
     const order = await connector.fetchOrder(check.credentials, reference.resource);
     const read = { ...order, readAt };
     await saveMarketplaceOrder(dependencies, check.store, read, { webhookEventId: event.id });
@@ -228,7 +228,7 @@ async function recheckHeldEvent(
       await recordOrderUnderReview(dependencies.database, error, {
         storeConnectionId: check.store.id,
         externalOrderIds: [reference.resource],
-        now: new Date(),
+        now: readAt,
       });
       return { kind: "closed", note: ORDER_UNDER_REVIEW_NOTE };
     }

@@ -15,6 +15,7 @@ import {
   lte,
   ne,
   notInArray,
+  or,
   sql,
 } from "drizzle-orm";
 import type { Database, Transaction } from "../client.ts";
@@ -72,10 +73,20 @@ async function notifySuppliers(
   }
 }
 
+/** No parcel of the order was told it may be posted after `readAt`. */
+function notReleasedSince(readAt: Date) {
+  return sql`not exists (
+    select 1 from ${orderShipments}
+    where ${orderShipments.orderId} = ${orders.id}
+      and ${orderShipments.postingReleasedAt} > ${readAt.toISOString()}::timestamptz
+  )`;
+}
+
 /**
  * The buyers of these orders asked to cancel and the marketplace has not decided. Repeating it
  * changes nothing and tells nobody twice; an order SellBridge does not have, or already undone, is
- * left out. Returns how many requests started.
+ * left out, and so is one released after `change.now` (when the marketplace was read): that read
+ * is older than the decision. Returns how many requests started.
  */
 export async function startCancelRequests(
   database: Database,
@@ -94,6 +105,7 @@ export async function startCancelRequests(
           inArray(orders.externalOrderId, [...change.externalOrderIds]),
           notInArray(orders.status, [...UNDONE_STATUSES]),
           isNull(orders.cancelRequestedAt),
+          notReleasedSince(change.now),
         ),
       )
       .returning({ id: orders.id, externalOrderId: orders.externalOrderId });
@@ -285,9 +297,14 @@ async function supplierCancelRequests(
   }));
 }
 
-/** A parcel the supplier may post again: the marketplace kept the sale. Gone once it leaves. */
+/**
+ * A parcel that may be posted again: the marketplace kept the sale. Gone once it leaves. The
+ * supplier reads its parcels; the reseller, the orders it posts from its own stock.
+ */
 export interface CancelRefusedEvent {
   kind: "cancel_refused";
+  viewer: "reseller" | "supplier";
+  /** The reseller's order, or the supplier's parcel. */
   entityId: string;
   at: Date;
   externalOrderId: string;
@@ -299,7 +316,9 @@ export async function cancelRefusedEvents(
 ): Promise<CancelRefusedEvent[]> {
   const rows = await database
     .select({
-      entityId: orderShipments.id,
+      shipmentId: orderShipments.id,
+      orderId: orders.id,
+      catalogKind: suppliers.catalogKind,
       externalOrderId: orders.externalOrderId,
       at: sql<Date>`${orderShipments.postingReleasedAt}`.mapWith(orderShipments.postingReleasedAt),
     })
@@ -308,8 +327,10 @@ export async function cancelRefusedEvents(
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .where(
       and(
-        eq(suppliers.organizationId, query.tenantId),
-        eq(suppliers.catalogKind, "supplier"),
+        or(
+          and(eq(suppliers.organizationId, query.tenantId), eq(suppliers.catalogKind, "supplier")),
+          and(eq(orderShipments.tenantId, query.tenantId), eq(suppliers.catalogKind, "seller")),
+        ),
         inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES]),
         isNotNull(orderShipments.postingReleasedAt),
         isNull(orders.cancelRequestedAt),
@@ -318,7 +339,15 @@ export async function cancelRefusedEvents(
     )
     .orderBy(desc(orderShipments.postingReleasedAt))
     .limit(query.limit);
-  return rows.map((row) => ({ ...row, kind: "cancel_refused" as const }));
+  return rows.map(({ shipmentId, orderId, catalogKind, ...row }) => {
+    const ownStock = catalogKind === "seller";
+    return {
+      ...row,
+      kind: "cancel_refused" as const,
+      viewer: ownStock ? ("reseller" as const) : ("supplier" as const),
+      entityId: ownStock ? orderId : shipmentId,
+    };
+  });
 }
 
 /** The tenant's open requests to cancel, as reseller and as supplier, oldest first. */

@@ -59,7 +59,8 @@ function heldSeconds(parcel: HeldParcel, ended: EndedCancelRequest): number {
 
 /**
  * Gives the suppliers back the time they were told not to post, and tells the ones still holding
- * a parcel of a sale that goes on that they may post it. Called once, by whoever clears the
+ * a parcel of a sale that goes on that they may post it. The reseller's own stock is released the
+ * same way and shows in its bell. Called once, by whoever clears the
  * request, in the same transaction.
  */
 export async function releaseHeldParcels(
@@ -71,10 +72,7 @@ export async function releaseHeldParcels(
   for (const parcel of parcels) {
     const held = heldSeconds(parcel, ended);
     const mayPost =
-      ended.saleGoesOn &&
-      parcel.catalogKind === "supplier" &&
-      parcel.otherHold === null &&
-      isSupplierQueueStatus(parcel.status);
+      ended.saleGoesOn && parcel.otherHold === null && isSupplierQueueStatus(parcel.status);
     await transaction
       .update(orderShipments)
       .set({
@@ -83,7 +81,7 @@ export async function releaseHeldParcels(
         ...(mayPost ? { postingReleasedAt: ended.now } : {}),
       })
       .where(eq(orderShipments.id, parcel.id));
-    if (mayPost && parcel.organizationId !== null) {
+    if (mayPost && parcel.catalogKind === "supplier" && parcel.organizationId !== null) {
       await notifyWorkspace(transaction, {
         tenantId: parcel.organizationId,
         event: "shipment_problem",

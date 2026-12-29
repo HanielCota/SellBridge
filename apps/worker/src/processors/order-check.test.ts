@@ -245,6 +245,31 @@ describe("periodic order check of one store", () => {
     });
   });
 
+  it("keeps the parcel held when the marketplace lists the sale as cancelled", async () => {
+    const requested = sale({ orderedAt: NOW });
+    await noticeSaves(requested);
+    listOrders.mockResolvedValueOnce({
+      orders: [],
+      cancelRequests: [requested.externalOrderId],
+      resumeFrom: null,
+    });
+    await checkStoreOrders(dependencies, job());
+    requestAutoForward.mockClear();
+    // Too new for this check to save: the notice of the cancellation may still be on its way.
+    listOrders.mockResolvedValueOnce({
+      orders: [{ ...requested, status: "cancelled" }],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+
+    expect(await cancelRequest(requested.externalOrderId)).toEqual({
+      status: "paid",
+      cancelRequestedAt: NOW,
+    });
+    expect(requestAutoForward).not.toHaveBeenCalled();
+  });
+
   it("ends a request to cancel when the order moves on to a return", async () => {
     const requested = sale();
     await noticeSaves(requested);

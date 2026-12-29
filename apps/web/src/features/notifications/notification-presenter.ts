@@ -306,11 +306,20 @@ function cancelRequested(event: Extract<NotificationEvent, { kind: "cancel_reque
   };
 }
 
-/** The marketplace kept the sale: the supplier may post the parcel it was holding. */
+/** The marketplace kept the sale: whoever was holding the parcel may post it. */
 function cancelRefused(event: Extract<NotificationEvent, { kind: "cancel_refused" }>) {
+  const id = `cancel-refused:${event.entityId}:${event.at.getTime()}`;
+  if (event.viewer === "reseller") {
+    return {
+      id,
+      title: SUPPLIER_CANCEL_REFUSED_HEADING,
+      detail: `Pedido #${event.externalOrderId}. A Shopee não cancelou a venda.`,
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
   const search = new URLSearchParams({ query: event.externalOrderId });
   return {
-    id: `cancel-refused:${event.entityId}:${event.at.getTime()}`,
+    id,
     title: SUPPLIER_CANCEL_REFUSED_HEADING,
     detail: `Pedido #${event.externalOrderId}. ${SUPPLIER_CANCEL_REFUSED_MESSAGE}`,
     href: `/fornecedor/painel/pedidos?${search.toString()}`,

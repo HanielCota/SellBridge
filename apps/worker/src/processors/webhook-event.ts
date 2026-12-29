@@ -317,11 +317,15 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
  * A return also stops the supplier's release delay, and a request to cancel holds the parcel back;
  * Shopee, the only one that reports them this way, names the order by its number.
  */
-async function closeOrderUnderReview(sync: OrderSync, error: unknown): Promise<WebhookOutcome> {
+async function closeOrderUnderReview(
+  sync: OrderSync,
+  error: unknown,
+  readAt: Date,
+): Promise<WebhookOutcome> {
   await recordOrderUnderReview(sync.dependencies.database, error, {
     storeConnectionId: sync.store.id,
     externalOrderIds: [sync.resource],
-    now: new Date(),
+    now: readAt,
   });
   await markWebhookProcessed(
     sync.dependencies.database,
@@ -373,11 +377,12 @@ export function createWebhookEventProcessor(dependencies: WebhookDependencies) {
     if (preparation.kind === "skipped") {
       return preparation.outcome;
     }
+    const readAt = new Date();
     try {
       return await syncOrder(preparation.sync);
     } catch (error) {
       if (isOrderUnderReview(error)) {
-        return closeOrderUnderReview(preparation.sync, error);
+        return closeOrderUnderReview(preparation.sync, error, readAt);
       }
       return handleSyncFailure(preparation.sync, job, error);
     }

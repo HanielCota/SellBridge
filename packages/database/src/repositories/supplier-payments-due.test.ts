@@ -279,6 +279,36 @@ describe("supplierPaymentDue", () => {
     expect(afterLeaving.supplierPaymentsDue).toBe(1);
   });
 
+  it("asks nothing of a sale whose buyer asked to cancel, unless the parcel left", async () => {
+    const owner = await scenario("own");
+    await parcel(owner, { status: "accepted", orderStatus: "paid" });
+    const left = await parcel(owner, { status: "shipped", orderStatus: "shipped" });
+    const waiting = await parcel(owner, { status: "accepted", orderStatus: "paid" });
+    await database.delete(orderShipments).where(eq(orderShipments.id, waiting.shipmentId));
+    const listed = async (stage: "payment_due" | "unforwarded") => {
+      const list = await listOperationalOrders(database, owner.tenantId, {
+        query: "",
+        stage,
+        page: 1,
+      });
+      return list.items.map((order) => order.id);
+    };
+    const before = await countResellerToDos(database, owner.tenantId);
+
+    await database
+      .update(orders)
+      .set({ cancelRequestedAt: new Date() })
+      .where(eq(orders.tenantId, owner.tenantId));
+
+    expect(before).toEqual({ ordersToForward: 1, supplierPaymentsDue: 2 });
+    expect(await countResellerToDos(database, owner.tenantId)).toEqual({
+      ordersToForward: 0,
+      supplierPaymentsDue: 1,
+    });
+    expect(await listed("payment_due")).toEqual([left.orderId]);
+    expect(await listed("unforwarded")).toEqual([]);
+  });
+
   it("lists the same orders the home page counts", async () => {
     const owner = await scenario("held");
     const unpaid = await parcel(owner, { status: "delivered", orderStatus: "delivered" });

@@ -1,7 +1,7 @@
-import { and, count, eq, notExists } from "drizzle-orm";
+import { and, count, eq, isNull, notExists } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import { orders, orderShipments, suppliers } from "../schema/index.ts";
-import { supplierPaymentDue } from "./supplier-payments-due.ts";
+import { supplierPaymentToMake } from "./supplier-payments-due.ts";
 
 /** What only the reseller can move: paid sales not sent yet, and parcels waiting for its payment. */
 export interface ResellerToDos {
@@ -19,6 +19,8 @@ async function countOrdersToForward(database: Database, tenantId: string): Promi
       and(
         eq(orders.tenantId, tenantId),
         eq(orders.status, "paid"),
+        // While the marketplace decides on a cancellation there is nothing to do but wait.
+        isNull(orders.cancelRequestedAt),
         notExists(
           database
             .select({ id: orderShipments.id })
@@ -38,7 +40,7 @@ async function countSupplierPaymentsDue(database: Database, tenantId: string): P
     .from(orderShipments)
     .innerJoin(suppliers, eq(suppliers.id, orderShipments.supplierId))
     .innerJoin(orders, eq(orders.id, orderShipments.orderId))
-    .where(and(eq(orderShipments.tenantId, tenantId), supplierPaymentDue()));
+    .where(and(eq(orderShipments.tenantId, tenantId), supplierPaymentToMake()));
   return row?.value ?? 0;
 }
 
