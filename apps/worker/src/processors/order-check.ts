@@ -1,4 +1,5 @@
 import {
+  findSaleRefusal,
   findConnectedStoreById,
   findStoreOrderStatuses,
   listOrderCheckStores,
@@ -172,7 +173,14 @@ interface StoreRun {
 
 /** What the check did with one sale the marketplace listed. */
 type SaleOutcome =
-  "known" | "found" | "paid_found" | "status_found" | "unchanged_by_check" | "given_up" | "refused";
+  | "known"
+  | "left_out"
+  | "found"
+  | "paid_found"
+  | "status_found"
+  | "unchanged_by_check"
+  | "given_up"
+  | "refused";
 type LostNotice = "missing" | "payment" | "status";
 
 const SHOPEE_ORDER_PROGRESS: Readonly<Record<string, readonly MarketplaceOrder["status"][]>> = {
@@ -263,6 +271,9 @@ async function bringInSale(
       { ...order, readAt },
       { storeConnectionId: run.store.id },
     );
+    if (saved === null) {
+      return "left_out";
+    }
     if (saved.status === "created") {
       reportFoundSale(run, { externalOrderId: sale.externalOrderId, kind: "missing" });
       return "found";
@@ -321,6 +332,15 @@ async function bringInStatus(
   return outcome;
 }
 
+async function isLeftOut(run: StoreRun, sale: MarketplaceOrder): Promise<boolean> {
+  const refusal = await findSaleRefusal(run.dependencies.database, {
+    storeConnectionId: run.store.id,
+    externalOrderId: sale.externalOrderId,
+    orderedAt: sale.orderedAt,
+  });
+  return refusal !== null;
+}
+
 /** Compares one read of sales with the store's orders, in one query, and brings in what is lost. */
 async function checkSales(
   run: StoreRun,
@@ -340,6 +360,11 @@ async function checkSales(
     const kind = lostNoticeKind(run.store.marketplace, sale, storedStatus);
     if (kind === null) {
       outcomes.push("known");
+      continue;
+    }
+    // Asked before the read: an old sale that keeps changing would spend the quota on every run.
+    if (kind === "missing" && (await isLeftOut(run, sale))) {
+      outcomes.push("left_out");
       continue;
     }
     if (kind !== "status") {
@@ -415,6 +440,7 @@ async function checkStoreSales(run: StoreRun, from: Date, now: Date): Promise<Sa
 function summarize(outcomes: readonly SaleOutcome[]): Record<SaleOutcome, number> {
   const summary: Record<SaleOutcome, number> = {
     known: 0,
+    left_out: 0,
     found: 0,
     paid_found: 0,
     status_found: 0,

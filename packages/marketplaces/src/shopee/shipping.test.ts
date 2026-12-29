@@ -9,6 +9,7 @@ import {
 } from "../errors.ts";
 import {
   getShopeeShippingLabel,
+  readShopeeParcelStage,
   readShopeePickupOptions,
   readShopeeTrackingNumber,
 } from "./shopee-connector.ts";
@@ -420,5 +421,25 @@ describe("Shopee tracking number when the parcel ships", () => {
     const code = await readShopeeTrackingNumber(config, STORE, SERIAL);
 
     expect(code).toBeNull();
+  });
+});
+
+// Regression (27/12/2026): a sale the reseller had already sent outside SellBridge could be
+// forwarded to the supplier again.
+describe("Shopee parcel stage before the sale is forwarded", () => {
+  it.each([
+    ["READY_TO_SHIP", "LOGISTICS_READY", "waiting"],
+    ["INVOICE_PENDING", "LOGISTICS_NOT_START", "waiting"],
+    ["READY_TO_SHIP", "LOGISTICS_REQUEST_CREATED", "handled"],
+    ["PROCESSED", "LOGISTICS_REQUEST_CREATED", "handled"],
+    ["RETRY_SHIP", "LOGISTICS_PICKUP_RETRY", "handled"],
+    ["SHIPPED", "LOGISTICS_PICKUP_DONE", "shipped"],
+    ["COMPLETED", "LOGISTICS_DELIVERY_DONE", "delivered"],
+  ])("%s with %s → %s", async (status, logisticsStatus, expected) => {
+    const { config } = setup({
+      "GET /api/v2/order/get_order_detail": () => orderDetail(status, logisticsStatus),
+    });
+
+    expect(await readShopeeParcelStage(config, STORE, SERIAL)).toBe(expected);
   });
 });

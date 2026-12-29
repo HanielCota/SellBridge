@@ -39,6 +39,8 @@ export interface WebhookDependencies extends OrderIntakeDependencies {
   connectors: ConnectorRegistry<"parseStoredOrderEvent" | "fetchOrder" | "listOrders">;
   /** The per-store quota the other store jobs spend too (`storeRateKey`). */
   acquireRateLimit: (key: string) => Promise<void>;
+  /** Asks again for an order whose first automatic forward may have ended without access. */
+  requestAutoForwardAgain?: (orderId: string) => Promise<void>;
   /** Schedules the next round of a reconnection catch-up that stopped at a limit. */
   requestCatchUp: (job: StoreOrderCatchUpJob) => Promise<void>;
   /** Reads shipment and claim notifications; without it those topics are skipped. */
@@ -48,6 +50,7 @@ export interface WebhookDependencies extends OrderIntakeDependencies {
 export type WebhookOutcome =
   | "order_created"
   | "order_updated"
+  | "order_left_out"
   | "already_processed"
   | "ignored_topic"
   | "unknown_store"
@@ -55,6 +58,10 @@ export type WebhookOutcome =
   | "orders_caught_up"
   | "order_under_review"
   | NoticeOutcome;
+
+/** The note of an event whose sale is not this store's to handle (`findSaleRefusal`). */
+export const ORDER_LEFT_OUT_NOTE =
+  "Venda anterior à conexão da loja ou já registrada em outra conta: não entra no SellBridge";
 
 type WebhookEvent = NonNullable<Awaited<ReturnType<typeof getWebhookEvent>>>;
 type ConnectedStore = NonNullable<Awaited<ReturnType<typeof findConnectedStoreByShop>>>;
@@ -295,20 +302,24 @@ async function syncOrder(sync: OrderSync): Promise<WebhookOutcome> {
     credentials,
     sync.resource,
   );
-  const { status } = await saveMarketplaceOrder(
+  const saved = await saveMarketplaceOrder(
     dependencies,
     store,
     { ...order, readAt },
     { webhookEventId: sync.webhookEventId },
   );
+  if (saved === null) {
+    await markWebhookProcessed(dependencies.database, sync.webhookEventId, ORDER_LEFT_OUT_NOTE);
+    return "order_left_out";
+  }
   await markWebhookProcessed(dependencies.database, sync.webhookEventId);
   logger.info("webhook.order_synced", {
     webhookEventId: sync.webhookEventId,
     tenantId: store.tenantId,
     externalOrderId: order.externalOrderId,
-    result: status,
+    result: saved.status,
   });
-  return status === "created" ? "order_created" : "order_updated";
+  return saved.status === "created" ? "order_created" : "order_updated";
 }
 
 /**
@@ -359,7 +370,9 @@ export function createWebhookEventProcessor(dependencies: WebhookDependencies) {
   return async function processWebhookEvent(job: JobContext): Promise<WebhookOutcome> {
     const catchUp = storeOrderCatchUpJobSchema.safeParse(job.data);
     if (catchUp.success) {
-      return catchUpStoreOrders(dependencies, catchUp.data);
+      const requestAutoForward =
+        dependencies.requestAutoForwardAgain ?? dependencies.requestAutoForward;
+      return catchUpStoreOrders({ ...dependencies, requestAutoForward }, catchUp.data);
     }
     const webhookEventId = parseWebhookJob(job);
     const event = await loadWebhookEvent(dependencies, webhookEventId);

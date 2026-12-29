@@ -7,8 +7,13 @@ import {
   forwardRecipients,
   noteSupplierEmailFailed,
   queueReceivingAccountNotices,
+  settleSaleHandledOutside,
 } from "@sellbridge/database/repositories";
-import { openShippingAddress, type StoreCredentials } from "@sellbridge/marketplaces";
+import {
+  openShippingAddress,
+  type SaleParcelStage,
+  type StoreCredentials,
+} from "@sellbridge/marketplaces";
 import { isAppError } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import type { SendEmail } from "@sellbridge/shared/mailer";
@@ -22,11 +27,16 @@ import { resolveStoreCredentials } from "../lib/store-access.ts";
 export interface AutoForwardDependencies {
   database: Database;
   cipher: TokenCipher;
-  /** The sale's delivery address from the marketplace; null when it gives none usable. */
-  readAddress: (
+  /** The sale's parcel on Mercado Livre: where it is, and its address (null when none usable). */
+  readMercadoLivreParcel: (
     store: StoreCredentials,
     externalOrderId: string,
-  ) => Promise<DeliveryAddress | null>;
+  ) => Promise<{ stage: SaleParcelStage; address: DeliveryAddress | null }>;
+  /** Where the sale's parcel is on Shopee; its address came with the sale. */
+  readShopeeParcelStage: (
+    store: StoreCredentials,
+    externalOrderId: string,
+  ) => Promise<SaleParcelStage>;
   sendEmail: SendEmail;
   /** Origin the supplier links point to. */
   appUrl: string;
@@ -35,7 +45,7 @@ export interface AutoForwardDependencies {
 }
 
 export type AutoForwardOutcome =
-  "forwarded" | "disabled" | "not_eligible" | "no_address" | "gave_up";
+  "forwarded" | "disabled" | "not_eligible" | "handled_outside" | "no_address" | "gave_up";
 
 /**
  * The address Shopee sent with the sale, when it is complete enough for the supplier: the same
@@ -57,46 +67,88 @@ function storedShopeeAddress(
   return parsed.success ? parsed.data : null;
 }
 
-/** Only Mercado Livre can supply the delivery address live during auto-forward. */
-function marketplaceCredentials(
-  dependencies: AutoForwardDependencies,
-  candidate: AutoForwardCandidate,
-): StoreCredentials | null {
-  const { store } = candidate;
-  if (store.marketplace !== "mercado_livre" || store.status !== "connected") {
-    return null;
-  }
-  return resolveStoreCredentials(dependencies.cipher, store);
+interface SaleParcel {
+  readonly stage: SaleParcelStage;
+  readonly address: DeliveryAddress | null;
 }
 
 const AUTO_FORWARD_GAVE_UP_REASON =
-  "O encaminhamento automático desistiu: o marketplace não devolveu o endereço de entrega em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
+  "O encaminhamento automático desistiu: o marketplace não informou a situação do envio nem o endereço em nenhuma tentativa. Encaminhe o pedido ao fornecedor à mão.";
+
+/** The store's token; without one nobody can tell whether the sale was already sent. */
+function storeCredentials(
+  dependencies: AutoForwardDependencies,
+  store: AutoForwardCandidate["store"],
+): StoreCredentials {
+  const credentials =
+    store.status === "connected" ? resolveStoreCredentials(dependencies.cipher, store) : null;
+  if (credentials === null) {
+    throw new Error("The store has no access to read the parcel of the sale");
+  }
+  return credentials;
+}
+
+/** The sale's parcel read live; null when the marketplace or the sale gives no way to forward. */
+async function readParcel(
+  dependencies: AutoForwardDependencies,
+  candidate: AutoForwardCandidate,
+): Promise<SaleParcel | null> {
+  const { store, externalOrderId } = candidate;
+  if (store.marketplace === "mercado_livre") {
+    const credentials = storeCredentials(dependencies, store);
+    return dependencies.readMercadoLivreParcel(credentials, externalOrderId);
+  }
+  const address = storedShopeeAddress(dependencies, candidate);
+  if (address === null) {
+    return null;
+  }
+  const credentials = storeCredentials(dependencies, store);
+  return { stage: await dependencies.readShopeeParcelStage(credentials, externalOrderId), address };
+}
 
 /**
- * The address, or null to leave the order with the reseller. A marketplace that has not created
- * the parcel yet answers with an error: thrown for BullMQ to try again later, until the last
- * attempt, which gives up instead (the reseller still forwards by hand).
+ * The parcel, or "gave_up" to leave the order with the reseller. A marketplace that has not
+ * created the parcel yet answers with an error: thrown for BullMQ to try again later, until the
+ * last attempt, which gives up instead (the reseller still forwards by hand).
  */
-async function readAddressOrGiveUp(
+async function readParcelOrGiveUp(
   dependencies: AutoForwardDependencies,
-  context: { job: JobContext; credentials: StoreCredentials; candidate: AutoForwardCandidate },
-): Promise<DeliveryAddress | "gave_up" | null> {
+  job: JobContext,
+  candidate: AutoForwardCandidate,
+): Promise<SaleParcel | "gave_up" | null> {
   try {
-    return await dependencies.readAddress(context.credentials, context.candidate.externalOrderId);
+    return await readParcel(dependencies, candidate);
   } catch (error) {
-    if (context.job.attemptsMade + 1 < context.job.maxAttempts) {
+    if (job.attemptsMade + 1 < job.maxAttempts) {
       throw error;
     }
     logger.warn("order.auto_forward_gave_up", {
-      orderId: context.candidate.orderId,
-      tenantId: context.candidate.tenantId,
-      storeConnectionId: context.candidate.store.id,
+      orderId: candidate.orderId,
+      tenantId: candidate.tenantId,
+      storeConnectionId: candidate.store.id,
       reason: AUTO_FORWARD_GAVE_UP_REASON,
-      problemKey: `auto-forward-gave-up:${context.candidate.orderId}`,
+      problemKey: `auto-forward-gave-up:${candidate.orderId}`,
       error,
     });
     return "gave_up";
   }
+}
+
+/**
+ * Someone already took care of the sale outside SellBridge: sending it to the supplier would ship
+ * it twice. One that left follows its parcel; one with only a label stays for the reseller.
+ */
+async function leaveHandledSale(
+  dependencies: AutoForwardDependencies,
+  candidate: AutoForwardCandidate,
+  stage: Exclude<SaleParcelStage, "waiting">,
+): Promise<AutoForwardOutcome> {
+  const { orderId, tenantId } = candidate;
+  if (stage !== "handled") {
+    await settleSaleHandledOutside(dependencies.database, { tenantId, orderId, status: stage });
+  }
+  logger.info("order.auto_forward_handled_outside", { orderId, tenantId, stage });
+  return "handled_outside";
 }
 
 /** The forward itself; another forward that won the race ends as "not eligible", not a failure. */
@@ -199,7 +251,8 @@ async function forwardAndTell(
  * Forwards a paid order to its suppliers on its own, to the address the marketplace has for the
  * sale, and e-mails each supplier its link (item 21.b): the address stored with the sale
  * (Shopee) or read live (Mercado Livre). Anything that is not clear-cut (an item without a
- * supplier, a supplier without e-mail, no address) leaves the order to the reseller.
+ * supplier, a supplier without e-mail, no address, a parcel someone already arranged) leaves the
+ * order to the reseller.
  */
 export function createAutoForwardProcessor(dependencies: AutoForwardDependencies) {
   return async function processAutoForward(job: JobContext): Promise<AutoForwardOutcome> {
@@ -212,23 +265,17 @@ export function createAutoForwardProcessor(dependencies: AutoForwardDependencies
       logger.info("order.auto_forward_skipped", { orderId, blocker: candidate?.blocker ?? null });
       return "not_eligible";
     }
-    const stored = storedShopeeAddress(dependencies, candidate);
-    if (stored !== null) {
-      return forwardAndTell(dependencies, candidate, stored);
-    }
-    const credentials = marketplaceCredentials(dependencies, candidate);
-    if (credentials === null) {
-      logger.info("order.auto_forward_no_address", { orderId, reason: "store" });
-      return "no_address";
-    }
-    const address = await readAddressOrGiveUp(dependencies, { job, credentials, candidate });
-    if (address === "gave_up") {
+    const parcel = await readParcelOrGiveUp(dependencies, job, candidate);
+    if (parcel === "gave_up") {
       return "gave_up";
     }
-    if (address === null) {
-      logger.info("order.auto_forward_no_address", { orderId, reason: "marketplace" });
+    if (parcel !== null && parcel.stage !== "waiting") {
+      return leaveHandledSale(dependencies, candidate, parcel.stage);
+    }
+    if (parcel === null || parcel.address === null) {
+      logger.info("order.auto_forward_no_address", { orderId });
       return "no_address";
     }
-    return forwardAndTell(dependencies, candidate, address);
+    return forwardAndTell(dependencies, candidate, parcel.address);
   };
 }

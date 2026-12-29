@@ -185,10 +185,11 @@ async function cancelRequest(externalOrderId: string) {
 
 /** What the notification path saves for the sale (`webhook-event.ts` calls the same function). */
 async function noticeSaves(order: MarketplaceOrder): Promise<"created" | "updated"> {
-  const { status } = await saveMarketplaceOrder(dependencies, store, order, {
+  const saved = await saveMarketplaceOrder(dependencies, store, order, {
     webhookEventId: randomUUID(),
   });
-  return status;
+  if (saved === null) throw new Error("venda recusada");
+  return saved.status;
 }
 
 /** The fields of each log line the spy saw for `event`: what the Problemas page records. */
@@ -361,6 +362,21 @@ describe("periodic order check of one store", () => {
     ]);
   });
 
+  it("reads no sale from before the store's first connection, however often it changes", async () => {
+    const connected = await createTestStore(environment, tenants.first);
+    await database
+      .update(schema.storeConnections)
+      .set({ connectedAt: new Date(FROM) })
+      .where(eq(schema.storeConnections.id, connected.id));
+    const old = sale({ orderedAt: new Date("2026-11-01T12:00:00.000Z") });
+    marketplaceHas(old);
+
+    await checkStoreOrders(dependencies, job(connected.id));
+
+    expect(fetchOrder).not.toHaveBeenCalled();
+    expect(requestAutoForward).not.toHaveBeenCalled();
+  });
+
   it("reconciles a recently cancelled Shopee order placed before the check window", async () => {
     const connected = await createTestStore(environment, tenants.first);
     await database
@@ -368,9 +384,11 @@ describe("periodic order check of one store", () => {
       .set({ marketplace: "shopee" })
       .where(eq(schema.storeConnections.id, connected.id));
     const paid = sale({ orderedAt: new Date("2026-11-01T12:00:00.000Z") });
-    const { orderId } = await saveMarketplaceOrder(dependencies, connected, paid, {
+    const saved = await saveMarketplaceOrder(dependencies, connected, paid, {
       webhookEventId: randomUUID(),
     });
+    if (saved === null) throw new Error("venda recusada");
+    const { orderId } = saved;
     const cancelled = { ...paid, status: "cancelled" } as const;
     const listUpdatedOrders = vi
       .fn<(credentials: StoreCredentials, since: Date) => Promise<MarketplaceOrderBatch>>()

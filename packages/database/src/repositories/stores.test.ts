@@ -8,6 +8,7 @@ import {
   findOAuthStateProfile,
   disconnectStore,
   findConnectedStores,
+  findStoreToReconnect,
   listStoreConnections,
   markStoreStatus,
   recordStoreError,
@@ -404,5 +405,30 @@ describe("OAuth callback profile", () => {
     } finally {
       await database.delete(user).where(eq(user.id, userId));
     }
+  });
+});
+
+// Regression (27/12/2026): a store the reseller disconnected was not recognized on its return, so
+// the sales it made in between, older than the two days the periodic check reads, were lost.
+describe("the store about to be reconnected", () => {
+  it("is found with its first connection after the reseller disconnected it", async () => {
+    const shop = { ...testStoreInput(tenantA, `back-${tenantA}`) };
+    const connected = await upsertStoreConnection(database, shop);
+    expect(await findStoreToReconnect(database, shop)).toBeNull();
+
+    await disconnectStore(database, tenantA, connected.id);
+
+    expect(await findStoreToReconnect(database, shop)).toEqual({
+      id: connected.id,
+      connectedAt: connected.connectedAt,
+    });
+  });
+
+  it("is never the one another account had", async () => {
+    const shop = testStoreInput(tenantB, `moved-${tenantA}`);
+    const connected = await upsertStoreConnection(database, shop);
+    await disconnectStore(database, tenantB, connected.id);
+
+    expect(await findStoreToReconnect(database, { ...shop, tenantId: tenantA })).toBeNull();
   });
 });

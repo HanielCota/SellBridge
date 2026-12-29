@@ -18,6 +18,7 @@ import { publicSupplier } from "./sql/sellable.ts";
 export type AutoForwardBlocker =
   | "not_paid"
   | "cancel_requested"
+  | "before_connection"
   | "already_forwarded"
   | "unlinked_items"
   | "missing_supplier_email";
@@ -80,10 +81,18 @@ async function isForwarded(database: Database, orderId: string): Promise<boolean
 
 async function blockerOf(
   database: Database,
-  order: Pick<typeof orders.$inferSelect, "id" | "status" | "tenantId" | "cancelRequestedAt">,
+  order: Pick<
+    typeof orders.$inferSelect,
+    "id" | "status" | "tenantId" | "orderedAt" | "cancelRequestedAt"
+  >,
+  storeConnectedAt: Date,
 ): Promise<AutoForwardBlocker | null> {
   if (order.status !== "paid") {
     return "not_paid";
+  }
+  // Stored before such sales were kept out: the reseller was already handling it.
+  if (order.orderedAt.getTime() < storeConnectedAt.getTime()) {
+    return "before_connection";
   }
   // Asked again when the marketplace keeps the sale.
   if (order.cancelRequestedAt !== null) {
@@ -118,7 +127,7 @@ export async function autoForwardCandidate(
     externalOrderId: row.order.externalOrderId,
     store: row.store,
     shippingAddressEnc: row.order.shippingAddressEnc,
-    blocker: await blockerOf(database, row.order),
+    blocker: await blockerOf(database, row.order, row.store.connectedAt),
   };
 }
 
