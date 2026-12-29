@@ -16,6 +16,7 @@ import {
 import {
   createMercadoLivreRatesReader,
   getMercadoLivreShipping,
+  readShopeeParcelStage,
   parseMercadoLivreNotice,
   readMercadoLivreAccountAddresses,
   readMercadoLivreBuyerBilling,
@@ -59,6 +60,7 @@ import { createEmailQuota } from "@sellbridge/shared/email-quota";
 import { createRedisEmailQuotaStore } from "@sellbridge/shared/redis-email-quota-store";
 import {
   AUTO_FORWARD_JOB_OPTIONS,
+  autoForwardAfterReconnectionJobId,
   autoForwardJobId,
   enqueueStoreOrderCatchUpJob,
   enqueueWebhookEventJob,
@@ -293,13 +295,17 @@ async function requestStockSync(context: WorkerContext): Promise<void> {
   );
 }
 
-async function requestAutoForward(context: WorkerContext, orderId: string): Promise<void> {
+async function requestAutoForward(
+  context: WorkerContext,
+  orderId: string,
+  jobId = autoForwardJobId(orderId),
+): Promise<void> {
   if (!environment.AUTO_FORWARD_ENABLED) return;
   await withDeadline(
     context.queues.autoForward.add(
       "forward-paid-order",
       { orderId },
-      { ...AUTO_FORWARD_JOB_OPTIONS, jobId: autoForwardJobId(orderId) },
+      { ...AUTO_FORWARD_JOB_OPTIONS, jobId },
     ),
     3000,
     "Encaminhamento automático",
@@ -652,8 +658,25 @@ function feeCheckWorker(context: WorkerContext): Worker {
   });
 }
 
+function autoForwardOf(context: WorkerContext) {
+  const { database, cipher, mercadoLivreConfig, shopeeConfig, sendEmail } = context;
+  return createAutoForwardProcessor({
+    database,
+    cipher,
+    readMercadoLivreParcel: async (store, externalOrderId) => {
+      const shipping = await getMercadoLivreShipping(mercadoLivreConfig, store, externalOrderId);
+      return { stage: shipping.parcelStage, address: shipping.address };
+    },
+    readShopeeParcelStage: async (store, externalOrderId) =>
+      readShopeeParcelStage(shopeeConfig, store, externalOrderId),
+    sendEmail,
+    appUrl: environment.APP_URL,
+    enabled: environment.AUTO_FORWARD_ENABLED,
+  });
+}
+
 function orderWorkers(context: WorkerContext): Worker[] {
-  const { database, connectors, cipher, connection, mercadoLivreConfig, sendEmail } = context;
+  const { database, connectors, cipher, connection, mercadoLivreConfig } = context;
   const processWebhook = createWebhookEventProcessor({
     database,
     connectors,
@@ -661,6 +684,8 @@ function orderWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit: context.acquireRateLimit,
     requestStockSync: async () => requestStockSync(context),
     requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    requestAutoForwardAgain: async (orderId) =>
+      requestAutoForward(context, orderId, autoForwardAfterReconnectionJobId(orderId, new Date())),
     checkSaleLoss: saleLossCheckOf(context),
     requestCatchUp: async (job) => enqueueStoreOrderCatchUpJob(context.queues.webhookEvents, job),
     notices: mercadoLivreNoticeReaders(mercadoLivreConfig),
@@ -673,15 +698,7 @@ function orderWorkers(context: WorkerContext): Worker[] {
     searchClaims: async (store, filter) =>
       searchMercadoLivreClaims(mercadoLivreConfig, store, filter),
   });
-  const processAutoForward = createAutoForwardProcessor({
-    database,
-    cipher,
-    readAddress: async (store, externalOrderId) =>
-      (await getMercadoLivreShipping(mercadoLivreConfig, store, externalOrderId)).address,
-    sendEmail,
-    appUrl: environment.APP_URL,
-    enabled: environment.AUTO_FORWARD_ENABLED,
-  });
+  const processAutoForward = autoForwardOf(context);
   const processTracking = createShipmentTrackingProcessor({
     database,
     cipher,

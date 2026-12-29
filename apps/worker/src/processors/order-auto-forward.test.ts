@@ -76,11 +76,14 @@ afterAll(async () => {
   await database.$client.end();
 });
 
-const readAddress = vi.fn<AutoForwardDependencies["readAddress"]>();
+const readMercadoLivreParcel = vi.fn<AutoForwardDependencies["readMercadoLivreParcel"]>();
+const readShopeeParcelStage = vi.fn<AutoForwardDependencies["readShopeeParcelStage"]>();
 const sendEmail = vi.fn<(email: OutgoingEmail) => Promise<void>>();
 beforeEach(() => {
-  readAddress.mockReset();
-  readAddress.mockResolvedValue(address);
+  readMercadoLivreParcel.mockReset();
+  readMercadoLivreParcel.mockResolvedValue({ stage: "waiting", address });
+  readShopeeParcelStage.mockReset();
+  readShopeeParcelStage.mockResolvedValue("waiting");
   sendEmail.mockReset();
   sendEmail.mockResolvedValue(undefined);
 });
@@ -93,7 +96,15 @@ async function setSupplierEmail(contactEmail: string | null) {
 }
 
 function processor(enabled = true) {
-  return createAutoForwardProcessor({ database, cipher, readAddress, sendEmail, appUrl, enabled });
+  return createAutoForwardProcessor({
+    database,
+    cipher,
+    readMercadoLivreParcel,
+    readShopeeParcelStage,
+    sendEmail,
+    appUrl,
+    enabled,
+  });
 }
 
 function job(orderId: string, attemptsMade = 0) {
@@ -143,7 +154,7 @@ describe("order auto-forward", () => {
     });
     expect(await processor()(job(order.id))).toBe("forwarded");
 
-    expect(readAddress).toHaveBeenCalledWith(
+    expect(readMercadoLivreParcel).toHaveBeenCalledWith(
       expect.objectContaining({ accessToken: "ml-access-token" }),
       order.externalOrderId,
     );
@@ -156,7 +167,7 @@ describe("order auto-forward", () => {
     expect(email?.text).not.toContain(address.street);
   });
 
-  it("forwards a paid Shopee order to the address sent with the sale, without asking Shopee", async () => {
+  it("forwards a paid Shopee order to the address sent with the sale, without asking Shopee for it", async () => {
     const shopeeAddress = { ...address, recipient: "Comprador Shopee" };
     const order = await paidOrder({
       storeConnectionId: shopeeStoreId,
@@ -166,7 +177,7 @@ describe("order auto-forward", () => {
     const outcome = await processor()(job(order.id));
 
     expect(outcome).toBe("forwarded");
-    expect(readAddress).not.toHaveBeenCalled();
+    expect(readMercadoLivreParcel).not.toHaveBeenCalled();
     const [shipment] = await shipmentsOf(order.id);
     expect(shipment?.address).toEqual(shopeeAddress);
     expect(sendEmail).toHaveBeenCalledTimes(1);
@@ -211,13 +222,13 @@ describe("order auto-forward", () => {
   it("does nothing while the flag is off", async () => {
     const order = await paidOrder();
     expect(await processor(false)(job(order.id))).toBe("disabled");
-    expect(readAddress).not.toHaveBeenCalled();
+    expect(readMercadoLivreParcel).not.toHaveBeenCalled();
     expect(await shipmentsOf(order.id)).toEqual([]);
   });
 
   it("leaves the order with the reseller when the marketplace gives no address", async () => {
     const order = await paidOrder();
-    readAddress.mockResolvedValue(null);
+    readMercadoLivreParcel.mockResolvedValue({ stage: "waiting", address: null });
     expect(await processor()(job(order.id))).toBe("no_address");
     expect(await shipmentsOf(order.id)).toEqual([]);
     expect(sendEmail).not.toHaveBeenCalled();
@@ -228,7 +239,7 @@ describe("order auto-forward", () => {
     await setSupplierEmail(null);
     try {
       expect(await processor()(job(order.id))).toBe("not_eligible");
-      expect(readAddress).not.toHaveBeenCalled();
+      expect(readMercadoLivreParcel).not.toHaveBeenCalled();
     } finally {
       await setSupplierEmail(supplierEmail);
     }
@@ -244,7 +255,7 @@ describe("order auto-forward", () => {
 
   it("tries again later while the marketplace has no parcel yet, then gives up", async () => {
     const order = await paidOrder();
-    readAddress.mockRejectedValue(
+    readMercadoLivreParcel.mockRejectedValue(
       marketplaceError("O Mercado Livre ainda não criou o envio deste pedido.", {
         retryable: false,
       }),
@@ -258,7 +269,7 @@ describe("order auto-forward", () => {
     const warn = vi.spyOn(logger, "warn");
     try {
       const order = await paidOrder();
-      readAddress.mockRejectedValue(
+      readMercadoLivreParcel.mockRejectedValue(
         marketplaceError("O Mercado Livre ainda não criou o envio deste pedido.", {
           retryable: false,
         }),

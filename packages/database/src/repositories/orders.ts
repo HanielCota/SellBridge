@@ -15,6 +15,7 @@ import {
   marketplaceListingLinks,
   orderItems,
   orders,
+  orderShipments,
   storeConnections,
   supplierProducts,
 } from "../schema/index.ts";
@@ -435,6 +436,22 @@ async function moveParcelOfOrder(
   }
 }
 
+/**
+ * Mercado Livre keeps an order "paid" after it ships. A sale that left without a parcel here (the
+ * reseller sent it outside SellBridge) must not go back to waiting for its supplier.
+ */
+async function leftWithoutParcel(
+  transaction: Transaction,
+  existing: typeof orders.$inferSelect,
+  incoming: IncomingOrder["status"],
+): Promise<boolean> {
+  if (incoming !== "paid" || dispatchedOrderStatus(existing.status) === null) {
+    return false;
+  }
+  const parcels = await transaction.$count(orderShipments, eq(orderShipments.orderId, existing.id));
+  return parcels === 0;
+}
+
 function saleNumberOf(write: OrderWrite): SaleNumber {
   return {
     tenantId: write.tenantId,
@@ -486,10 +503,12 @@ async function writeOrder(write: OrderWrite): Promise<UpsertOrderResult> {
       write.order.totalIsEstimate === true ? existing.totalCents : write.order.totalCents;
     const incoming = keptFinalStatus(existing.status, write.order.status);
     await moveParcelOfOrder(write.transaction, existing, incoming);
-    const status = keptProgress(
-      existing.status,
-      await reconciledOrderStatus(write.transaction, existing.id, incoming),
-    );
+    const status = (await leftWithoutParcel(write.transaction, existing, incoming))
+      ? existing.status
+      : keptProgress(
+          existing.status,
+          await reconciledOrderStatus(write.transaction, existing.id, incoming),
+        );
     const settled = { ...write, order: { ...write.order, status, totalCents } };
     const updated = await updateExistingOrder(settled, existing);
     if (status === "cancelled") {

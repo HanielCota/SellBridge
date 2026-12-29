@@ -283,6 +283,26 @@ async function linkSupplierToPendingStore(
     .onConflictDoNothing();
 }
 
+/**
+ * The account's own store of this shop, disconnected or without access, about to come back.
+ * `connectedAt` is its first connection: the sales it missed are never read from before it.
+ */
+export async function findStoreToReconnect(
+  database: Database,
+  shop: Pick<UpsertStoreConnectionInput, "tenantId" | "marketplace" | "externalShopId">,
+): Promise<{ id: string; connectedAt: Date } | null> {
+  const store = await database.query.storeConnections.findFirst({
+    where: and(
+      eq(storeConnections.tenantId, shop.tenantId),
+      eq(storeConnections.marketplace, shop.marketplace),
+      eq(storeConnections.externalShopId, shop.externalShopId),
+      ne(storeConnections.status, "connected"),
+    ),
+    columns: { id: true, connectedAt: true },
+  });
+  return store ?? null;
+}
+
 export async function disconnectStore(
   database: Database,
   tenantId: string,

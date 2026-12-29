@@ -1,5 +1,9 @@
 import type { Database } from "@sellbridge/database";
-import { upsertMarketplaceOrder, type UpsertOrderResult } from "@sellbridge/database/repositories";
+import {
+  findSaleRefusal,
+  upsertMarketplaceOrder,
+  type UpsertOrderResult,
+} from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
 import { type MarketplaceOrder, sealShippingAddress } from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
@@ -84,13 +88,31 @@ function incomingOrder(cipher: TokenCipher, order: MarketplaceOrder) {
   return { ...fields, shippingAddressEnc: sealShippingAddress(cipher, shippingAddress) };
 }
 
-/** Saves an order the marketplace sent for the store, then asks for the stock sync and forward. */
+/**
+ * Saves an order the marketplace sent for the store, then asks for the stock sync and forward.
+ * Null when the sale is not this store's to handle (`findSaleRefusal`): nothing is saved.
+ */
 export async function saveMarketplaceOrder(
   dependencies: OrderIntakeDependencies,
   store: { id: string; tenantId: string },
   order: MarketplaceOrder,
   source: OrderSource,
-): Promise<UpsertOrderResult> {
+): Promise<UpsertOrderResult | null> {
+  const refusal = await findSaleRefusal(dependencies.database, {
+    storeConnectionId: store.id,
+    externalOrderId: order.externalOrderId,
+    orderedAt: order.orderedAt,
+  });
+  if (refusal !== null) {
+    logger.info("order.left_out", {
+      ...source,
+      tenantId: store.tenantId,
+      storeConnectionId: store.id,
+      externalOrderId: order.externalOrderId,
+      refusal,
+    });
+    return null;
+  }
   const result = await upsertMarketplaceOrder(
     dependencies.database,
     store.tenantId,

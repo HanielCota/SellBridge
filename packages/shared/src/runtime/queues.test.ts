@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  AUTO_FORWARD_JOB_OPTIONS,
   deletedStorePauseJobId,
   enqueueStoreOrderCatchUpJob,
   enqueueWebhookEventJob,
@@ -234,5 +235,21 @@ describe("orderMessageFollowUpJobId", () => {
 
     expect(sameWindowId).toBe(supplierId);
     expect(resellerId).not.toBe(supplierId);
+  });
+});
+
+describe("AUTO_FORWARD_JOB_OPTIONS", () => {
+  // Regression (28/12/2026): five attempts waited 15 minutes, half of what was decided.
+  it("keeps trying for at least half an hour before the order is left to the reseller", () => {
+    const halfAnHourInMs = 30 * 60 * 1000;
+    const { attempts, backoff } = AUTO_FORWARD_JOB_OPTIONS;
+
+    const waitsInMs = Array.from(
+      { length: attempts - 1 },
+      (_, index) => backoff.delay * 2 ** index,
+    );
+
+    const totalWaitInMs = waitsInMs.reduce((total, wait) => total + wait, 0);
+    expect(totalWaitInMs).toBeGreaterThanOrEqual(halfAnHourInMs);
   });
 });

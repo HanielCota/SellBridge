@@ -33,6 +33,7 @@ export const SHIPMENT_FIXTURES = {
   pending: shipment("pending", null),
   handling: shipment("handling", null),
   ready_to_print: shipment("ready_to_ship", "ready_to_print"),
+  printed: shipment("ready_to_ship", "printed"),
   dropped_off: shipment("ready_to_ship", "dropped_off"),
   shipped: shipment("shipped", null),
   out_for_delivery: shipment("shipped", "out_for_delivery"),

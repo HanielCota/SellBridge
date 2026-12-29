@@ -18,7 +18,7 @@ const mocks = vi.hoisted(() => ({
   exchangeCode: vi.fn<(input: unknown) => Promise<unknown>>(),
   isUserEmailVerified: vi.fn<(database: unknown, userId: string) => Promise<boolean>>(),
   hasLiveStoreConnection: vi.fn<(database: unknown, input: unknown) => Promise<boolean>>(),
-  findStoreAwaitingReconnection:
+  findStoreToReconnect:
     vi.fn<(...args: unknown[]) => Promise<{ id: string; connectedAt: Date } | null>>(),
   enqueueStoreOrderCatchUp: vi.fn<(job: unknown) => Promise<void>>(),
   findNewStoreBlock: vi.fn<(tenantId: string) => Promise<unknown>>(),
@@ -61,7 +61,7 @@ vi.mock("@sellbridge/database/repositories", () => ({
   upsertStoreConnection: mocks.upsertStoreConnection,
   isUserEmailVerified: mocks.isUserEmailVerified,
   hasLiveStoreConnection: mocks.hasLiveStoreConnection,
-  findStoreAwaitingReconnection: mocks.findStoreAwaitingReconnection,
+  findStoreToReconnect: mocks.findStoreToReconnect,
   recordAdminEvent: mocks.recordAdminEvent,
 }));
 vi.mock("./buyer-address.server", () => ({
@@ -74,7 +74,8 @@ vi.mock("@/lib/server/queues", () => ({
   enqueueStoreOrderCatchUp: mocks.enqueueStoreOrderCatchUp,
 }));
 
-const { handleOAuthCallback, handleOAuthStart, orderCatchUpSince } = await import("./oauth.server");
+const { handleOAuthCallback, handleOAuthStart } = await import("./oauth.server");
+const { orderCatchUpSince } = await import("./save-connected-store.server");
 
 const SHOP = { externalShopId: "ml-123", shopName: "Loja do Vendedor" };
 
@@ -102,7 +103,7 @@ beforeEach(() => {
   mocks.consumeOAuthState.mockResolvedValue({ codeVerifier: null, supplierId: "supplier-1" });
   mocks.isUserEmailVerified.mockResolvedValue(true);
   mocks.hasLiveStoreConnection.mockResolvedValue(false);
-  mocks.findStoreAwaitingReconnection.mockResolvedValue(null);
+  mocks.findStoreToReconnect.mockResolvedValue(null);
   mocks.enqueueStoreOrderCatchUp.mockResolvedValue(undefined);
   mocks.findNewStoreBlock.mockResolvedValue(null);
   mocks.recordAdminEvent.mockResolvedValue(undefined);
@@ -423,7 +424,7 @@ describe("reconnecting a store that lost its access", () => {
 
   it("asks the worker to read its sales since it was first connected, within a month", async () => {
     const firstConnectedAt = new Date(NOW.getTime() - THREE_DAYS_IN_MS);
-    mocks.findStoreAwaitingReconnection.mockResolvedValue({
+    mocks.findStoreToReconnect.mockResolvedValue({
       id: "store-1",
       connectedAt: firstConnectedAt,
     });
@@ -447,7 +448,7 @@ describe("reconnecting a store that lost its access", () => {
   });
 
   it("reconnects a Shopee shop and queues order import", async () => {
-    mocks.findStoreAwaitingReconnection.mockResolvedValue({
+    mocks.findStoreToReconnect.mockResolvedValue({
       id: "store-1",
       connectedAt: NOW,
     });
@@ -467,7 +468,7 @@ describe("reconnecting a store that lost its access", () => {
   });
 
   it("keeps the store connected when the request to read its sales fails", async () => {
-    mocks.findStoreAwaitingReconnection.mockResolvedValue({
+    mocks.findStoreToReconnect.mockResolvedValue({
       id: "store-1",
       connectedAt: NOW,
     });

@@ -16,10 +16,12 @@ const mocks = vi.hoisted(() => ({
   findPartnerShopeeConnectionByState: vi.fn<() => Promise<unknown>>(),
   claimPartnerShopeeConnection: vi.fn<() => Promise<unknown>>(),
   finishPartnerShopeeConnection: vi.fn<() => Promise<void>>(),
+  findStoreToReconnect: vi.fn<() => Promise<unknown>>(),
   upsertStoreConnection: vi.fn<() => Promise<unknown>>(),
   findPartnerEndpointForSubject: vi.fn<() => Promise<unknown>>(),
   insertPartnerDelivery: vi.fn<(database: unknown, values: object) => Promise<string>>(),
   exchangeCode: vi.fn<() => Promise<unknown>>(),
+  enqueueStoreOrderCatchUp: vi.fn<(job: unknown) => Promise<void>>(),
 }));
 
 vi.mock("@sellbridge/database/repositories", () => mocks);
@@ -34,6 +36,10 @@ vi.mock("@/lib/server/marketplaces", () => ({
   oauthAuthorizationUrl: (_marketplace: string, request: { state: string }) =>
     `https://partner.shopeemobile.com/auth?state=${request.state}`,
   tokenCipher: { encrypt: (value: string) => `enc:${value}` },
+}));
+
+vi.mock("@/lib/server/queues", () => ({
+  enqueueStoreOrderCatchUp: mocks.enqueueStoreOrderCatchUp,
 }));
 
 const { completePartnerShopeeConnection, hashConnectionState, startPartnerShopeeConnection } =
@@ -92,6 +98,7 @@ beforeEach(() => {
     id: "connection-1",
   }));
   mocks.claimPartnerShopeeConnection.mockResolvedValue(PENDING);
+  mocks.findStoreToReconnect.mockResolvedValue(null);
   mocks.findPartnerEndpointForSubject.mockResolvedValue({ id: "endpoint-1" });
   mocks.insertPartnerDelivery.mockResolvedValue("event-1");
 });
@@ -182,6 +189,55 @@ describe("completePartnerShopeeConnection", () => {
         data: expect.objectContaining({ storeId: "store-1", shopId: "99" }),
       }),
     );
+  });
+
+  describe("sales missed while the shop had no access", () => {
+    beforeEach(() => {
+      mocks.exchangeCode.mockResolvedValue({
+        tokens: { accessToken: "a", refreshToken: "r", expiresAt: NOW },
+        shop: { externalShopId: "99", shopName: "Loja da Maria" },
+      });
+      mocks.upsertStoreConnection.mockResolvedValue({ id: "store-1" });
+    });
+
+    it("asks the worker to read them when the shop comes back", async () => {
+      const firstConnectedAt = new Date(Date.now() - 5 * 24 * 60 * 60 * 1000);
+      mocks.findStoreToReconnect.mockResolvedValue({
+        id: "store-1",
+        connectedAt: firstConnectedAt,
+      });
+
+      await completePartnerShopeeConnection(
+        callbackRequest("code=c&shop_id=99&state=state-1"),
+        PENDING,
+      );
+
+      expect(mocks.enqueueStoreOrderCatchUp).toHaveBeenCalledWith({
+        storeConnectionId: "store-1",
+        since: firstConnectedAt.toISOString(),
+      });
+    });
+
+    it("reads nothing for a shop connected for the first time", async () => {
+      await completePartnerShopeeConnection(
+        callbackRequest("code=c&shop_id=99&state=state-1"),
+        PENDING,
+      );
+
+      expect(mocks.enqueueStoreOrderCatchUp).not.toHaveBeenCalled();
+    });
+
+    it("still reports the shop as connected when the request fails", async () => {
+      mocks.findStoreToReconnect.mockResolvedValue({ id: "store-1", connectedAt: NOW });
+      mocks.enqueueStoreOrderCatchUp.mockRejectedValue(new Error("Redis is down"));
+
+      const response = await completePartnerShopeeConnection(
+        callbackRequest("code=c&shop_id=99&state=state-1"),
+        PENDING,
+      );
+
+      expect(response.headers.get("location")).toContain("result=connected");
+    });
   });
 
   it("returns a refusal at Shopee as denied", async () => {
