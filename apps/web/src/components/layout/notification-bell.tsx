@@ -19,6 +19,7 @@ import {
 import { Icon, type IconData } from "@/components/icons/icon";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Link } from "@tanstack/react-router";
+import { splitHref } from "@/lib/split-href";
 import { cn } from "@/lib/utils";
 import { Popover, Tabs } from "radix-ui";
 import { useState } from "react";
@@ -119,6 +120,11 @@ const KIND_STYLES: Record<NotificationKind, { icon: IconData; className: string 
   invoice_issued: { icon: DocumentTextIcon, className: "bg-brand/15 text-brand-text" },
   order_delivered: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
   sale_undone: { icon: UndoLeftIcon, className: WARNING_TINT },
+  cancel_requested: {
+    icon: DangerCircleIcon,
+    className: "bg-red-500/15 text-red-600 dark:text-red-400",
+  },
+  cancel_refused: { icon: CheckCircleIcon, className: "bg-brand/15 text-brand-text" },
   supplier_payment_due: { icon: BillIcon, className: WARNING_TINT },
   // Listed under "Problemas" (Guilherme, 03/12/2026): the same warning tint as its neighbours.
   setup_reminder: { icon: BellBingIcon, className: WARNING_TINT },
@@ -175,7 +181,7 @@ function NotificationRow({
   return (
     <li>
       <Link
-        to={notification.href}
+        {...splitHref(notification.href)}
         onClick={onNavigate}
         className="flex gap-3 rounded-xl p-3 transition-[background-color,box-shadow] duration-100 outline-none hover:row-lift focus-visible:row-lift"
       >

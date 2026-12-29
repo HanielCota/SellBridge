@@ -176,6 +176,13 @@ async function returnReview(externalOrderId: string) {
   });
 }
 
+async function cancelRequest(externalOrderId: string) {
+  return database.query.orders.findFirst({
+    where: eq(schema.orders.externalOrderId, externalOrderId),
+    columns: { status: true, cancelRequestedAt: true },
+  });
+}
+
 /** What the notification path saves for the sale (`webhook-event.ts` calls the same function). */
 async function noticeSaves(order: MarketplaceOrder): Promise<"created" | "updated"> {
   const saved = await saveMarketplaceOrder(dependencies, store, order, {
@@ -213,6 +220,69 @@ describe("periodic order check of one store", () => {
       returnReviewStartedAt: NOW,
       returnReviewEndedAt: NOW,
     });
+  });
+
+  it("starts and ends a buyer's request to cancel whose notices never came", async () => {
+    const requested = sale();
+    await noticeSaves(requested);
+    listOrders.mockResolvedValue({
+      orders: [],
+      cancelRequests: [requested.externalOrderId],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+    await checkStoreOrders(dependencies, job());
+    const during = await cancelRequest(requested.externalOrderId);
+    marketplaceHas(requested);
+    await checkStoreOrders(dependencies, job());
+
+    expect(during).toEqual({ status: "paid", cancelRequestedAt: NOW });
+    // The first automatic forward waited: it is asked for again, as a new job.
+    expect(requestAutoForward).toHaveBeenLastCalledWith(expect.any(String), NOW);
+    expect(await cancelRequest(requested.externalOrderId)).toEqual({
+      status: "paid",
+      cancelRequestedAt: null,
+    });
+  });
+
+  it("keeps the parcel held when the marketplace lists the sale as cancelled", async () => {
+    const requested = sale({ orderedAt: NOW });
+    await noticeSaves(requested);
+    listOrders.mockResolvedValueOnce({
+      orders: [],
+      cancelRequests: [requested.externalOrderId],
+      resumeFrom: null,
+    });
+    await checkStoreOrders(dependencies, job());
+    requestAutoForward.mockClear();
+    // Too new for this check to save: the notice of the cancellation may still be on its way.
+    listOrders.mockResolvedValueOnce({
+      orders: [{ ...requested, status: "cancelled" }],
+      resumeFrom: null,
+    });
+
+    await checkStoreOrders(dependencies, job());
+
+    expect(await cancelRequest(requested.externalOrderId)).toEqual({
+      status: "paid",
+      cancelRequestedAt: NOW,
+    });
+    expect(requestAutoForward).not.toHaveBeenCalled();
+  });
+
+  it("ends a request to cancel when the order moves on to a return", async () => {
+    const requested = sale();
+    await noticeSaves(requested);
+    const listed = { orders: [], resumeFrom: null };
+    const externalOrderIds = [requested.externalOrderId];
+    listOrders.mockResolvedValueOnce({ ...listed, cancelRequests: externalOrderIds });
+    listOrders.mockResolvedValueOnce({ ...listed, returnsUnderReview: externalOrderIds });
+
+    await checkStoreOrders(dependencies, job());
+    await checkStoreOrders(dependencies, job());
+
+    expect((await cancelRequest(requested.externalOrderId))?.cancelRequestedAt).toBeNull();
   });
 
   it("brings in a sale whose notice never came and reports it on Problemas", async () => {

@@ -26,6 +26,7 @@ import {
 } from "@/components/ui/dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
+  canReportPosted,
   isPreparationStopped,
   type SaleStopNotice,
   saleStopNotice,
@@ -303,7 +304,7 @@ function useChannelCode(
     shipment.status === "ready" &&
     shipment.trackingCode === null &&
     dispatchesFromMarketplace(shipment) &&
-    !isPreparationStopped(shipment);
+    (!isPreparationStopped(shipment) || canReportPosted(shipment));
   const query = useQuery({
     ...dispatchTrackingCodeQueryOptions(supplierId, shipmentId),
     enabled: asks,
@@ -353,7 +354,7 @@ function StopAlert({
     );
   }
   if (hold !== null) {
-    return <PreparationHoldAlert hold={hold} showAccountLink />;
+    return <PreparationHoldAlert hold={hold} parcel={shipment} showAccountLink />;
   }
   return <DispatchInvoiceAlert shipment={shipment} />;
 }
@@ -434,7 +435,7 @@ function PanelBody({ supplierId, shipmentId }: { supplierId: string; shipmentId:
         shipment={{ ...query.data, ...fromChannel }}
         externalOrderId={query.data.externalOrderId}
         actsAs="supplier"
-        blocked={blocked}
+        blocked={blocked && !canReportPosted(query.data)}
         showHistory={!tracked}
         onUpdate={onUpdate}
         marketplaceDispatch={dispatchesFromMarketplace(query.data) ? dispatch : null}

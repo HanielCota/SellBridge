@@ -1,11 +1,9 @@
 import {
-  endReturnReviews,
   findSaleRefusal,
   findConnectedStoreById,
   findStoreOrderStatuses,
   listOrderCheckStores,
   type OrderCheckStore,
-  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
@@ -19,13 +17,18 @@ import {
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { type OrderCheckJob, QUEUE_NAMES } from "@sellbridge/shared/queues";
+import { endOrderReviews, recordBatchReviews } from "../lib/order-reviews.ts";
 import {
   decryptStoreCredentials,
   handleStoreAuthError,
   storeRateKey,
 } from "../lib/store-access.ts";
 import type { UnchangedReads } from "../lib/unchanged-reads.ts";
-import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
+import {
+  type OrderIntakeDependencies,
+  requestAutoForwardSafely,
+  saveMarketplaceOrder,
+} from "./order-intake.ts";
 
 /**
  * The periodic order check (docs/decisions/2026-11-19-conferencia-periodica-de-pedidos.md): every
@@ -249,6 +252,7 @@ async function bringInSale(
 ): Promise<SaleOutcome> {
   try {
     await spendStoreQuota(run);
+    const readAt = new Date();
     const order = await run.connector.fetchOrder(
       run.credentials,
       run.orderResource(sale.externalOrderId),
@@ -261,9 +265,12 @@ async function bringInSale(
       return "unchanged_by_check";
     }
 
-    const saved = await saveMarketplaceOrder(run.dependencies, run.store, order, {
-      storeConnectionId: run.store.id,
-    });
+    const saved = await saveMarketplaceOrder(
+      run.dependencies,
+      run.store,
+      { ...order, readAt },
+      { storeConnectionId: run.store.id },
+    );
     if (saved === null) {
       return "left_out";
     }
@@ -372,26 +379,27 @@ async function checkSales(
 }
 
 /**
- * Starts and ends the return reviews of the orders read, so one whose notice was lost neither pays
- * the supplier during the review nor holds the money after it.
+ * Starts and ends the return reviews and the requests to cancel of the orders read, so one whose
+ * notice was lost neither pays the supplier during the review nor holds the money or the parcel
+ * after it.
  */
-async function followReturnReviews(
+async function followOrderReviews(
   run: StoreRun,
   batch: MarketplaceOrderBatch,
   now: Date,
 ): Promise<void> {
   const { database } = run.dependencies;
   const storeConnectionId = run.store.id;
-  await endReturnReviews(database, {
-    storeConnectionId,
-    externalOrderIds: batch.orders.map((order) => order.externalOrderId),
-    now,
-  });
-  await startReturnReviews(database, {
-    storeConnectionId,
-    externalOrderIds: batch.returnsUnderReview ?? [],
-    now,
-  });
+  const kept = await endOrderReviews(database, batch.orders, { storeConnectionId, now });
+  for (const order of kept) {
+    await requestAutoForwardSafely(run.dependencies, {
+      source: { storeConnectionId },
+      store: run.store,
+      orderId: order.id,
+      decidedAt: now,
+    });
+  }
+  await recordBatchReviews(database, batch, { storeConnectionId, now });
 }
 
 /** Reads the store's sales from `from`, a thousand at a time, up to the per-run limit. */
@@ -404,7 +412,7 @@ async function checkStoreSales(run: StoreRun, from: Date, now: Date): Promise<Sa
     const batch = await (run.connector.listUpdatedOrders?.(run.credentials, readFrom) ??
       run.connector.listOrders(run.credentials, readFrom));
     outcomes.push(...(await checkSales(run, batch.orders, noticeCutoff)));
-    await followReturnReviews(run, batch, now);
+    await followOrderReviews(run, batch, now);
 
     if (batch.resumeFrom === null) {
       return outcomes;

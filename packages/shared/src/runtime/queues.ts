@@ -218,6 +218,11 @@ export function autoForwardAfterLinkJobId(orderId: string, linkedAt: Date): stri
   return `auto-forward-${orderId}-linked-${linkedAt.getTime()}`;
 }
 
+/** A new job when the marketplace keeps a sale the buyer asked to cancel: the first one waited. */
+export function autoForwardAfterDecisionJobId(orderId: string, decidedAt: Date): string {
+  return `auto-forward-${orderId}-decided-${decidedAt.getTime()}`;
+}
+
 /**
  * A new job when the store reconnects: the order's first one may have given up for lack of access,
  * and it is kept after it ends. Forwarding twice stays impossible, as for a product tied later.

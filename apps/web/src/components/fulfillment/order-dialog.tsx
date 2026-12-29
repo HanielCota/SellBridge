@@ -15,7 +15,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { fulfillmentQueryOptions } from "@/features/fulfillment/fulfillment.queries";
-import { isShippingBlocked } from "@/features/fulfillment/shipping-block";
+import { canReportPosted, isShippingBlocked } from "@/features/fulfillment/shipping-block";
 import {
   shopeeLabelMaker,
   SUPPLIER_MAKES_LABEL_MESSAGE,
@@ -171,6 +171,11 @@ function parcelView(
   };
 }
 
+/** A parcel the supplier must hold back cannot be moved for it by the reseller either. */
+function isParcelHeld(shipment: Detail["shipments"][number], orderStatus: string): boolean {
+  return shipment.preparationHold !== null && !canReportPosted({ ...shipment, orderStatus });
+}
+
 /** Each supplier's parcel, with the reseller's own controls: the link, and re-forwarding. */
 function ShipmentList({
   detail,
@@ -191,8 +196,7 @@ function ShipmentList({
       key={shipment.id}
       shipment={parcelView(shipment, detail.order.status, dueParcelIds)}
       externalOrderId={detail.order.externalOrderId}
-      // A parcel waiting for the supplier's account or the payment cannot be moved for it either.
-      blocked={blocked || shipment.preparationHold !== null}
+      blocked={blocked || isParcelHeld(shipment, detail.order.status)}
       payment={paymentLine(shipment)}
       cancelNote={cancelNoteFor(shipment)}
       invoice={parcelCards(detail.order, shipment, refresh)}

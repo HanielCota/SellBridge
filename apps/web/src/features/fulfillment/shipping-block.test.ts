@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { saleStopNotice } from "./shipping-block";
+import { canReportPosted, saleStopNotice } from "./shipping-block";
 
 describe("saleStopNotice", () => {
   it("tells the supplier not to ship a cancelled sale", () => {
@@ -51,5 +51,25 @@ describe("saleStopNotice", () => {
 
     expect(notice?.title).toBe("Venda cancelada: não envie");
     expect(notice?.description).not.toContain("Encerrados");
+  });
+});
+
+describe("canReportPosted", () => {
+  const ready = {
+    orderStatus: "paid",
+    status: "ready",
+    preparationHold: "buyer_cancel_request",
+  } as const;
+
+  it("lets a ready parcel be marked as sent while the request to cancel is open", () => {
+    expect(canReportPosted(ready)).toBe(true);
+  });
+
+  it.each([
+    { ...ready, status: "accepted" },
+    { ...ready, preparationHold: "payment" as const },
+    { ...ready, orderStatus: "cancelled" },
+  ])("keeps the parcel stopped: %o", (parcel) => {
+    expect(canReportPosted(parcel)).toBe(false);
   });
 });

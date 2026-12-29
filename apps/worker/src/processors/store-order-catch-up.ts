@@ -2,19 +2,18 @@ import {
   findConnectedStoreById,
   findHeldWebhookEvents,
   markWebhookProcessed,
-  startReturnReviews,
 } from "@sellbridge/database/repositories";
 import {
   type ConnectorRegistry,
   isFinalMarketplaceAnswer,
   isMarketplaceAuthError,
   isOrderUnderReview,
-  isReturnUnderReview,
   type StoreCredentials,
 } from "@sellbridge/marketplaces";
 import { userMessageOr } from "@sellbridge/shared/errors";
 import { logger } from "@sellbridge/shared/logger";
 import { MAX_CATCH_UP_ROUNDS, type StoreOrderCatchUpJob } from "@sellbridge/shared/queues";
+import { recordBatchReviews, recordOrderUnderReview } from "../lib/order-reviews.ts";
 import { decryptStoreCredentials } from "../lib/store-access.ts";
 import { type OrderIntakeDependencies, saveMarketplaceOrder } from "./order-intake.ts";
 
@@ -101,15 +100,16 @@ async function readOrders(
   job: StoreOrderCatchUpJob,
 ): Promise<{ count: number; resumeFrom: Date | null }> {
   const from = new Date(job.resumeFrom ?? job.since);
+  const readAt = new Date();
   const batch = await dependencies.connectors[store.marketplace].listOrders(credentials, from);
   // Sequential on purpose: every order shares one store token and its marketplace rate limit.
   for (const order of batch.orders) {
-    await saveMarketplaceOrder(dependencies, store, order, { storeConnectionId: store.id });
+    const read = { ...order, readAt };
+    await saveMarketplaceOrder(dependencies, store, read, { storeConnectionId: store.id });
   }
-  await startReturnReviews(dependencies.database, {
+  await recordBatchReviews(dependencies.database, batch, {
     storeConnectionId: store.id,
-    externalOrderIds: batch.returnsUnderReview ?? [],
-    now: new Date(),
+    now: readAt,
   });
   if (batch.resumeFrom === null) {
     return { count: batch.orders.length, resumeFrom: null };
@@ -213,9 +213,11 @@ async function recheckHeldEvent(
     return { kind: "closed", note: "Evento sem loja ou recurso" };
   }
 
+  const readAt = new Date();
   try {
     const order = await connector.fetchOrder(check.credentials, reference.resource);
-    await saveMarketplaceOrder(dependencies, check.store, order, { webhookEventId: event.id });
+    const read = { ...order, readAt };
+    await saveMarketplaceOrder(dependencies, check.store, read, { webhookEventId: event.id });
     return { kind: "closed", note: null };
   } catch (error) {
     if (isOrderUnderReview(error)) {
@@ -223,13 +225,11 @@ async function recheckHeldEvent(
         webhookEventId: event.id,
         orderResource: reference.resource,
       });
-      if (isReturnUnderReview(error)) {
-        await startReturnReviews(dependencies.database, {
-          storeConnectionId: check.store.id,
-          externalOrderIds: [reference.resource],
-          now: new Date(),
-        });
-      }
+      await recordOrderUnderReview(dependencies.database, error, {
+        storeConnectionId: check.store.id,
+        externalOrderIds: [reference.resource],
+        now: readAt,
+      });
       return { kind: "closed", note: ORDER_UNDER_REVIEW_NOTE };
     }
     if (isFinalMarketplaceAnswer(error)) {

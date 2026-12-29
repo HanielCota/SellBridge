@@ -1,6 +1,10 @@
 import { randomUUID } from "node:crypto";
 import { schema } from "@sellbridge/database";
-import { ensureManualStore, recordManualOrder } from "@sellbridge/database/repositories";
+import {
+  ensureManualStore,
+  recordManualOrder,
+  startCancelRequests,
+} from "@sellbridge/database/repositories";
 import {
   type MarketplaceOrder,
   type MarketplaceOrderBatch,
@@ -125,6 +129,24 @@ async function reconnect(storeId: string, orders: MarketplaceOrder[]): Promise<v
     attemptsMade: 0,
     maxAttempts: 5,
   });
+}
+
+/** The buyer asked to cancel an hour ago and the marketplace has not decided. */
+async function askToCancel(storeId: string, externalOrderId: string): Promise<number> {
+  const now = new Date(Date.now() - 60 * 60 * 1000);
+  return startCancelRequests(database, {
+    storeConnectionId: storeId,
+    externalOrderIds: [externalOrderId],
+    now,
+  });
+}
+
+async function openRequest(externalOrderId: string): Promise<boolean> {
+  const order = await database.query.orders.findFirst({
+    where: eq(schema.orders.externalOrderId, externalOrderId),
+    columns: { cancelRequestedAt: true },
+  });
+  return (order?.cancelRequestedAt ?? null) !== null;
 }
 
 async function storedSale(storeId: string, externalOrderId: string) {
@@ -331,6 +353,83 @@ describe("a sale made while the store was disconnected", () => {
 
     expect(await storedSale(other.id, kept.externalOrderId)).toMatchObject({ parcels: 1 });
     expect(await storedSale(store.id, kept.externalOrderId)).toBeNull();
+  });
+});
+
+describe("a sale whose buyer asked to cancel", () => {
+  it("does not go to the supplier once released when it is older than the connection", async () => {
+    const store = await connectedStore("shopee");
+    const old = sale(daysAgo(15), LINKED_AD);
+    const [order] = await database
+      .insert(schema.orders)
+      .values({
+        tenantId: store.tenantId,
+        storeConnectionId: store.id,
+        externalOrderId: old.externalOrderId,
+        status: "paid",
+        totalCents: old.totalCents,
+        orderedAt: old.orderedAt,
+        shippingAddressEnc: sealShippingAddress(cipher, address),
+      })
+      .returning({ id: schema.orders.id });
+    if (order === undefined) throw new Error("pedido de teste");
+    await database.insert(schema.orderItems).values({
+      tenantId: store.tenantId,
+      orderId: order.id,
+      supplierProductId: catalog.productId,
+      title: "Vestido",
+      quantity: 1,
+      unitPriceCents: 4990,
+      unitCostCents: 2000,
+    });
+    await askToCancel(store.id, old.externalOrderId);
+
+    await reconnect(store.id, [{ ...old, shippingAddress: address }]);
+
+    expect(await openRequest(old.externalOrderId)).toBe(false);
+    expect(await storedSale(store.id, old.externalOrderId)).toEqual({ status: "paid", parcels: 0 });
+  });
+
+  it("stays out when it is older than the connection and was never stored", async () => {
+    const store = await connectedStore("shopee");
+    const old = sale(daysAgo(15), LINKED_AD);
+    listOrders.mockResolvedValue({
+      orders: [],
+      cancelRequests: [old.externalOrderId],
+      resumeFrom: null,
+    });
+
+    await processWebhook({
+      data: { storeConnectionId: store.id, since: daysAgo(10).toISOString() },
+      attemptsMade: 0,
+      maxAttempts: 5,
+    });
+
+    expect(await storedSale(store.id, old.externalOrderId)).toBeNull();
+  });
+
+  it("waits for the decision, then goes to the supplier only once", async () => {
+    const store = await connectedStore("shopee");
+    const recent = { ...sale(daysAgo(2)), shippingAddress: address };
+    const waiting = { ...intake, requestAutoForward: async () => {} };
+    await saveMarketplaceOrder(waiting, store, recent, { storeConnectionId: store.id });
+    await askToCancel(store.id, recent.externalOrderId);
+    const order = await database.query.orders.findFirst({
+      where: eq(schema.orders.externalOrderId, recent.externalOrderId),
+    });
+    await requestAutoForward(order?.id ?? "");
+    const during = await storedSale(store.id, recent.externalOrderId);
+
+    // The notice of the decision, the reconnection and a repeated notice all ask for the forward.
+    await saveMarketplaceOrder(intake, store, recent, { storeConnectionId: store.id });
+    await reconnect(store.id, [recent]);
+    await saveMarketplaceOrder(intake, store, recent, { storeConnectionId: store.id });
+
+    expect(during).toEqual({ status: "paid", parcels: 0 });
+    expect(await storedSale(store.id, recent.externalOrderId)).toEqual({
+      status: "paid",
+      parcels: 1,
+    });
   });
 });
 

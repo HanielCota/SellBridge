@@ -29,6 +29,7 @@ import {
   lockSaleNumber,
   type SaleNumber,
 } from "./order-number.ts";
+import { type EndedCancelRequest, releaseHeldParcels } from "./cancel-request-release.ts";
 import { recordOrderStatusChange } from "./order-status-changes.ts";
 import { dispatchedOrderStatus, moveParcelWithOrder } from "./marketplace-order-parcel.ts";
 import { cancelQueuedParcelsOfCancelledSale } from "./sale-cancellation.ts";
@@ -54,6 +55,8 @@ export interface IncomingOrder {
   /** Encrypted shipping address; omitted or null keeps the one already stored. */
   shippingAddressEnc?: string | null | undefined;
   orderedAt: Date;
+  /** When the marketplace was read; a request to cancel recorded after it is still open. */
+  readAt?: Date | undefined;
   items: { externalListingId: string; title: string; quantity: number; unitPriceCents: number }[];
 }
 
@@ -64,6 +67,8 @@ export type UpsertOrderResult = {
   orderStatus: IncomingOrder["status"];
   /** Stock moves for this order and recovered shortages; above zero, sync the marketplaces. */
   stockMoves: number;
+  /** Set when this write ended the buyer's request to cancel and the sale goes on. */
+  cancelRefusedAt?: Date | undefined;
 };
 type OrderWriteResult = Omit<UpsertOrderResult, "stockMoves">;
 
@@ -249,6 +254,27 @@ async function freeSaleSlotOfKnownOrder(
   return freeSaleSlotOfPaidSale(write, existing.orderedAt);
 }
 
+/**
+ * The buyer's request to cancel this write ends: a status of its own means it was refused,
+ * withdrawn or accepted. A read made before the request says nothing about it.
+ */
+function endedCancelRequest(
+  write: OrderWrite,
+  existing: typeof orders.$inferSelect,
+  now: Date,
+): EndedCancelRequest | null {
+  const requestedAt = existing.cancelRequestedAt;
+  if (requestedAt === null) {
+    return null;
+  }
+  const { readAt, status } = write.order;
+  const undone = status === "cancelled" || status === "returned";
+  if (!undone && readAt !== undefined && readAt.getTime() < requestedAt.getTime()) {
+    return null;
+  }
+  return { order: existing, requestedAt, now, saleGoesOn: status === "paid" };
+}
+
 async function updateExistingOrder(
   write: OrderWrite,
   existing: typeof orders.$inferSelect,
@@ -265,6 +291,7 @@ async function updateExistingOrder(
     now,
   });
   const freeSaleSlot = await freeSaleSlotOfKnownOrder(write, existing, { paidAt, reversedAt });
+  const ended = endedCancelRequest(write, existing, now);
 
   await write.transaction
     .update(orders)
@@ -278,11 +305,15 @@ async function updateExistingOrder(
       freeSaleSlot,
       reversedAt,
       returnReviewEndedAt: returnReviewEndOnUpdate(existing, now),
+      cancelRequestedAt: ended === null ? existing.cancelRequestedAt : null,
       // A later delivery without the address (a status-only update) never erases it.
       shippingAddressEnc: write.order.shippingAddressEnc ?? existing.shippingAddressEnc,
       marketplacePackId: write.order.packId ?? existing.marketplacePackId,
     })
     .where(eq(orders.id, existing.id));
+  if (ended !== null) {
+    await releaseHeldParcels(write.transaction, ended);
+  }
   if (existing.status !== write.order.status) {
     await recordOrderStatusChange(write.transaction, {
       tenantId: write.tenantId,
@@ -295,6 +326,7 @@ async function updateExistingOrder(
     orderId: existing.id,
     previousStatus: existing.status,
     orderStatus: write.order.status,
+    ...(ended?.saleGoesOn === true ? { cancelRefusedAt: now } : {}),
   };
 }
 

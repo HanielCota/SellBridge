@@ -48,6 +48,8 @@ const TAB_OF_KIND: Record<NotificationKind, Exclude<NotificationTab, "all">> = {
   invoice_issued: "sales",
   order_delivered: "sales",
   sale_undone: "problems",
+  cancel_requested: "problems",
+  cancel_refused: "sales",
   supplier_payment_due: "problems",
   setup_reminder: "problems",
 };

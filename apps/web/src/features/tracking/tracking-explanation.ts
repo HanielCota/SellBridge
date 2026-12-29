@@ -34,6 +34,8 @@ export interface ParcelFacts {
   catalogKind: "seller" | "supplier";
   supplierName: string;
   delay: ShipmentDelay | null;
+  /** The buyer asked to cancel and the marketplace has not decided. */
+  cancelRequested: boolean;
   acceptBy: Date | null;
   dispatchBy: Date | null;
   dispatchDeadlineAt: Date | null;
@@ -115,8 +117,21 @@ function supplierLate(parcel: ParcelFacts): TrackingExplanation {
   };
 }
 
+/** Nobody may post it yet, so there is no deadline to keep or to miss. */
+function waitingForDecision(parcel: ParcelFacts): TrackingExplanation {
+  return {
+    holder: isOwnParcel(parcel) ? "you" : "supplier",
+    tone: "warning",
+    title: "O comprador pediu para cancelar",
+    lines: ["O pacote fica parado até a Shopee decidir. Esse tempo não conta como atraso."],
+  };
+}
+
 /** Still being prepared: late only when the deadline really passed. */
 function atSupplier(parcel: ParcelFacts): TrackingExplanation {
+  if (parcel.cancelRequested) {
+    return waitingForDecision(parcel);
+  }
   if (parcel.delay === "dispatch_overdue" || parcel.delay === "accept_overdue") {
     return supplierLate(parcel);
   }

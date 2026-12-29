@@ -11,6 +11,7 @@ export async function findOrderStore(
     .select({
       externalOrderId: orders.externalOrderId,
       orderStatus: orders.status,
+      cancelRequestedAt: orders.cancelRequestedAt,
       store: {
         id: storeConnections.id,
         marketplace: storeConnections.marketplace,

@@ -1,3 +1,4 @@
+import { HOLD_REFUSALS, type PreparationHold } from "@sellbridge/shared/receiving-rules";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
 import type { SupplierScanMode } from "@sellbridge/shared/supplier-panel-orders-schema";
 import { isShippingBlocked } from "@/features/fulfillment/shipping-block";
@@ -6,6 +7,7 @@ import { isShippingBlocked } from "@/features/fulfillment/shipping-block";
 export interface ScannedShipment {
   status: FulfillmentStatus;
   orderStatus: string;
+  preparationHold: PreparationHold | null;
   carrier: string | null;
   trackingCode: string | null;
 }
@@ -32,6 +34,9 @@ export function scanPlan(shipment: ScannedShipment, mode: SupplierScanMode): Sca
       kind: "refused",
       reason: "Venda sem liberação para envio: separe e fale com o revendedor.",
     };
+  }
+  if (shipment.preparationHold !== null) {
+    return { kind: "refused", reason: HOLD_REFUSALS[shipment.preparationHold] };
   }
   const toReady = STEPS_TO_READY[shipment.status];
   if (toReady === undefined) {

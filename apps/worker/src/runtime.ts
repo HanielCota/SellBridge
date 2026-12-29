@@ -60,6 +60,7 @@ import { createEmailQuota } from "@sellbridge/shared/email-quota";
 import { createRedisEmailQuotaStore } from "@sellbridge/shared/redis-email-quota-store";
 import {
   AUTO_FORWARD_JOB_OPTIONS,
+  autoForwardAfterDecisionJobId,
   autoForwardAfterReconnectionJobId,
   autoForwardJobId,
   enqueueStoreOrderCatchUpJob,
@@ -310,6 +311,18 @@ async function requestAutoForward(
     3000,
     "Encaminhamento automático",
   );
+}
+
+/** `decidedAt`: the marketplace kept a sale whose first job waited, so it needs a new one. */
+async function requestSaleForward(
+  context: WorkerContext,
+  orderId: string,
+  decidedAt?: Date,
+): Promise<void> {
+  if (decidedAt === undefined) {
+    return requestAutoForward(context, orderId);
+  }
+  return requestAutoForward(context, orderId, autoForwardAfterDecisionJobId(orderId, decidedAt));
 }
 
 function marketplaceWorkers(context: WorkerContext): Worker[] {
@@ -683,7 +696,7 @@ function orderWorkers(context: WorkerContext): Worker[] {
     cipher,
     acquireRateLimit: context.acquireRateLimit,
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId) => requestAutoForward(context, orderId),
+    requestAutoForward: async (...sale) => requestSaleForward(context, ...sale),
     requestAutoForwardAgain: async (orderId) =>
       requestAutoForward(context, orderId, autoForwardAfterReconnectionJobId(orderId, new Date())),
     checkSaleLoss: saleLossCheckOf(context),
@@ -785,7 +798,8 @@ function orderCheckWorkers(context: WorkerContext): Worker[] {
     acquireRateLimit: context.acquireRateLimit,
     unchangedReads: createRedisUnchangedReads(queues.orderCheck, ORDER_CHECK_WINDOW_IN_MS),
     requestStockSync: async () => requestStockSync(context),
-    requestAutoForward: async (orderId: string) => requestAutoForward(context, orderId),
+    requestAutoForward: async (orderId: string, decidedAt?: Date) =>
+      requestSaleForward(context, orderId, decidedAt),
     checkSaleLoss: saleLossCheckOf(context),
   };
   return [

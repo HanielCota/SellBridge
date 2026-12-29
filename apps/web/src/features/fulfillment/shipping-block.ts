@@ -78,3 +78,19 @@ export function isPreparationStopped(parcel: {
 }): boolean {
   return isShippingBlocked(parcel.orderStatus) || (parcel.preparationHold ?? null) !== null;
 }
+
+/**
+ * The parcel waits only for the decision on the buyer's request to cancel, and it was ready to
+ * leave: whoever posted it before the request must still be able to say so.
+ */
+export function canReportPosted(parcel: {
+  orderStatus: string;
+  status: string;
+  preparationHold?: PreparationHold | null;
+}): boolean {
+  return (
+    parcel.status === "ready" &&
+    parcel.preparationHold === "buyer_cancel_request" &&
+    !isShippingBlocked(parcel.orderStatus)
+  );
+}

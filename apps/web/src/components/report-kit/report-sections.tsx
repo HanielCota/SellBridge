@@ -6,17 +6,9 @@ import { useState } from "react";
 import type { ReportCase, ReportCaseTab, ReportRule } from "@/features/report-kit/report-model";
 import { caseCount, openingCaseTab } from "@/features/report-kit/report-cases";
 import { buttonVariants } from "@/components/ui/button";
+import { splitHref } from "@/lib/split-href";
 import { cn } from "@/lib/utils";
 import { ReportCard } from "./report-card";
-
-/**
- * A case link may carry a query ("?query=MOCK-ORD-1"). Handing it whole to `to` glued the
- * profile param onto the query value, so the target was not found: path and search go apart.
- */
-function splitHref(href: string): { to: string; search: Record<string, string> } {
-  const url = new URL(href, "http://report.local");
-  return { to: url.pathname, search: Object.fromEntries(url.searchParams) };
-}
 
 function CaseItem({ item, linkLabel }: { item: ReportCase; linkLabel: string }) {
   return (

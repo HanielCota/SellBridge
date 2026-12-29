@@ -14,6 +14,7 @@ function parcel(overrides: Partial<ParcelFacts> = {}): ParcelFacts {
     catalogKind: "supplier",
     supplierName: "Casa Aurora",
     delay: null,
+    cancelRequested: false,
     acceptBy: null,
     dispatchBy: null,
     dispatchDeadlineAt: null,
@@ -54,6 +55,25 @@ describe("explainTracking", () => {
       "Casa Aurora tem até 24/10 para enviar.",
       "Até aqui, está no prazo.",
     ]);
+  });
+
+  it("speaks of no deadline while the buyer's request to cancel is open", () => {
+    const held = explainTracking({
+      parcel: parcel({
+        status: "accepted",
+        cancelRequested: true,
+        dispatchBy: new Date("2026-10-20T03:00:00Z"),
+      }),
+      carrierEvents: null,
+      now,
+    });
+
+    expect(held).toEqual({
+      holder: "supplier",
+      tone: "warning",
+      title: "O comprador pediu para cancelar",
+      lines: ["O pacote fica parado até a Shopee decidir. Esse tempo não conta como atraso."],
+    });
   });
 
   it("speaks to the reseller about its own parcel", () => {

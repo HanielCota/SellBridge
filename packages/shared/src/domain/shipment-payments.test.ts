@@ -239,6 +239,14 @@ describe("supplierPaymentRefundDueAt", () => {
     expect(due.toISOString()).toBe("2026-11-15T03:00:00.000Z");
   });
 
+  test("never brings the refund forward while the buyer's request to cancel is open", () => {
+    const paidAt = new Date("2026-11-08T12:00:00.000Z");
+
+    const open = supplierPaymentRefundDueAt(timing({ cancelRequested: true }), paidAt);
+
+    expect(open).toEqual(supplierPaymentRefundDueAt(timing(), paidAt));
+  });
+
   test("gives a day after the end of Mercado Livre's posting date", () => {
     // Mercado Livre dates the deadline at midnight in Brazil: the whole 13th is still on time.
     const parcel = timing({ dispatchDeadlineAt: new Date("2026-11-13T03:00:00.000Z") });
