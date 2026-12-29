@@ -42,6 +42,11 @@ export const billingEnvironmentFields = {
   BILLING_LAUNCHED_AT: z.iso.datetime({ offset: true }).optional(),
   BILLING_TRANSITION_ENDS_AT: z.iso.datetime({ offset: true }).optional(),
   BILLING_UNLIMITED: booleanFlagEnvironmentSchema,
+  /**
+   * Days a failed renewal (past_due) keeps the plan before the account is left without one: 5 in
+   * the reseller contract. Charges due before 2026-12-01 keep at least 7 (subscription-state.ts).
+   */
+  BILLING_PAST_DUE_GRACE_DAYS: z.coerce.number().int().min(0).max(60).default(5),
 };
 
 /** The application and worker enforce the same limits once subscription billing is configured. */
@@ -53,7 +58,10 @@ export function billingRulesFrom(
     return null;
   }
 
-  return { transition: { launchedAt: new Date(launchedAt), endsAt: new Date(endsAt) } };
+  return {
+    transition: { launchedAt: new Date(launchedAt), endsAt: new Date(endsAt) },
+    pastDueGraceDays: environment.BILLING_PAST_DUE_GRACE_DAYS,
+  };
 }
 
 /**

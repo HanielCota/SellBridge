@@ -50,14 +50,27 @@ export function startOfDueDate(dueDate: string): Date {
   return start;
 }
 
-/** The same day next month, the last day of a shorter month when it has no such day. */
-export function nextMonthlyDueDate(dueDate: string): string {
+/** The same day next month (or `billingDay`), the last day of a month without such a day. */
+export function nextMonthlyDueDate(dueDate: string, billingDay?: number): string {
   const { year, month, day } = dueDateParts(dueDate);
   const nextYear = month === 12 ? year + 1 : year;
   const nextMonth = month === 12 ? 1 : month + 1;
   const lastDay = new Date(Date.UTC(nextYear, nextMonth, 0)).getUTCDate();
-  const nextDay = Math.min(day, lastDay);
+  const nextDay = Math.min(billingDay ?? day, lastDay);
   return `${nextYear}-${String(nextMonth).padStart(2, "0")}-${String(nextDay).padStart(2, "0")}`;
+}
+
+/**
+ * The due date after this charge's. A short month pulls day 29, 30 or 31 back to its last day, and
+ * Asaas returns to the original day afterwards (28/02, then 31/03): that day is read from the
+ * subscription's other charges, so the date moves at most 3 days.
+ */
+function followingDueDate(dueDate: string, charges: readonly AsaasSubscriptionCharge[]): string {
+  const { year, month, day } = dueDateParts(dueDate);
+  const lastDay = new Date(Date.UTC(year, month, 0)).getUTCDate();
+  if (day !== lastDay) return nextMonthlyDueDate(dueDate);
+  const billingDay = Math.max(...charges.map((charge) => dueDateParts(charge.dueDate).day));
+  return nextMonthlyDueDate(dueDate, billingDay);
 }
 
 function newestFirst(charges: readonly AsaasSubscriptionCharge[]): AsaasSubscriptionCharge[] {
@@ -101,8 +114,11 @@ interface PaidMonth {
   readonly paidUntil: Date;
 }
 
-function monthPaidBy(charge: AsaasSubscriptionCharge): PaidMonth {
-  const end = startOfDueDate(nextMonthlyDueDate(charge.dueDate));
+function monthPaidBy(
+  charge: AsaasSubscriptionCharge,
+  charges: readonly AsaasSubscriptionCharge[],
+): PaidMonth {
+  const end = startOfDueDate(followingDueDate(charge.dueDate, charges));
   return {
     paidPeriod: { start: startOfDueDate(charge.dueDate), end },
     paidUntil: new Date(end.getTime() + DAY_IN_MS),
@@ -125,6 +141,11 @@ function graceDaysFor(dueDate: string, graceDays: number): number {
   return graceDays;
 }
 
+/** Asaas may take a while to mark an unpaid charge OVERDUE: past its due day it is late already. */
+function isLate(charge: AsaasSubscriptionCharge, now: Date): boolean {
+  return charge.status === "OVERDUE" || charge.dueDate < asaasDueDate(now, 0);
+}
+
 /**
  * What a monthly subscription is worth now, read from the charges Asaas keeps: paid until the
  * day after the next due date; a late charge keeps the plan for `graceDays` from its due date.
@@ -136,18 +157,19 @@ export function subscriptionBillingState(input: {
   charges: readonly AsaasSubscriptionCharge[];
   graceDays: number;
   prepaidUntil: Date | null;
+  now: Date;
 }): SubscriptionBillingState {
-  const { subscription, charges, graceDays, prepaidUntil } = input;
+  const { subscription, charges, graceDays, prepaidUntil, now } = input;
   const ended = subscription.deleted === true || subscription.status !== "ACTIVE";
   const lastPaid = newestFirst(charges).find(isPaidCharge) ?? null;
   const openCharge = oldestOpenCharge(charges, lastPaid?.dueDate ?? null);
-  const paid = lastPaid === null ? prepaidMonth(prepaidUntil) : monthPaidBy(lastPaid);
+  const paid = lastPaid === null ? prepaidMonth(prepaidUntil) : monthPaidBy(lastPaid, charges);
   if (paid === null) {
     const status = ended ? "canceled" : "incomplete";
     return { status, periodEnd: null, paidPeriod: null, cancelAtPeriodEnd: ended, openCharge };
   }
   const { paidPeriod, paidUntil } = paid;
-  const late = openCharge?.status === "OVERDUE" ? openCharge : null;
+  const late = openCharge !== null && isLate(openCharge, now) ? openCharge : null;
   if (late === null || ended) {
     return {
       status: "active",

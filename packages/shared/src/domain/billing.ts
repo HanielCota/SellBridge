@@ -106,12 +106,16 @@ export interface BillingTransition {
 /** How the plan limits apply when billing is on. Null where billing is off: no limits at all. */
 export interface BillingRules {
   transition: BillingTransition | null;
+  /** Days an unpaid monthly fee keeps the plan, counted from its due date. */
+  pastDueGraceDays: number;
 }
 
 export interface BillingSubscriptionState {
   plan: string;
   status: string;
   periodEnd: Date | null;
+  /** Cancelled: the paid month runs out and no fee is awaited, so no grace follows it. */
+  cancelAtPeriodEnd?: boolean;
   firstPaidOn?: string | null;
   /**
    * A card subscription is bound after its first payment; a Pix one picked without a paid month
@@ -134,15 +138,45 @@ function planInForce(subscription: BillingSubscriptionState, now: Date): string 
   return scheduledPlan;
 }
 
+/** The next fee came due and no read of the subscription has said yet whether it was paid. */
+function awaitsRenewal(subscription: BillingSubscriptionState, now: Date): boolean {
+  if (subscription.status !== "active" || subscription.subscriptionId == null) return false;
+  if (subscription.cancelAtPeriodEnd !== false || subscription.periodEnd === null) return false;
+  return subscription.periodEnd <= now;
+}
+
+/**
+ * When the plan ends if nothing else is heard from the provider. A renewal still unpaid keeps the
+ * plan for the grace days whether or not the late notice ever arrives. An active period ends the
+ * day after the due date, so the grace adds one day less; a past_due one already includes it.
+ */
+function planHeldUntil(
+  subscription: BillingSubscriptionState,
+  now: Date,
+  pastDueGraceDays: number,
+): Date | null {
+  const { periodEnd } = subscription;
+  if (periodEnd === null || !awaitsRenewal(subscription, now)) return periodEnd;
+  const daysAfterPeriod = Math.max(pastDueGraceDays - 1, 0);
+  return new Date(periodEnd.getTime() + daysAfterPeriod * DAY_MILLISECONDS);
+}
+
+/** A monthly fee past its due day and not known to be paid. */
+export function isLateSubscription(subscription: BillingSubscriptionState, now: Date): boolean {
+  return subscription.status === "past_due" || awaitsRenewal(subscription, now);
+}
+
 /** The paid plan in force, or null without a paid, current subscription to a known plan. */
 export function paidBillingPlan(
   subscription: BillingSubscriptionState | null,
   now = new Date(),
+  pastDueGraceDays = 0,
 ): BillingPlan | null {
   if (subscription === null) return null;
   if (!PAID_STATUSES.includes(subscription.status)) return null;
   // past_due keeps the plan while the grace the webhook wrote into periodEnd lasts (item 16, N9).
-  if (subscription.periodEnd === null || subscription.periodEnd <= now) return null;
+  const heldUntil = planHeldUntil(subscription, now, pastDueGraceDays);
+  if (heldUntil === null || heldUntil <= now) return null;
   const plan = planInForce(subscription, now);
   if (!isBillingPlanId(plan)) return null;
   return billingPlan(plan);
@@ -206,6 +240,8 @@ export interface BillingAccessInput {
   courtesy: BillingCourtesyState | null;
   tenantCreatedAt: Date;
   transition: BillingTransition | null;
+  /** Days an unpaid monthly fee keeps the plan, counted from its due date; none when absent. */
+  pastDueGraceDays?: number;
   freeSalesUsed?: number;
   /** Part of `freeSalesUsed` its connected stores took in other accounts (the offer is per store). */
   freeSalesUsedElsewhere?: number;
@@ -238,7 +274,7 @@ function hasNeverPaid(subscription: BillingSubscriptionState): boolean {
  * unlimited access over a courtesy plan, which only takes over when the transition ends.
  */
 export function billingAccess(input: BillingAccessInput, now = new Date()): BillingAccess {
-  const paid = paidBillingPlan(input.subscription, now);
+  const paid = paidBillingPlan(input.subscription, now, input.pastDueGraceDays);
   const courtesy = courtesyBillingPlan(input.courtesy, now);
   if (paid !== null && (courtesy === null || paid.priceCents > courtesy.priceCents)) {
     return { kind: "plan", plan: paid, source: "subscription" };
@@ -311,13 +347,14 @@ export function billingNotice(input: BillingAccessInput, now = new Date()): Bill
     const until = courtesyEndingAt(input.courtesy, now);
     return until === null ? null : { kind: "courtesy_ending", until };
   }
-  if (subscription?.status === "past_due") {
-    const { periodEnd } = subscription;
-    if (periodEnd !== null && periodEnd > now) return { kind: "past_due", accessUntil: periodEnd };
+  const late = subscription !== null && isLateSubscription(subscription, now);
+  if (late) {
+    const heldUntil = planHeldUntil(subscription, now, input.pastDueGraceDays ?? 0);
+    if (heldUntil !== null && heldUntil > now) return { kind: "past_due", accessUntil: heldUntil };
   }
   const access = billingAccess(input, now);
   if (access.kind === "plan") return null;
-  if (subscription !== null && ["past_due", "unpaid"].includes(subscription.status)) {
+  if (late || subscription?.status === "unpaid") {
     return { kind: "payment_failed" };
   }
   if (access.kind === "transition") {

@@ -228,7 +228,7 @@ describe("lock order between writes", () => {
           title: "Publicação",
           description: "",
           priceCents: 2500,
-          billing: { transition: null },
+          billing: { transition: null, pastDueGraceDays: 5 },
         },
         [storeId],
       );
