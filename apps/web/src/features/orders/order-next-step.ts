@@ -15,6 +15,7 @@ import {
 } from "@sellbridge/shared/supplier-panel-orders";
 import type { FulfillmentStatus, OrderStatus } from "@sellbridge/shared/schemas";
 import type { ShipmentDelay } from "@sellbridge/shared/shipment-delay";
+import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { linksProductsOnOrder } from "@/features/fulfillment/forward-blockers";
 import {
   canMarkOutOfStock,
@@ -219,12 +220,25 @@ function waitingForSupplier(shipment: NextStepShipment, now: Date): OrderNextSte
   };
 }
 
+/** Cancelled for lateness: the money is going back, so the parcel cannot be sent again. */
+const LATE_CANCELLED_STEP: OrderNextStep = {
+  tone: "problem",
+  title: "O fornecedor não enviou no prazo",
+  detail:
+    "Cancelamos o envio e o valor que você pagou ao fornecedor volta para você. Agora cancele a venda no canal onde ela foi feita.",
+  action: null,
+};
+
 function parcelStep(
   shipment: NextStepShipment,
   orderStatus: OrderStatus,
   now: Date,
 ): OrderNextStep {
   const status = shipment.status;
+  const wasLate = shipment.events.some((event) => event.note === LATE_CANCEL_NOTE);
+  if (status === "cancelled" && orderStatus === "paid" && wasLate) {
+    return LATE_CANCELLED_STEP;
+  }
   if (status === "cancelled") {
     return {
       tone: "problem",

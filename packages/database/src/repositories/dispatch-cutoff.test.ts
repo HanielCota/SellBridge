@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import { cutoffPostingDay, DEFAULT_CUTOFF_MINUTES } from "@sellbridge/shared/dispatch-cutoff";
+import { supplierPaymentRefundReason } from "@sellbridge/shared/shipment-payments";
 import { eq } from "drizzle-orm";
 import { afterAll, afterEach, beforeAll, describe, expect, it } from "vitest";
 import {
@@ -8,6 +9,7 @@ import {
   orderShipments,
   platformSettings,
   shipmentEvents,
+  shipmentPayments,
   suppliers,
 } from "../schema/index.ts";
 import {
@@ -20,10 +22,12 @@ import {
 } from "../testing/fixtures.ts";
 import { getDispatchCutoffSettings, setDispatchCutoffSettings } from "./dispatch-cutoff.ts";
 import { forwardOrder } from "./fulfillment.ts";
+import { listLateParcels } from "./late-parcel-cancellation.ts";
 import { effectiveDispatchDeadlineAt } from "./shipment-timing.ts";
 import { countStaffShipmentsByGroup } from "./staff-shipments.ts";
 import { getSupplierPanelShipment } from "./supplier-panel-orders-detail.ts";
 import { upsertStoreConnection } from "./stores.ts";
+import { listShipmentPaymentRefundCandidates } from "./supplier-payments.ts";
 
 const database = createTestDatabase();
 let tenants: Awaited<ReturnType<typeof createTestTenants>>;
@@ -316,5 +320,126 @@ describe("the supplier's order panel with the cutoff on", () => {
     );
 
     expect(panel.dispatchDeadlineAt).toEqual(midnightInBrasilia("2026-11-23"));
+  });
+});
+
+type RefundProvider = "asaas" | "mercado_pago";
+
+/** A parcel forwarded and paid at `paidAt` whose supplier ships within `dispatchWithinHours`. */
+async function paidParcel(input: {
+  paidAt: Date;
+  dispatchWithinHours: number;
+  provider?: RefundProvider;
+}): Promise<string> {
+  const shipmentId = await forwardedParcel(input.paidAt);
+  const [parcel] = await database
+    .select({ supplierId: orderShipments.supplierId })
+    .from(orderShipments)
+    .where(eq(orderShipments.id, shipmentId));
+  if (parcel === undefined) throw new Error("No parcel");
+  await database
+    .update(suppliers)
+    .set({ dispatchWithinHours: input.dispatchWithinHours })
+    .where(eq(suppliers.id, parcel.supplierId));
+  const [payment] = await database
+    .insert(shipmentPayments)
+    .values({
+      shipmentId,
+      supplierId: parcel.supplierId,
+      provider: input.provider ?? "asaas",
+      status: "approved",
+      amountCents: 3000,
+      platformFeeCents: 120,
+      platformFeeBasisPoints: 400,
+      paidAt: input.paidAt,
+    })
+    .returning({ id: shipmentPayments.id });
+  if (payment === undefined) throw new Error("No payment");
+  return payment.id;
+}
+
+async function lateSinceAt(paymentId: string, now: Date): Promise<Date | null> {
+  const [late] = await listLateParcels(database, { now, paymentId });
+  return late?.dueAt ?? null;
+}
+
+const FRIDAY_BEFORE_CARNAVAL = new Date("2027-02-05T16:00:00-03:00");
+const ORDINARY_FRIDAY = new Date("2027-01-15T16:00:00-03:00");
+
+describe("refund of a paid parcel its supplier did not ship", () => {
+  it.each([
+    {
+      paidAt: FRIDAY_BEFORE_CARNAVAL,
+      dispatchWithinHours: 48,
+      shown: "2027-02-10",
+      due: "2027-02-12",
+    },
+    { paidAt: ORDINARY_FRIDAY, dispatchWithinHours: 24, shown: "2027-01-18", due: "2027-01-20" },
+  ])(
+    "waits 24 hours after $shown, the posting date the supplier reads",
+    async ({ paidAt, dispatchWithinHours, shown, due }) => {
+      await turnCutoff(true);
+      const paymentId = await paidParcel({ paidAt, dispatchWithinHours });
+      const dueAt = midnightInBrasilia(due);
+
+      const before = await lateSinceAt(paymentId, new Date(dueAt.getTime() - 1));
+      const after = await lateSinceAt(paymentId, dueAt);
+
+      const [parcel] = await database
+        .select({ shipmentId: shipmentPayments.shipmentId })
+        .from(shipmentPayments)
+        .where(eq(shipmentPayments.id, paymentId));
+      expect(await postingDateOf(parcel?.shipmentId ?? "")).toEqual(midnightInBrasilia(shown));
+      expect(before).toBeNull();
+      expect(after).toEqual(dueAt);
+    },
+  );
+
+  it("never comes earlier than the supplier's own hours allow", async () => {
+    await turnCutoff(true);
+    const tuesdayMorning = new Date("2027-01-19T10:00:00-03:00");
+    const paymentId = await paidParcel({ paidAt: tuesdayMorning, dispatchWithinHours: 96 });
+
+    const dueAt = await lateSinceAt(paymentId, midnightInBrasilia("2027-02-01"));
+
+    expect(dueAt).toEqual(new Date("2027-01-24T10:00:00-03:00"));
+  });
+
+  it("counts the supplier's own hours while the rule is off", async () => {
+    const paymentId = await paidParcel({
+      paidAt: FRIDAY_BEFORE_CARNAVAL,
+      dispatchWithinHours: 48,
+    });
+
+    const dueAt = await lateSinceAt(paymentId, midnightInBrasilia("2027-02-12"));
+
+    expect(dueAt).toEqual(new Date("2027-02-08T16:00:00-03:00"));
+  });
+
+  it("waits for the same date when the parcel was paid through Mercado Pago", async () => {
+    await turnCutoff(true);
+    const paidAt = FRIDAY_BEFORE_CARNAVAL;
+    const paymentId = await paidParcel({
+      paidAt,
+      dispatchWithinHours: 48,
+      provider: "mercado_pago",
+    });
+    const dueAt = midnightInBrasilia("2027-02-12");
+    const candidates = await listShipmentPaymentRefundCandidates(database, {
+      provider: "mercado_pago",
+      limit: 500,
+    });
+    const timing = candidates.find((candidate) => candidate.payment.id === paymentId)?.timing;
+    if (timing === undefined) throw new Error("No refund candidate");
+
+    const before = supplierPaymentRefundReason({
+      timing,
+      paidAt,
+      now: new Date(dueAt.getTime() - 1),
+    });
+    const after = supplierPaymentRefundReason({ timing, paidAt, now: dueAt });
+
+    expect(before).toBeNull();
+    expect(after).toBe("not_dispatched");
   });
 });

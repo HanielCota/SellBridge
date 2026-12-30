@@ -200,10 +200,23 @@ function logRefusal(payment: ShipmentPayment, charge: AsaasPayment, refusal: str
   });
 }
 
-function logDuplicate(payment: ShipmentPayment, duplicateChargeId: string): void {
+/** What the team does about a parcel paid twice, by where the first payment stands. */
+function duplicateReason(payment: ShipmentPayment, charge: AsaasPayment): string {
+  const amount = formatCents(centsFromAsaasValue(charge.value));
+  if (payment.status === "refunded") {
+    return `O revendedor pagou de novo (${amount}) um envio que já tinha sido devolvido. Devolva este segundo pagamento a ele no Asaas.`;
+  }
+  if (payment.status === "charged_back") {
+    return `O revendedor pagou de novo (${amount}) um envio cujo primeiro pagamento está contestado no cartão. Devolva este segundo pagamento a ele no Asaas.`;
+  }
+  return `Pagamento em dobro ao fornecedor (${amount}): devolva um dos pagamentos ao revendedor no Asaas.`;
+}
+
+function logDuplicate(payment: ShipmentPayment, charge: AsaasPayment): void {
+  const duplicateChargeId = charge.id;
   // Two paid charges for one parcel: the reseller paid twice and one must go back by hand.
   logger.error("asaas.duplicate_payment", {
-    reason: `Pagamento em dobro ao fornecedor (${formatCents(payment.amountCents + payment.payerFeeCents)}): devolva um dos pagamentos ao revendedor no Asaas.`,
+    reason: duplicateReason(payment, charge),
     problemKey: duplicateChargeId,
     shipmentPaymentId: payment.id,
     shipmentId: payment.shipmentId,
@@ -251,7 +264,7 @@ export async function applyAsaasCharge(
     return { kind: "ignored", reason: "unknown_payment" };
   }
   if (outcome.kind === "duplicate") {
-    logDuplicate(outcome.payment, input.charge.id);
+    logDuplicate(outcome.payment, input.charge);
     return { kind: "ignored", reason: "duplicate" };
   }
   // Another charge of the parcel (a refunded second one, an old attempt) never speaks for the

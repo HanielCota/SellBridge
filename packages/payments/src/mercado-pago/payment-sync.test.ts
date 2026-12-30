@@ -80,6 +80,7 @@ const parcel: ShipmentPayment = {
   checkedAt: null,
   refundReason: null,
   refundRequestedAt: null,
+  refundAskedAt: null,
   refundFailedAt: null,
   refundError: null,
   refundHeldAt: null,

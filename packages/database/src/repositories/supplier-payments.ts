@@ -3,10 +3,13 @@ import {
   type FulfillmentStatus,
   type Marketplace,
 } from "@sellbridge/shared/schemas";
-import type { ShipmentTiming } from "@sellbridge/shared/shipment-delay";
-import type {
-  ShipmentPaymentRefundReason,
-  ShipmentPaymentStatus,
+import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
+import { LATE_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import {
+  type LateRefundTiming,
+  PAYABLE_FULFILLMENT_STATUSES,
+  type ShipmentPaymentRefundReason,
+  type ShipmentPaymentStatus,
 } from "@sellbridge/shared/shipment-payments";
 import {
   and,
@@ -16,6 +19,7 @@ import {
   gt,
   inArray,
   isNotNull,
+  not,
   isNull,
   lt,
   lte,
@@ -39,7 +43,11 @@ import {
   suppliers,
 } from "../schema/index.ts";
 import { outOfStockWhenCancelled } from "./out-of-stock-cancellation.ts";
-import { supplierTimingColumns } from "./shipment-timing.ts";
+import {
+  effectiveDispatchDeadlineAt,
+  orderCancelRequested,
+  supplierTimingColumns,
+} from "./shipment-timing.ts";
 
 type PaymentAccountRow = typeof supplierPaymentAccounts.$inferSelect;
 export type PaymentProvider = PaymentAccountRow["provider"];
@@ -553,7 +561,8 @@ export type ProviderPaymentOutcome =
  * row changes only when the status does, a paid parcel never goes back to pending or rejected,
  * and the first approval's date is kept. Once a payment is attached, another payment takes its
  * place by being approved, or by still being open or under review after a failed attempt; a second
- * approval of a paid parcel is a duplicate charge, reported and never recorded over the first.
+ * approval of a parcel paid before (refunded or disputed since included) is a duplicate charge,
+ * reported and never recorded over the first.
  */
 export async function applyProviderPayment(
   database: Database,
@@ -576,7 +585,7 @@ export async function applyProviderPayment(
   }
   const attached = current.providerPaymentId;
   if (attached !== null && attached !== input.providerPaymentId) {
-    if (input.status === "approved" && current.status === "approved") {
+    if (input.status === "approved" && ONCE_PAID_STATUSES.includes(current.status)) {
       return { kind: "duplicate", payment: current };
     }
     if (input.status !== "approved" && !replacesUnpaidAttempt(current.status, input.status)) {
@@ -608,6 +617,13 @@ export async function applyProviderPayment(
   }
   return { kind: "applied", payment: row };
 }
+
+/** The recorded charge took the reseller's money, whatever happened to it since. */
+const ONCE_PAID_STATUSES: readonly ShipmentPaymentStatus[] = [
+  "approved",
+  "refunded",
+  "charged_back",
+];
 
 const FAILED_ATTEMPT_STATUSES: readonly ShipmentPaymentStatus[] = ["rejected", "cancelled"];
 
@@ -793,11 +809,11 @@ const UNPAYABLE_ORDER_STATUSES: (typeof orders.$inferSelect)["status"][] = [
 ];
 
 /**
- * Unpaid parcels with a checkout still handed out while their order may no longer be paid: the
- * order went back to pending (a marketplace review) or was cancelled or returned after the
- * reseller opened the checkout.
+ * Unpaid parcels with a checkout still handed out while they may no longer be paid: the order
+ * went back to pending (a marketplace review) or was cancelled or returned after the reseller
+ * opened the checkout, or the parcel itself was cancelled, came back or was not delivered.
  */
-export async function listOpenCheckoutsOnUnpayableOrders(
+export async function listOpenCheckoutsOnUnpayableParcels(
   database: Database,
   input: { provider: PaymentProvider; limit: number },
 ): Promise<ShipmentPayment[]> {
@@ -811,7 +827,10 @@ export async function listOpenCheckoutsOnUnpayableOrders(
         eq(shipmentPayments.provider, input.provider),
         eq(shipmentPayments.status, "pending"),
         isNotNull(shipmentPayments.checkoutUrl),
-        inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+        or(
+          inArray(orders.status, UNPAYABLE_ORDER_STATUSES),
+          notInArray(orderShipments.status, [...PAYABLE_FULFILLMENT_STATUSES]),
+        ),
       ),
     )
     // The least recently checked first: one that keeps failing gives way to the others.
@@ -889,7 +908,7 @@ export interface RefundCandidate {
   /** The marketplace's order number, so the team can find the sale. */
   orderNumber: string;
   /** The parcel's timing, as `supplierPaymentRefundReason` reads it. */
-  timing: ShipmentTiming;
+  timing: LateRefundTiming;
   /** Cancelled when the supplier may already have posted it (`cancelledMaybePosted`). */
   cancelledMaybePosted: boolean;
   /** The marketplace cancelled the sale after the delivery (`cancelledAfterDelivery`). */
@@ -904,7 +923,9 @@ const ACCEPTED_SHIPMENT_STATUSES: FulfillmentStatus[] = ["accepted", "picking", 
  * checks before any money goes back. Either the reseller cancelled it while the supplier had it
  * accepted, picking or ready (the step recorded just before says so), or SellBridge did because
  * the sale was cancelled after the marketplace reported the order as sent: on an order split
- * between suppliers nobody knows whose parcel left. A parcel out of stock then is not one: the
+ * between suppliers nobody knows whose parcel left. A parcel SellBridge cancelled for lateness
+ * (Guilherme, 27/12/2026) counts even when the marketplace says it left only afterwards: the
+ * supplier shipped it at the last moment. A parcel out of stock then is not one: the
  * supplier could not have posted it, so its money goes back at once (Guilherme, 17/12/2026).
  */
 export function cancelledMaybePosted() {
@@ -920,7 +941,10 @@ export function cancelledMaybePosted() {
     select 1 from ${orderStatusChanges} as sent_change
     where sent_change.order_id = ${orderShipments.orderId}
       and sent_change.status in ('shipped', 'delivered')
-      and sent_change.changed_at <= cancel_event.created_at
+      and (
+        sent_change.changed_at <= cancel_event.created_at
+        or cancel_event.note = ${LATE_CANCEL_NOTE}
+      )
   )`;
   return sql<boolean>`${orderShipments.status} = 'cancelled' and coalesce((
     select (
@@ -991,9 +1015,9 @@ export async function listShipmentPaymentRefundCandidates(
       cancelledMaybePosted: cancelledMaybePosted(),
       cancelledAfterDelivery: cancelledAfterDelivery(),
       status: orderShipments.status,
-      // The refund keeps the marketplace date only: the cutoff date does not move money until
-      // Guilherme decides it should (contracts, 21/11/2026).
       dispatchDeadlineAt: orderShipments.dispatchDeadlineAt,
+      shownDeadlineAt: effectiveDispatchDeadlineAt,
+      cancelRequested: orderCancelRequested,
       estimatedDeliveryAt: orderShipments.estimatedDeliveryAt,
       ...supplierTimingColumns,
     })
@@ -1026,6 +1050,8 @@ export async function listShipmentPaymentRefundCandidates(
     timing: {
       status: row.status,
       dispatchDeadlineAt: row.dispatchDeadlineAt,
+      shownDeadlineAt: row.shownDeadlineAt,
+      cancelRequested: row.cancelRequested,
       estimatedDeliveryAt: row.estimatedDeliveryAt,
       shippedAt: null,
       forwardedAt: row.forwardedAt,
@@ -1035,10 +1061,19 @@ export async function listShipmentPaymentRefundCandidates(
   }));
 }
 
+/** The parcel is still with a supplier told not to post it: the buyer asked to cancel. */
+const heldByCancelRequest = sql`exists (
+  select 1 from ${orderShipments}
+  where ${orderShipments.id} = ${shipmentPayments.shipmentId}
+    and ${inArray(orderShipments.status, [...SUPPLIER_QUEUE_STATUSES])}
+    and ${orderCancelRequested}
+)`;
+
 /**
  * Records that SellBridge gives the parcel's money back, keeping the first reason and date when
  * asked again (a retry after the provider was unreachable). Null when the parcel is no longer
- * paid, or its refund already failed for good.
+ * paid, its refund already failed for good, or, for a late one, the buyer asked to cancel since
+ * the round began.
  */
 export async function requestShipmentPaymentRefund(
   database: Database,
@@ -1056,6 +1091,9 @@ export async function requestShipmentPaymentRefund(
         eq(shipmentPayments.status, "approved"),
         isNull(shipmentPayments.refundFailedAt),
         isNull(shipmentPayments.refundHeldAt),
+        input.reason === "not_dispatched"
+          ? or(isNotNull(shipmentPayments.refundRequestedAt), not(heldByCancelRequest))
+          : undefined,
       ),
     )
     .returning();

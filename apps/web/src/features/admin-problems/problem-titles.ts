@@ -9,6 +9,8 @@ const EVENT_TITLES: Readonly<Record<string, string>> = {
   "asaas.held_payment_needs_decision": "Pagamento guardado esperando uma decisão",
   "asaas.held_payment_refund_awaiting_authorization":
     "Devolução esperando autorização no painel do Asaas",
+  "asaas.late_parcel_needs_team": "Pedido pago que o fornecedor não enviou",
+  "asaas.late_parcel_shipped_after_refund": "O pedido saiu depois que o dinheiro voltou",
   "asaas.duplicate_payment": "Pagamento em dobro no Asaas",
   "asaas.paid_charge_refused": "O Asaas recusou uma cobrança já paga",
   "asaas.protection_failed": "O pagamento não foi guardado no Asaas",

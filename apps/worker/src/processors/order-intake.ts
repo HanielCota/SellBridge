@@ -1,10 +1,12 @@
 import type { Database } from "@sellbridge/database";
 import {
+  listRefundedLateParcels,
   findSaleRefusal,
   upsertMarketplaceOrder,
   type UpsertOrderResult,
 } from "@sellbridge/database/repositories";
 import { logger } from "@sellbridge/shared/logger";
+import { formatCents } from "@sellbridge/shared/money";
 import { type MarketplaceOrder, sealShippingAddress } from "@sellbridge/marketplaces";
 import type { TokenCipher } from "@sellbridge/shared/token-cipher";
 
@@ -98,6 +100,32 @@ function incomingOrder(cipher: TokenCipher, order: ReadOrder) {
   return { ...fields, shippingAddressEnc: sealShippingAddress(cipher, shippingAddress) };
 }
 
+/**
+ * The marketplace says the sale left after SellBridge cancelled its parcel for lateness and asked
+ * the money back: the product goes to the buyer and the supplier is not paid, so the team tells
+ * them. The order is saved either way, so a failed lookup is logged, not thrown.
+ */
+async function reportShippedAfterLateRefund(
+  database: Database,
+  sale: { orderId: string; tenantId: string; externalOrderId: string },
+): Promise<void> {
+  try {
+    for (const parcel of await listRefundedLateParcels(database, sale.orderId)) {
+      logger.error("asaas.late_parcel_shipped_after_refund", {
+        reason: `O canal de venda informou que o pedido ${sale.externalOrderId} saiu depois que o SellBridge cancelou o envio por atraso. A devolução de ${formatCents(parcel.paidCents)} ao revendedor já foi pedida. Fale com o fornecedor e com o revendedor para acertar o pagamento.`,
+        problemKey: parcel.paymentId,
+        shipmentPaymentId: parcel.paymentId,
+        shipmentId: parcel.shipmentId,
+        supplierId: parcel.supplierId,
+        tenantId: sale.tenantId,
+        orderId: sale.orderId,
+      });
+    }
+  } catch (error) {
+    logger.error("asaas.late_parcel_check_failed", { orderId: sale.orderId, error });
+  }
+}
+
 /** An order as read, with when the read began: news recorded after it is newer than the read. */
 export type ReadOrder = MarketplaceOrder & { readAt?: Date };
 
@@ -134,6 +162,13 @@ export async function saveMarketplaceOrder(
   );
   if (result.stockMoves > 0) {
     await requestStockSyncSafely(dependencies, source);
+  }
+  if (order.status === "shipped" || order.status === "delivered") {
+    await reportShippedAfterLateRefund(dependencies.database, {
+      orderId: result.orderId,
+      tenantId: store.tenantId,
+      externalOrderId: order.externalOrderId,
+    });
   }
   if (order.status === "paid" && result.orderStatus === "paid") {
     await requestAutoForwardSafely(dependencies, {

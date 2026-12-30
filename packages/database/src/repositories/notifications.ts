@@ -4,7 +4,7 @@ import { daysBefore } from "@sellbridge/shared/time";
 import { and, asc, desc, eq, gte, inArray, sql } from "drizzle-orm";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
 import { SUPPLIER_QUEUE_STATUSES } from "@sellbridge/shared/supplier-panel-orders";
-import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import { SUPPLIER_FAULT_CANCEL_NOTES } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import type { Database } from "../client.ts";
 import {
   categories,
@@ -42,6 +42,10 @@ import {
 } from "./notification-conversation-events.ts";
 import { invoiceStoppedEvents, type InvoiceStoppedEvent } from "./notification-invoice-events.ts";
 import { marketplaceClaimEvents, type MarketplaceClaimEvent } from "./notification-claim-events.ts";
+import {
+  parcelLateCancelledEvents,
+  type ParcelLateCancelledEvent,
+} from "./notification-late-cancelled-events.ts";
 import { listingErrorEvents, type ListingErrorEvent } from "./notification-listing-errors.ts";
 import { buyerQuestionEvents, type BuyerQuestionEvent } from "./notification-question-events.ts";
 import {
@@ -152,7 +156,8 @@ export interface StockShortageEvent extends EventBase {
 
 /**
  * A supplier cancelled its parcel of a paid order (re-forward it or cancel the sale), or
- * SellBridge did because it stayed out of stock past its deadline (`OUT_OF_STOCK_CANCEL_NOTE`).
+ * SellBridge did because it stayed out of stock or unshipped past its deadline
+ * (`SUPPLIER_FAULT_CANCEL_NOTES`).
  */
 export interface ShipmentCancelledEvent extends EventBase {
   kind: "shipment_cancelled";
@@ -213,6 +218,7 @@ export type NotificationEvent =
   | InvoiceIssuedEvent
   | OrderDeliveredEvent
   | SaleUndoneEvent
+  | ParcelLateCancelledEvent
   | CancelRequestedEvent
   | CancelRefusedEvent
   | SupplierPaymentDueEvent
@@ -352,7 +358,8 @@ async function shipmentCancelledEvents(
     .filter(
       (row) =>
         row.actor === SHIPMENT_ACTORS.supplier ||
-        (row.actor === SHIPMENT_ACTORS.sellbridge && row.reason === OUT_OF_STOCK_CANCEL_NOTE),
+        (row.actor === SHIPMENT_ACTORS.sellbridge &&
+          SUPPLIER_FAULT_CANCEL_NOTES.some((note) => note === row.reason)),
     )
     .toSorted((left, right) => left.at.getTime() - right.at.getTime())
     .slice(0, PER_KIND)
@@ -657,6 +664,11 @@ async function recentEvents(
     invoiceIssuedEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     orderDeliveredEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
     saleUndoneEvents(database, { tenantId: input.tenantId, since: since(), limit: PER_KIND }),
+    parcelLateCancelledEvents(database, {
+      tenantId: input.tenantId,
+      since: since(),
+      limit: PER_KIND,
+    }),
     marketplaceFeeRaisedEvents(database, {
       tenantId: input.tenantId,
       userId: input.userId,

@@ -238,19 +238,41 @@ function refundClockStartsAt(timing: ShipmentTiming): Date | null {
   return lateSinceFor({ ...timing, cancelRequested: false }, "dispatch_overdue");
 }
 
+/** A parcel's timing with the posting date its supplier reads on the screen. */
+export interface LateRefundTiming extends ShipmentTiming {
+  /** The marketplace's date, or the one from its cutoff time while that rule is on. */
+  shownDeadlineAt: Date | null;
+  cancelRequested: boolean;
+}
+
 /**
  * When a paid parcel still with the supplier must be refunded: 24 hours after its dispatch
  * deadline (Mercado Livre's posting date, or the supplier's own dispatch time from the forward),
- * and never earlier than 48 hours after the payment. Decided by Guilherme on 2026-11-15.
+ * and never earlier than 48 hours after the payment (Guilherme, 2026-11-15) nor than 24 hours
+ * after the posting date the supplier reads, when that one is later (Guilherme, 2026-12-28).
  */
-export function supplierPaymentRefundDueAt(timing: ShipmentTiming, paidAt: Date): Date {
+export function supplierPaymentRefundDueAt(timing: LateRefundTiming, paidAt: Date): Date {
   const minimum = paidAt.getTime() + REFUND_MINIMUM_AFTER_PAYMENT_IN_HOURS * HOUR_IN_MS;
-  const lateSince = refundClockStartsAt(timing);
-  if (lateSince === null) {
-    return new Date(minimum);
-  }
-  const afterGrace = lateSince.getTime() + REFUND_GRACE_AFTER_DEADLINE_IN_HOURS * HOUR_IN_MS;
-  return new Date(Math.max(afterGrace, minimum));
+  const shownUntil = timing.shownDeadlineAt === null ? null : overdueSince(timing.shownDeadlineAt);
+  const missedDeadlines = [refundClockStartsAt(timing), shownUntil].filter(
+    (deadline) => deadline !== null,
+  );
+  const afterGrace = missedDeadlines.map(
+    (deadline) => deadline.getTime() + REFUND_GRACE_AFTER_DEADLINE_IN_HOURS * HOUR_IN_MS,
+  );
+  return new Date(Math.max(minimum, ...afterGrace));
+}
+
+/**
+ * Past this long after the refund was due, the team checks a late parcel before its money goes
+ * back: SellBridge should have acted days ago, so something kept it from doing so.
+ */
+export const AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS = 3;
+
+/** Whether a late parcel is still refunded without the team (`AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS`). */
+export function isLateRefundAutomatic(dueAt: Date, now: Date): boolean {
+  const windowInMs = AUTOMATIC_LATE_REFUND_WINDOW_IN_DAYS * 24 * HOUR_IN_MS;
+  return now.getTime() - dueAt.getTime() <= windowInMs;
 }
 
 /**
@@ -284,10 +306,11 @@ export function outOfStockCancelDue(input: {
  * Why a paid parcel's money goes back to the reseller now, or null while it stays with the
  * supplier: cancelled or back with the supplier at once, still unshipped once the refund is due.
  * A parcel the carrier failed to deliver (`not_delivered`) is never refunded here: the supplier
- * shipped it, so the team looks at it instead.
+ * shipped it, so the team looks at it instead. Nor is one the supplier was told not to post,
+ * while the marketplace decides on the buyer's request to cancel.
  */
 export function supplierPaymentRefundReason(input: {
-  timing: ShipmentTiming;
+  timing: LateRefundTiming;
   paidAt: Date;
   now: Date;
 }): ShipmentPaymentRefundReason | null {
@@ -298,7 +321,7 @@ export function supplierPaymentRefundReason(input: {
   if (status === "returned") {
     return "returned";
   }
-  if (!DISPATCH_PENDING_STATUSES.has(status)) {
+  if (!DISPATCH_PENDING_STATUSES.has(status) || input.timing.cancelRequested) {
     return null;
   }
   if (input.now < supplierPaymentRefundDueAt(input.timing, input.paidAt)) {

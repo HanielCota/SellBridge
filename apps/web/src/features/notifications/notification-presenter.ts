@@ -17,7 +17,10 @@ import {
 import { unavailableBellLine } from "@sellbridge/shared/catalog-availability";
 import { formatCents } from "@sellbridge/shared/money";
 import { SALE_UNDONE_HEADINGS } from "@sellbridge/shared/notification-events";
-import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import {
+  LATE_CANCEL_NOTE,
+  OUT_OF_STOCK_CANCEL_NOTE,
+} from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { formatClaimDate } from "@/features/marketplace-claims/claim-view";
 import type { NotificationFeed } from "./notification-feed";
 import { SETUP_REMINDER_PATHS } from "./setup-reminders";
@@ -65,6 +68,15 @@ function orderProblem(
     return {
       id: `shipment-cancelled:${event.shipmentId}`,
       title: `Envio cancelado por falta de estoque no pedido #${event.externalOrderId}`,
+      detail:
+        "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
+      href: `/pedidos/${event.entityId}`,
+    };
+  }
+  if (event.reason === LATE_CANCEL_NOTE) {
+    return {
+      id: `shipment-cancelled:${event.shipmentId}`,
+      title: `Envio cancelado: o prazo passou no pedido #${event.externalOrderId}`,
       detail:
         "Cancele a venda no marketplace e acompanhe a devolução do valor pago ao fornecedor pelo pedido.",
       href: `/pedidos/${event.entityId}`,
@@ -263,6 +275,17 @@ function supplierPaymentDue(event: Extract<NotificationEvent, { kind: "supplier_
   };
 }
 
+/** The supplier missed the deadline: the parcel is cancelled and must not be posted anymore. */
+function parcelLateCancelled(event: Extract<NotificationEvent, { kind: "parcel_late_cancelled" }>) {
+  const search = new URLSearchParams({ tab: "closed", query: event.externalOrderId });
+  return {
+    id: `late-cancelled:${event.entityId}`,
+    title: `Não envie o pedido #${event.externalOrderId}`,
+    detail: "O prazo passou, então cancelamos o envio e o pagamento volta para o revendedor.",
+    href: `/fornecedor/painel/pedidos?${search.toString()}`,
+  };
+}
+
 /** A sale undone after its parcel left: the reseller has nothing to do, the supplier checks it. */
 function saleUndone(event: Extract<NotificationEvent, { kind: "sale_undone" }>) {
   if (event.viewer === "supplier") {
@@ -433,6 +456,17 @@ function marketplaceFeeRaised(
   };
 }
 
+function sale(event: Extract<NotificationEvent, { kind: "sale" }>) {
+  return {
+    id: `sale:${event.entityId}`,
+    title: `Nova venda de ${formatCents(event.totalCents)}`,
+    // The product says more than the order code; the code is still one click away.
+    detail: `${event.product?.title ?? event.externalOrderId} · ${event.storeName}`,
+    href: `/financeiro/extrato?query=${encodeURIComponent(event.externalOrderId)}`,
+    product: event.product,
+  };
+}
+
 function supportReply(event: Extract<NotificationEvent, { kind: "support_reply" }>) {
   return {
     id: `ticket:${event.entityId}:${event.at.getTime()}`,
@@ -448,15 +482,7 @@ export function presentNotification(event: NotificationEvent): AppNotification {
   // The switch narrows each kind; what is left after it is a support reply.
   switch (event.kind) {
     case "sale":
-      return {
-        ...base,
-        id: `sale:${event.entityId}`,
-        title: `Nova venda de ${formatCents(event.totalCents)}`,
-        // The product says more than the order code; the code is still one click away.
-        detail: `${event.product?.title ?? event.externalOrderId} · ${event.storeName}`,
-        href: `/financeiro/extrato?query=${encodeURIComponent(event.externalOrderId)}`,
-        product: event.product,
-      };
+      return { ...base, ...sale(event) };
     case "listing_error":
       return { ...base, ...listingError(event) };
     case "store_problem":
@@ -492,6 +518,8 @@ export function presentNotification(event: NotificationEvent): AppNotification {
       return { ...base, ...orderDelivered(event) };
     case "sale_undone":
       return { ...base, ...saleUndone(event) };
+    case "parcel_late_cancelled":
+      return { ...base, ...parcelLateCancelled(event) };
     case "cancel_requested":
       return { ...base, ...cancelRequested(event) };
     case "cancel_refused":

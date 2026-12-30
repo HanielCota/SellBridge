@@ -1,5 +1,6 @@
 import type { ReturnReview } from "@sellbridge/shared/escrow-release";
 import type { FulfillmentStatus } from "@sellbridge/shared/schemas";
+import type { ShipmentPaymentRefundReason } from "@sellbridge/shared/shipment-payments";
 import { and, asc, eq, gt, inArray, isNotNull, isNull, lt, or, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
 import {
@@ -106,7 +107,7 @@ function returnCreditOf(claim: ClaimMoneyRow | null): HeldReturnCredit | null {
  */
 export async function listHeldPayments(
   database: Database,
-  input: { limit: number; checkedBefore?: Date },
+  input: { limit: number; checkedBefore?: Date; paymentId?: string },
 ): Promise<HeldPayment[]> {
   const due =
     input.checkedBefore === undefined
@@ -153,6 +154,7 @@ export async function listHeldPayments(
         isNull(shipmentPayments.refundFailedAt),
         or(isNull(shipmentPayments.escrowStatus), eq(shipmentPayments.escrowStatus, "active")),
         due,
+        input.paymentId === undefined ? undefined : eq(shipmentPayments.id, input.paymentId),
       ),
     )
     .orderBy(sql`${shipmentPayments.checkedAt} asc nulls first`, asc(shipmentPayments.id))
@@ -253,6 +255,73 @@ export async function claimEscrowRelease(
   return claimed.length > 0;
 }
 
+/**
+ * Claims the refund of a parcel's whole payment, so it is asked of Asaas once. A claim older than
+ * `retryAfterInMs` may be made again: the caller reads the charge first, so by then Asaas would
+ * already list the refund. False when the money went back, was released, is being released, or
+ * the refund was already refused or just asked.
+ */
+export async function claimPaymentRefund(
+  database: Database,
+  input: {
+    paymentId: string;
+    reason: ShipmentPaymentRefundReason;
+    now: Date;
+    retryAfterInMs: number;
+  },
+): Promise<boolean> {
+  const staleBefore = new Date(input.now.getTime() - input.retryAfterInMs);
+  const claimed = await database
+    .update(shipmentPayments)
+    .set({
+      refundReason: sql`coalesce(${shipmentPayments.refundReason}, ${input.reason})`,
+      refundRequestedAt: sql`coalesce(${shipmentPayments.refundRequestedAt}, ${input.now.toISOString()}::timestamptz)`,
+      refundAskedAt: input.now,
+    })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "approved"),
+        isNull(shipmentPayments.releasedAt),
+        isNull(shipmentPayments.refundFailedAt),
+        or(
+          isNull(shipmentPayments.releaseRequestedAt),
+          lt(shipmentPayments.releaseRequestedAt, staleBefore),
+        ),
+        or(isNull(shipmentPayments.refundAskedAt), lt(shipmentPayments.refundAskedAt, staleBefore)),
+      ),
+    )
+    .returning({ id: shipmentPayments.id });
+  return claimed.length > 0;
+}
+
+/**
+ * Asaas refused the refund for good, or its state there needs a person. Keeps when and why the
+ * refund was first wanted. True only the first time, so the team is told once.
+ */
+export async function markPaymentRefundRefused(
+  database: Database,
+  input: { paymentId: string; reason: ShipmentPaymentRefundReason; error: string; now: Date },
+): Promise<boolean> {
+  const marked = await database
+    .update(shipmentPayments)
+    .set({
+      refundReason: sql`coalesce(${shipmentPayments.refundReason}, ${input.reason})`,
+      refundRequestedAt: sql`coalesce(${shipmentPayments.refundRequestedAt}, ${input.now.toISOString()}::timestamptz)`,
+      refundFailedAt: input.now,
+      refundError: input.error,
+    })
+    .where(
+      and(
+        eq(shipmentPayments.id, input.paymentId),
+        eq(shipmentPayments.status, "approved"),
+        isNull(shipmentPayments.refundFailedAt),
+      ),
+    )
+    .returning({ id: shipmentPayments.id });
+  return marked.length > 0;
+}
+
 /** Asaas confirmed the guarantee ended with the money going to the supplier. */
 export async function markEscrowReleased(
   database: Database,
@@ -294,6 +363,21 @@ export async function recordTeamDecision(
   return decided.length > 0;
 }
 
+/** Part of the money already went back: only a person can work out what is still missing. */
+const PARTLY_REFUNDED = "partly_refunded";
+
+/** Whether the team may ask Asaas again for this refused refund (`retryRefusedRefund`). */
+export function isRefundRetryable(payment: ShipmentPayment): boolean {
+  return (
+    payment.provider === "asaas" &&
+    payment.status === "approved" &&
+    payment.refundFailedAt !== null &&
+    payment.releasedAt === null &&
+    (payment.escrowStatus === null || payment.escrowStatus === "active") &&
+    payment.refundError !== PARTLY_REFUNDED
+  );
+}
+
 /** A payment the team gives back by hand, with who is on each side of it. */
 export interface ManualRefundCase {
   payment: ShipmentPayment;
@@ -325,4 +409,37 @@ export async function findManualRefundCase(
     .innerJoin(suppliers, eq(suppliers.id, shipmentPayments.supplierId))
     .where(eq(shipmentPayments.id, paymentId));
   return row ?? null;
+}
+
+/**
+ * Lets the escrow job ask Asaas again for a refund it refused, once the team fixed what stopped it.
+ * The job reads the charge before asking, so a refund already there is never doubled. False when
+ * the refund was not refused, was already asked again, or the money left meanwhile.
+ */
+export async function retryRefusedRefund(
+  database: Database,
+  input: { paymentId: string; userId: string; now: Date },
+): Promise<boolean> {
+  return database.transaction(async (transaction) => {
+    const [payment] = await transaction
+      .select()
+      .from(shipmentPayments)
+      .where(eq(shipmentPayments.id, input.paymentId))
+      .for("update");
+    if (payment === undefined || !isRefundRetryable(payment)) {
+      return false;
+    }
+    await transaction
+      .update(shipmentPayments)
+      .set({
+        refundFailedAt: null,
+        refundError: null,
+        refundAskedAt: null,
+        teamDecision: "refund",
+        teamDecisionAt: input.now,
+        teamDecisionByUserId: input.userId,
+      })
+      .where(eq(shipmentPayments.id, payment.id));
+    return true;
+  });
 }

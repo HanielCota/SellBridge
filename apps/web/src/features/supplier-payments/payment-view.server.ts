@@ -206,7 +206,7 @@ function refundView(payable: PayableShipment, badge: SupplierPaymentBadge) {
     return null;
   }
   return {
-    reason: payable.status === "returned" ? "returned" : "cancelled",
+    reason: payment?.refundReason ?? (payable.status === "returned" ? "returned" : "cancelled"),
     failed: false,
   } as const;
 }

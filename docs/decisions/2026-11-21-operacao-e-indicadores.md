@@ -16,7 +16,7 @@ Os contratos de Fornecedor e de Vendedor (lista do cliente de 20/11/2026) pedem 
   - "Despacho atrasado" na fila e nos avisos;
   - o termômetro do fornecedor;
   - a tela de envios da equipe.
-- **O dinheiro não muda:** o reembolso automático de quem não despachou continua contando só pela data do marketplace ou pelo prazo em horas do fornecedor. Com o horário de corte, ele poderia sair até um dia antes, e mexer em dinheiro espera a decisão do Guilherme.
+- **O dinheiro não muda:** o reembolso automático de quem não despachou continua contando só pela data do marketplace ou pelo prazo em horas do fornecedor. Com o horário de corte, ele poderia sair até um dia antes, e mexer em dinheiro espera a decisão do Guilherme. **Mudou em 28/12/2026:** a devolução espera também a data do corte, quando ela é a mais tarde (`2026-12-28-pedido-pago-e-atrasado-devolve-o-dinheiro.md`).
 - **Onde fica:** o cálculo é feito no banco (`effectiveDispatchDeadlineAt`, em `shipment-timing.ts`), para a fila, os filtros e as contagens concordarem. A regra escrita em TypeScript (`cutoffPostingDay`) é a referência, e um teste confere que as duas dão o mesmo dia.
 - **Descartado:**
   - gravar a data no pedido no momento do encaminhamento, porque ela ficaria errada quando o relógio começa no pagamento;

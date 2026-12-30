@@ -13,7 +13,7 @@ import {
   type ShipmentHealthRecord,
 } from "@sellbridge/shared/supplier-panel-health";
 import { SHIPMENT_ACTORS } from "@sellbridge/shared/schemas";
-import { OUT_OF_STOCK_CANCEL_NOTE } from "@sellbridge/shared/supplier-panel-orders-tabs";
+import { SUPPLIER_FAULT_CANCEL_NOTES } from "@sellbridge/shared/supplier-panel-orders-tabs";
 import { DAY_MILLISECONDS } from "@sellbridge/shared/time";
 import { and, desc, eq, gte, sql } from "drizzle-orm";
 import type { Database } from "../client.ts";
@@ -59,7 +59,7 @@ export const firstAcceptedAt = sql<Date | null>`(
 /**
  * The supplier cancelled the parcel through its link ("Não consigo enviar"), or it was cancelled
  * while out of stock, by the reseller or by SellBridge at the deadline (Guilherme, 17/12/2026),
- * in any round: a re-forward after it does not erase the cancellation.
+ * or by SellBridge because it was not shipped in time (Guilherme, 27/12/2026), in any round: a re-forward after it does not erase the cancellation.
  */
 export const cancelledBySupplier = sql<boolean>`exists (
   select 1 from shipment_events cancelled
@@ -73,7 +73,10 @@ export const cancelledBySupplier = sql<boolean>`exists (
       )
       or (
         cancelled.actor = ${SHIPMENT_ACTORS.sellbridge}
-        and cancelled.note = ${OUT_OF_STOCK_CANCEL_NOTE}
+        and cancelled.note in (${sql.join(
+          SUPPLIER_FAULT_CANCEL_NOTES.map((note) => sql`${note}`),
+          sql`, `,
+        )})
       )
     )
 )`.mapWith(Boolean);

@@ -39,11 +39,13 @@ import {
   manualRefundQueryOptions,
 } from "@/features/supplier-payments/asaas.queries";
 import { serverLogMomentWindow } from "@/features/admin-problems/server-log-window";
+import { teamRefundQueryOptions } from "@/features/supplier-payments/team-refund.queries";
 import { errorMessage } from "@/lib/errors";
 import { formatAbsoluteTime } from "@/lib/relative-time";
 import { prefetchOnServer } from "@/lib/prefetch";
 import { HeldPaymentDecision } from "@/components/admin-problems/held-payment-decision";
 import { ManualRefundGuide } from "@/components/admin-problems/manual-refund-guide";
+import { ProblemTeamRefund } from "@/components/admin-problems/team-refund";
 
 type ProblemDetail = Awaited<ReturnType<typeof adminGetProblem>>;
 
@@ -118,7 +120,11 @@ function RetryButton({ problem }: { problem: ProblemDetail }) {
 }
 
 function isMoneyProblemDetail(problem: ProblemDetail): boolean {
-  return problem.heldPaymentId !== null || problem.manualRefundId !== null;
+  return (
+    problem.heldPaymentId !== null ||
+    problem.manualRefundId !== null ||
+    problem.teamRefundId !== null
+  );
 }
 
 function ResolveButton({
@@ -181,9 +187,14 @@ function useMoneyState(problem: ProblemDetail): MoneyProblemState | "unreadable"
     ...heldPaymentDecisionQueryOptions(problem.heldPaymentId ?? ""),
     enabled: problem.heldPaymentId !== null,
   });
+  const team = useQuery({
+    ...teamRefundQueryOptions(problem.teamRefundId ?? ""),
+    enabled: problem.teamRefundId !== null,
+  });
   return moneyStateOf({
     manualRefund: problem.manualRefundId === null ? null : refund,
     heldPayment: problem.heldPaymentId === null ? null : held,
+    teamRefund: problem.teamRefundId === null ? null : team,
   });
 }
 
@@ -355,6 +366,9 @@ function ProblemMain({ problem }: { problem: ProblemDetail }) {
     <>
       {problem.heldPaymentId === null ? null : (
         <HeldPaymentDecision shipmentPaymentId={problem.heldPaymentId} />
+      )}
+      {problem.teamRefundId === null ? null : (
+        <ProblemTeamRefund shipmentPaymentId={problem.teamRefundId} />
       )}
       {problem.manualRefundId === null ? null : (
         <ManualRefundGuide shipmentPaymentId={problem.manualRefundId} />

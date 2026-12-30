@@ -84,6 +84,18 @@ describe("presentNotification", () => {
     expect(notification.href).toBe("/pedidos/order-9");
   });
 
+  it("tells the supplier not to ship a parcel cancelled for lateness", () => {
+    const notification = presentNotification({
+      kind: "parcel_late_cancelled",
+      entityId: "shipment-3",
+      at,
+      externalOrderId: "ML-9",
+    });
+
+    expect(notification.title).toBe("Não envie o pedido #ML-9");
+    expect(notification.href).toBe("/fornecedor/painel/pedidos?tab=closed&query=ML-9");
+  });
+
   it("tells the reseller a supplier cancelled, why, and what to do next", () => {
     const notification = presentNotification({
       kind: "shipment_cancelled",

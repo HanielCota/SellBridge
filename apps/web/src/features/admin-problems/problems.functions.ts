@@ -63,6 +63,17 @@ function manualRefundIdOf(event: string, context: Record<string, unknown>): stri
   return event === "asaas.refund_refused" && typeof id === "string" ? id : null;
 }
 
+/** Problems whose refund the team starts, or asks again, with its own button. */
+const TEAM_REFUND_EVENTS: ReadonlySet<string> = new Set([
+  "asaas.late_parcel_needs_team",
+  "asaas.refund_refused",
+]);
+
+function teamRefundIdOf(event: string, context: Record<string, unknown>): string | null {
+  const id = context.shipmentPaymentId;
+  return TEAM_REFUND_EVENTS.has(event) && typeof id === "string" ? id : null;
+}
+
 const TRACE_ID_PATTERN = /^[0-9a-f]{16}$/;
 
 /** The trace number of the latest occurrence, to open its whole path in "Registros". */
@@ -85,6 +96,7 @@ export const adminGetProblem = createServerFn({ method: "GET" })
       technicalDetails: technicalDetailsOf(problem, context),
       heldPaymentId: heldPaymentIdOf(problem.event, context),
       manualRefundId: manualRefundIdOf(problem.event, context),
+      teamRefundId: teamRefundIdOf(problem.event, context),
       canRetry: problemRetryOf(problem.event, context) !== null,
       traceId: traceIdOf(context),
     };

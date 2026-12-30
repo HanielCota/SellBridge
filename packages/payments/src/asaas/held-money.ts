@@ -1,12 +1,12 @@
 import { BRAZIL_TIME_ZONE } from "@sellbridge/shared/brazil-time";
 import {
   claimEscrowRelease,
+  claimPaymentRefund,
   claimReturnRefund,
   markEscrowReleased,
+  markPaymentRefundRefused,
   markReturnRefunded,
   markReturnRefundRefused,
-  markShipmentPaymentRefundFailed,
-  requestShipmentPaymentRefund,
   type HeldPayment,
   type HeldReturnCredit,
   type ShipmentPayment,
@@ -25,9 +25,10 @@ import { logger } from "@sellbridge/shared/logger";
 import { formatCents } from "@sellbridge/shared/money";
 import type { ShipmentPaymentRefundReason } from "@sellbridge/shared/shipment-payments";
 import { platformClient, withAsaasAccount } from "./account-access.ts";
-import { platformSplitId, refundedCents } from "./charge-state.ts";
+import { platformSplitId, refundedCents, refundStanding } from "./charge-state.ts";
 import type { AsaasContext } from "./context.ts";
 import { isAsaasError } from "./http.ts";
+import type { AsaasPayment } from "./schemas.ts";
 
 /**
  * A release or refund that may not have reached Asaas (timeout, server error) is asked again only
@@ -68,7 +69,8 @@ function holdState(held: HeldPayment, now: Date): EscrowHoldState {
             owedCents: held.returnCredit.owedCents,
             refundRefused: held.returnCredit.refundRefusedAt !== null,
           },
-    cancelledMaybePosted: held.cancelledMaybePosted,
+    // Once the refund was asked, a sale seen leaving afterwards no longer stops it.
+    cancelledMaybePosted: held.cancelledMaybePosted && payment.refundRequestedAt === null,
     cancelledAfterDelivery: held.cancelledAfterDelivery,
     returnReview: held.returnReview,
     hasChargeback: payment.status === "charged_back",
@@ -126,52 +128,68 @@ async function release(
   return { kind: "released" };
 }
 
-/** True when this round is the first to ask for the refund, or an unconfirmed one may be retried. */
-function mayAskRefund(previous: Date | null, requested: ShipmentPayment, now: Date): boolean {
-  if (previous === null) {
-    return true;
-  }
-  return (
-    requested.refundRequestedAt !== null &&
-    now.getTime() - requested.refundRequestedAt.getTime() >= RETRY_UNCONFIRMED_AFTER_IN_MS
-  );
+interface WholeRefund {
+  account: SupplierPaymentAccount;
+  held: HeldPayment;
+  reason: ShipmentPaymentRefundReason;
+  now: Date;
 }
 
-async function refund(
-  context: AsaasContext,
-  input: {
-    account: SupplierPaymentAccount;
-    held: HeldPayment;
-    reason: ShipmentPaymentRefundReason;
-    now: Date;
-  },
-): Promise<HeldMoneyOutcome> {
+/** Why SellBridge must not ask for the refund itself, by what Asaas lists on the charge. */
+function refundBlockOf(charge: AsaasPayment, payment: ShipmentPayment): RefundBlock | null {
+  const standing = refundStanding(charge);
+  if (standing === "part") {
+    return "partly_refunded";
+  }
+  // A refund denied before SellBridge ever asked says nothing about this one.
+  return standing === "denied" && payment.refundAskedAt !== null ? "refund_denied" : null;
+}
+
+/**
+ * Gives the reseller the whole charge back. Asaas has no idempotency key, so three things keep it
+ * from being asked twice: the charge is read right before (a refund done by hand or whose answer
+ * was lost is already listed), the request is claimed in the database, and only this asks for it.
+ */
+async function refund(context: AsaasContext, input: WholeRefund): Promise<HeldMoneyOutcome> {
   const { payment } = input.held;
-  const requested = await requestShipmentPaymentRefund(context.database, {
+  const chargeId = payment.providerPaymentId;
+  if (chargeId === null) {
+    return { kind: "kept", action: "refund" };
+  }
+  const charge = await withAsaasAccount(context, input.account, async (client) =>
+    client.getCharge(chargeId),
+  );
+  if (refundStanding(charge) === "whole") {
+    return { kind: "kept", action: "refund" };
+  }
+  const block = refundBlockOf(charge, payment);
+  if (block !== null) {
+    await refundRefused(context, input, block);
+    return { kind: "refund_refused" };
+  }
+  const claimed = await claimPaymentRefund(context.database, {
     paymentId: payment.id,
     reason: input.reason,
     now: input.now,
+    retryAfterInMs: RETRY_UNCONFIRMED_AFTER_IN_MS,
   });
-  const chargeId = payment.providerPaymentId;
-  if (
-    requested === null ||
-    chargeId === null ||
-    !mayAskRefund(payment.refundRequestedAt, requested, input.now)
-  ) {
-    return { kind: "kept", action: "refund" };
-  }
+  return claimed ? askRefund(context, input, chargeId) : { kind: "kept", action: "refund" };
+}
+
+/** Sends the claimed refund; an unknown answer is read back by a later round before asking again. */
+async function askRefund(
+  context: AsaasContext,
+  input: WholeRefund,
+  chargeId: string,
+): Promise<HeldMoneyOutcome> {
+  const { payment } = input.held;
   try {
     await withAsaasAccount(context, input.account, async (client) =>
       client.refundCharge(chargeId, "Pagamento devolvido pelo SellBridge"),
     );
   } catch (error) {
     if (isAsaasError(error) && !error.outcomeUnknown && !error.rateLimited) {
-      await refundRefused(
-        context,
-        input.held,
-        error.issues.join(" ") || `http_${error.status}`,
-        input.now,
-      );
+      await refundRefused(context, input, error.issues.join(" ") || `http_${error.status}`);
       return { kind: "refund_refused" };
     }
     logger.warn("asaas.refund_unconfirmed", { shipmentPaymentId: payment.id, error });
@@ -349,10 +367,24 @@ export function manualRefundLastMoment(payment: ShipmentPayment): Date | null {
   return new Date(payment.escrowExpiresAt.getTime() - 1);
 }
 
-/** What the team reads on Problemas: this refund is theirs to make by hand, and until when. */
-function manualRefundReason(payment: ShipmentPayment): string {
+/** Why SellBridge stopped by itself, kept as the refund's error: Asaas refused nothing. */
+export type RefundBlock = "partly_refunded" | "refund_denied";
+
+function manualRefundLead(payment: ShipmentPayment, why: string): string {
   const paidBy = PAID_BY[payment.paymentMethod ?? ""] ?? "";
-  const lead = `Devolução manual: o Asaas não devolveu sozinho ${formatCents(payment.amountCents + payment.payerFeeCents)} pagos${paidBy}.`;
+  const paid = `${formatCents(payment.amountCents + payment.payerFeeCents)} pagos${paidBy}`;
+  if (why === "partly_refunded") {
+    return `Devolução manual: uma parte dos ${paid} já foi devolvida no Asaas, então o SellBridge não pediu o resto. Confira quanto falta.`;
+  }
+  if (why === "refund_denied") {
+    return `Devolução manual: a devolução dos ${paid} foi negada ou cancelada dentro do Asaas.`;
+  }
+  return `Devolução manual: o Asaas não devolveu sozinho ${paid}.`;
+}
+
+/** What the team reads on Problemas: this refund is theirs to make by hand, and until when. */
+function manualRefundReason(payment: ShipmentPayment, why: string): string {
+  const lead = manualRefundLead(payment, why);
   if (payment.directToSupplier) {
     return `${lead} A cobrança é da conta própria do fornecedor no Asaas e o valor não ficou guardado: combine com ele a devolução ao revendedor.`;
   }
@@ -363,15 +395,21 @@ function manualRefundReason(payment: ShipmentPayment): string {
   return `${lead} Alguém da equipe devolve ao revendedor pelo Asaas até ${DEADLINE_DAY.format(lastMoment)}; depois disso o valor vai para o fornecedor.`;
 }
 
-async function refundRefused(context: AsaasContext, held: HeldPayment, why: string, now: Date) {
-  const first = await markShipmentPaymentRefundFailed(context.database, {
+async function refundRefused(
+  context: AsaasContext,
+  input: WholeRefund,
+  why: string,
+): Promise<void> {
+  const { held } = input;
+  const first = await markPaymentRefundRefused(context.database, {
     paymentId: held.payment.id,
+    reason: input.reason,
     error: why,
-    now,
+    now: input.now,
   });
   if (first) {
     logger.error("asaas.refund_refused", {
-      reason: manualRefundReason(held.payment),
+      reason: manualRefundReason(held.payment, why),
       problemKey: held.payment.id,
       refusal: why,
       shipmentPaymentId: held.payment.id,
@@ -415,9 +453,13 @@ function guaranteeEndsSoon(payment: ShipmentPayment, now: Date): boolean {
   return now.getTime() >= attentionFrom;
 }
 
-/** What the team reads on Problemas: only someone in the Asaas panel can let the refund go. */
+/** What the team reads on Problemas: only the account's owner can let the refund go in Asaas. */
 function awaitingAuthorizationReason(payment: ShipmentPayment, amountCents: number): string {
-  const lead = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas. Alguém da equipe precisa aprovar lá.`;
+  const waiting = `A devolução de ${formatCents(amountCents)} está esperando autorização no painel do Asaas.`;
+  if (payment.directToSupplier) {
+    return `${waiting} A conta é do fornecedor: só ele pode aprovar. Peça para ele entrar no Asaas e aprovar.`;
+  }
+  const lead = `${waiting} Alguém da equipe precisa aprovar lá.`;
   const lastMoment = manualRefundLastMoment(payment);
   if (payment.escrowStatus !== "active" || lastMoment === null) {
     return lead;

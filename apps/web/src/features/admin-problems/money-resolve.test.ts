@@ -58,6 +58,31 @@ describe("moneyResolveHint", () => {
   });
 });
 
+function lateParcelState(state: "late" | "cancel_review" | "asked" | "refunded" | null) {
+  return moneyStateOf({
+    manualRefund: null,
+    heldPayment: null,
+    teamRefund: { data: state === null ? null : { state, amountCents: 8099 }, isError: false },
+  });
+}
+
+describe("the resolve button of a paid parcel not shipped in time", () => {
+  it.each([
+    ["late", "Resolver sem devolver o dinheiro?"],
+    ["cancel_review", "Resolver antes de a Shopee decidir?"],
+    ["asked", "O dinheiro já voltou ao revendedor?"],
+    ["refunded", undefined],
+    [null, undefined],
+  ] as const)("asks the right question when the refund is %s", (state, title) => {
+    const money = lateParcelState(state);
+    if (money === null || money === "unreadable") {
+      throw new Error("The money was read");
+    }
+
+    expect(moneyResolveConfirmation(money)?.title).toBe(title);
+  });
+});
+
 describe("moneyStateOf", () => {
   it("keeps the problem resolvable when the refund cannot be read", () => {
     const state = moneyStateOf({
